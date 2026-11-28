@@ -240,7 +240,28 @@ def face_is_front_facing(element: dict, face_name: str, gui_rotation) -> bool:
     return rotated[2] > 1e-6
 
 
+# 一次预览会重复采样同一张贴图上千次（拟合的每次残差都会整幅重渲染），
+# 解码 PNG 占了约三分之一的耗时。按 (路径, mtime, 帧) 缓存解码结果。
+_SPRITE_CACHE: dict[tuple, Image.Image | None] = {}
+
+
 def load_sprite(path: Path, frame: int = 0) -> Image.Image | None:
+    """Cached sprite load; callers get their own copy (they may tint/paste onto it)."""
+    path = Path(path)
+    try:
+        stamp = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    key = (str(path), stamp, frame)
+    if key in _SPRITE_CACHE:
+        sprite = _SPRITE_CACHE[key]
+        return sprite.copy() if sprite is not None else None
+    sprite = _load_sprite_uncached(path, frame)
+    _SPRITE_CACHE[key] = sprite
+    return sprite.copy() if sprite is not None else None
+
+
+def _load_sprite_uncached(path: Path, frame: int = 0) -> Image.Image | None:
     """Load a texture as one sprite frame.
 
     An animated sprite ships as a vertical strip (the 彩灯 shell is 32x128 with four

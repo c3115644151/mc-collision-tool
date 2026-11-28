@@ -88,6 +88,27 @@ class TunerPreviewTests(unittest.TestCase):
         self.assertEqual(tuned["anchor"], "floor")
 
 
+class TunerServerLogicTests(unittest.TestCase):
+    """保存/重置要把 proxy 一起带到正确状态，不然左栏和游戏会对不上。"""
+
+    def test_removing_an_override_counts_as_a_geometry_change(self):
+        # 回归：旧实现只遍历"新 override 里还有的"物品，删掉的那项永远不会重生成，
+        # 于是保存后点重置，左栏格子停在调过的样子。
+        previous = {"tea_cup": {"target_px": 9.9, "shade": "game"}, "beer_mug": {"target_px": 8.4}}
+        current = {"beer_mug": {"target_px": 8.4}}
+        stale, removed = T.geometry_changes(current, previous)
+        self.assertEqual(removed, ["tea_cup"])
+        self.assertEqual(stale, [])
+
+    def test_shade_only_edits_do_not_rebuild(self):
+        stale, removed = T.geometry_changes({"x": {"shade": "flat"}}, {"x": {"shade": "game"}})
+        self.assertEqual((stale, removed), ([], []))
+
+    def test_changed_geometry_is_regenerated(self):
+        stale, removed = T.geometry_changes({"x": {"target_px": 12.0}}, {"x": {"target_px": 9.0}})
+        self.assertEqual((stale, removed), (["x"], []))
+
+
 def _decode(b64: str):
     import base64, io
     from PIL import Image

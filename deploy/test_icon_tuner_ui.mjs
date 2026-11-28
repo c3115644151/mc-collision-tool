@@ -302,6 +302,16 @@ async function main() {
       return 'target ' + r.px.toFixed(2) + 'px（自动 ' + r.auto.toFixed(2) + '），图与格子逐像素相同';
     });
 
+    await test('保存后重置：左栏格子回到默认样子，且与预览同一张图', async () => {
+      // 回归：旧 POST 只重生成"新 override 里还有的"物品，删掉的那项 proxy 留在调过的样子，
+      // 于是保存后点重置，左栏格子不跟着回去，和预览/游戏不一致。
+      const r = await ev("(async function(){var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};var waitFor=async function(fn){for(var i=0;i<60;i++){if(await fn())return true;await sleep(200)}return false};var f=document.getElementById('filter');f.value='tea_cup';f.dispatchEvent(new Event('input'));await sleep(300);var img=function(){return document.querySelector('.cell[data-id=\"tea_cup\"] img')};document.querySelector('.cell').click();await sleep(1200);var t=document.getElementById('target');t.value='15.7';t.dispatchEvent(new Event('input'));await sleep(1500);document.querySelector('button.primary').click();await waitFor(async function(){return document.getElementById('badge').textContent==='已调'});await sleep(3000);var savedUrl=img().src;document.querySelector('button.ghost').click();await waitFor(async function(){return document.getElementById('badge').textContent==='默认'&&img().src!==savedUrl});await sleep(2500);var resetUrl=img().src;var toB64=async function(u){var b=new Uint8Array(await (await fetch(u)).arrayBuffer()),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s)};var pv=await (await fetch('/api/preview?item=tea_cup')).json();f.value='';f.dispatchEvent(new Event('input'));return {urlChanged:resetUrl!==savedUrl,same:(await toB64('/api/thumb?item=tea_cup&px=64&v=reset-check'))===pv.png,badge:document.getElementById('badge').textContent}})()");
+      assert(r.urlChanged, '重置后格子图 URL 没变（缓存没失效）');
+      assert(r.same, '重置后格子图与默认预览不是同一张图');
+      assert(r.badge === '默认', '重置后 badge 不是默认：' + r.badge);
+      return '重置后 proxy 回到默认、格子与预览一致';
+    });
+
     await test('预览接口报错时显示 ERROR 且不崩，恢复后能继续渲染', async () => {
       const r = await ev("(async function(){var real=window.fetch;window.fetch=function(u,o){var s=String(u);if(s.indexOf('/api/preview')>=0){return Promise.resolve(new Response(JSON.stringify({error:'boom'}),{status:200,headers:{'Content-Type':'application/json'}}))}return real(u,o)};await preview();var err=document.getElementById('metrics').textContent;window.fetch=real;await preview();return {err:err,after:document.getElementById('metrics').textContent.slice(0,20),big:String(document.getElementById('big').src).slice(0,30)}})()");
       assert(r.err.indexOf('ERROR: boom') === 0, '报错没显示：' + r.err);
