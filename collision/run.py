@@ -301,14 +301,17 @@ def main():
     ap.add_argument('--res', type=int, default=16, help='体素分辨率 (每单位体素数, 默认16)')
     ap.add_argument('--seg-count', type=int, default=6, help='斜面元素分段数 (默认6, 追0暴露兼顾box数)')
     ap.add_argument('--max-boxes', type=int, default=None, help='需求: 最大 box 数, 工具自动算分段数')
-    ap.add_argument('--max-air', type=float, default=None, help='需求: 最大空气率(%), 工具自动算分段数')
+    # 帮助串里不要写 %：Python 3.14 的 argparse 会把它当格式符，直接把 add_argument 打崩。
+    ap.add_argument('--max-air', type=float, default=None, help='需求: 最大空气率百分比, 工具自动算分段数')
     ap.add_argument('--exclude', default='', help='排除的 cube 名称, 逗号分隔 (如握把,装饰)')
     ap.add_argument('--prefix', default='', help='排除名称前缀 (如 noCollision_)')
     ap.add_argument('--zero-exposure', action='store_true',
-                    help='默认: 追空气暴露率 0% (斜体整块填充覆盖, 宁可盖住下方空气也要无暴露)')
+                    help='默认: 追空气暴露率 0 百分比 (斜体整块填充覆盖, 宁可盖住下方空气也要无暴露)')
     ap.add_argument('--allow-exposure', action='store_true',
                     help='可选: 允许空气暴露 (斜体不碰/分离, 换取更少 box 和更贴轮廓, 但会有暴露)')
     ap.add_argument('--grid', action='append', default=[], help='手动指定格子边界, 如 x:0 或 x:-8,8')
+    ap.add_argument('--anchor', default='0,0,0',
+                    help='多格模型的锚点格 (x,y,z 索引, 默认 0,0,0); 决定 blockstate 的 layer/column/row 与 super() 参数')
     ap.add_argument('--visualize', action='store_true', help='生成后显示三视图叠加')
     ap.add_argument('--vres', type=int, default=2, help='可视化分辨率')
     ap.add_argument('--no-validate', action='store_true', help='跳过模型实装验证(UV越界/粒子/图标等)')
@@ -402,19 +405,28 @@ def main():
 
     if grid:
         # 多格: 切割输出
-        from multiblock import split_all_boxes, to_local, compute_cell_origins
+        from multiblock import (split_all_boxes, to_local, compute_cell_origins,
+                                cell_property_map, emit_state_map)
         bx = all_bounds(cubes)
         model_min = {'x': bx[0], 'y': bx[1], 'z': bx[2]}
         origins = compute_cell_origins(grid, model_min, {'x': bx[3], 'y': bx[4], 'z': bx[5]})
         cells = split_all_boxes(boxes, grid)
+        local_by_cell = {}
         print(f"\n=== 多方块切割 (共 {len(boxes)} box -> {len(cells)} 格) ===")
         for key in sorted(cells.keys()):
             cell_boxes = cells[key]
             local = [to_local(b, origins, grid) for b in cell_boxes]
+            local_by_cell[key] = local
             print(f"\n格子 {key}: {len(cell_boxes)} box (局部坐标)")
             print(format_boxlist(local))
             print("Java:")
             print(to_java(local))
+
+        # 属性映射：调用方此前只能手推 gx/gy -> PART/LAYER，壁炉就是这样错位的
+        anchor = tuple(int(v) for v in args.anchor.split(','))
+        property_map = cell_property_map(grid, anchor)
+        print("\n=== 多格属性映射 (可直接粘进 DecorativeStructureBlock 子类) ===")
+        print(emit_state_map(local_by_cell, property_map))
     else:
         # 单格: 直接输出
         print(f"\n=== 碰撞箱生成结果 (共 {len(cubes)} cube -> {len(boxes)} box) ===")
