@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -21,6 +22,45 @@ from item_icon_proxy import (
 )
 from normalize_item_icons import load_model_with_parent, resolve_model, resolve_texture
 from item_icon_preview import project_gui_translation, visible_projected_measurements
+
+
+_BAKED_REF = re.compile(r"^(?P<mod>[a-z0-9_]+):(?P<path>[\w/.-]+)_gui_s(?P<pct>\d{1,3})$")
+
+
+def check_baked_textures(model: dict, assets: Path, mod_id: str, label: str) -> list[str]:
+    """阴影烘进贴图的守卫：副本存在、尺寸一致、像素等于 round(原图 × 强度)。"""
+    from PIL import Image
+
+    issues: list[str] = []
+    for key, ref in (model.get("textures") or {}).items():
+        match = _BAKED_REF.match(str(ref))
+        if not match or match.group("mod") != mod_id:
+            continue
+        base_rel, pct = match.group("path"), int(match.group("pct"))
+        base = assets / "textures" / f"{base_rel}.png"
+        baked = assets / "textures" / f"{base_rel}_gui_s{pct}.png"
+        if not base.is_file():
+            issues.append(f"{label}: textures[{key}] shades missing source {base_rel}.png")
+            continue
+        if not baked.is_file():
+            issues.append(f"{label}: textures[{key}] points at missing {baked.name}")
+            continue
+        source = Image.open(base).convert("RGBA")
+        shaded = Image.open(baked).convert("RGBA")
+        if source.size != shaded.size:
+            issues.append(f"{label}: {baked.name} is {shaded.size}, base is {source.size}")
+            continue
+        factor = pct / 100.0
+        wrong = 0
+        for original, got in zip(source.get_flattened_data(), shaded.get_flattened_data()):
+            if original[3] != got[3]:
+                wrong += 1
+                continue
+            if any(abs(got[i] - round(original[i] * factor)) > 1 for i in range(3)):
+                wrong += 1
+        if wrong:
+            issues.append(f"{label}: {baked.name} has {wrong} pixels that are not {pct}% of the source")
+    return issues
 
 
 def check_item(item_path: Path, entry: dict, assets: Path, mod_id: str, root: Path) -> tuple[list[str], int, str]:
@@ -206,6 +246,13 @@ def main() -> int:
         for model_id in sorted(referenced):
             if model_id.split("/")[1] not in scoped:
                 warnings.append(f"{model_id}: referenced by an item without a {ITEM_ICON_MANIFEST} entry")
+        # 明暗烘进贴图：proxy 引用的 _gui_s<NN> 必须存在，且逐像素等于 round(原图 × NN%)。
+        for proxy_path in sorted((assets / "models" / "item_icons").rglob("variant_*.json")):
+            try:
+                proxy_model = json.loads(proxy_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            issues.extend(check_baked_textures(proxy_model, assets, mod_id, str(proxy_path)))
         written = {f"{mod_id}:item_icons/{path.parent.name}/{path.stem}"
                    for path in (assets / "models" / "item_icons").rglob("variant_*.json")}
         owned = {proxy_id for entry in scoped.values() for proxy_id in entry.get("proxies", [])}

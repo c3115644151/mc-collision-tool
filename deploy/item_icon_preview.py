@@ -82,6 +82,21 @@ def shade_strength_profile(strength: float) -> dict[str, float]:
             for face, value in SHADE_GAME.items()}
 
 
+def apply_shade_strength(image: Image.Image, strength: float) -> Image.Image:
+    """整体亮度倍率，alpha 不动。
+
+    这就是"把强度烘进贴图"的效果：面明暗本身是乘法，贴图整体乘 s 与
+    "先算平面渲染再乘 s"等价，所以预览不需要再模拟一套虚拟光照。
+    """
+    factor = clamp_shade_strength(strength)
+    if abs(factor - 1.0) < 1e-4:
+        return image
+    lookup = [min(255, max(0, int(round(value * factor)))) for value in range(256)]
+    red, green, blue, alpha = image.split()
+    return Image.merge("RGBA", (red.point(lookup), green.point(lookup),
+                                blue.point(lookup), alpha))
+
+
 def shade_profile(name: str | None = None, strength: float | None = None) -> dict[str, float]:
     """Resolve a shading profile; an explicit strength wins over the named profile."""
     if strength is not None:

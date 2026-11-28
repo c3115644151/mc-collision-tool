@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
 from icon_overrides import (apply_screen_offset, effective_params, yaw_gui_rotation,
                              load_overrides)
+from gui_shade import bake_proxy_textures
 from item_icon_proxy import (
     GUI_ICON_TARGET_PX,
     ITEM_ICON_MANIFEST,
@@ -414,6 +415,8 @@ def main() -> int:
             report.append({"item": item_id, "status": "skipped_gui_fit_all", "models": model_ids})
             continue
 
+        baked_textures: list[str] = []
+
         # Measure the visible, textured projection for every GUI state as one
         # item family. Variants can normalize to different scales, since a
         # composite model (a barrel whose water layer grows) changes the union
@@ -439,6 +442,11 @@ def main() -> int:
                 normalized_variants):
             gui_translation = gui_translations[variant_index]
             proxy["display"]["gui"]["translation"] = list(gui_translation)
+            # 明暗强度只可能落在贴图上：游戏的面明暗由引擎定死，模型 JSON 改不了。
+            # 强度 != 100% 时把 proxy 引用的贴图复制一份乘暗/提亮，并指过去。
+            shade_strength = float(overrides.get(item_id, {}).get("shade_strength", 1.0))
+            baked_textures += bake_proxy_textures(
+                proxy, assets_root, mod_id, shade_strength)
             proxy_updates[proxy_path] = proxy
             variant_results.append({
                 "source": source_id,

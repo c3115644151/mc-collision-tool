@@ -36,14 +36,21 @@ class IconOverrideE2ETests(unittest.TestCase):
                 self.assertIn(key, entry)
 
     def test_generator_preserves_vanilla_display(self):
-        # Overrides translate geometry, never display.gui, so the shared camera gate
-        # stays valid even on tuned items.
+        # 几何/偏移只translate元素，不改 display.gui；唯一例外是显式给过 yaw 的物品——
+        # 那是刻意的相机旋转（rotation[1] = 225 + yaw），不是漏改。
+        from icon_overrides import load_overrides
         root = Path(__file__).resolve().parents[2]
         assets = root / "src/main/resources/assets/pastoral_home"
+        overrides = load_overrides(root)
         for path in sorted((assets / "models/item_icons").glob("*/variant_*.json")):
+            item = path.parent.name
+            yaw = float(overrides.get(item, {}).get("yaw", 0.0) or 0.0)
             model = json.loads(path.read_text(encoding="utf-8"))
             gui = model.get("display", {}).get("gui", {})
-            self.assertEqual(gui.get("rotation"), VANILLA_BLOCK_GUI["rotation"], str(path))
+            expected_rotation = [VANILLA_BLOCK_GUI["rotation"][0],
+                                 VANILLA_BLOCK_GUI["rotation"][1] + yaw,
+                                 VANILLA_BLOCK_GUI["rotation"][2]]
+            self.assertEqual(gui.get("rotation"), expected_rotation, str(path))
             self.assertEqual(gui.get("translation"), VANILLA_BLOCK_GUI["translation"], str(path))
 
 

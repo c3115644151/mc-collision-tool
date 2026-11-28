@@ -106,8 +106,9 @@ def main() -> int:
     include_all = bool(requested) or args.all_proxies
     omitted_components = 0
     entries = []
-    # 每个物品可以单独设明暗强度（item_icon_overrides.json 的 shade_strength，
-    # 旧写法 shade=game/flat 仍然读得懂）；没有覆盖时用命令行给的强度。
+    # 明暗强度已经从"渲染参数"变成"烘进贴图"（见 gui_shade.py）：落盘 proxy 的贴图自带
+    # 亮度，再乘一遍就是双重压暗。所以默认按 1.0 渲染，只有显式给 --shade-strength 时才在
+    # 上面再乘一次（用来做 A/B 对照）。
     overrides = {} if args.ignore_overrides else load_overrides(root)
     cli_strength = 1.0 if args.shade == "game" else 0.0
     if args.shade_strength is not None:
@@ -119,12 +120,7 @@ def main() -> int:
         if not include_all and item_path.stem not in registered:
             omitted_components += 1
             continue
-        entry = overrides.get(item_path.stem, {})
         item_strength = cli_strength
-        if "shade" in entry or "shade_strength" in entry:
-            item_strength = float(effective_params(
-                item_path.stem, {"target_px": 15.7, "floor_anchor": False},
-                overrides)["shade_strength"])
         definition = json.loads(item_path.read_text(encoding="utf-8"))
         model_root = definition.get("model", {})
         cases = model_root.get("cases", []) if model_root.get("type") == "minecraft:select" else []

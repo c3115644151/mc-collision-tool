@@ -34,7 +34,7 @@ from icon_overrides import (FIELDS, apply_screen_offset, yaw_gui_rotation,
                              effective_params, load_overrides, save_overrides)
 from item_icon_proxy import (VANILLA_BLOCK_GUI, geometry_bounds, gui_icon_target_px,
                               normalize_to_block, fit_gui_projection)
-from item_icon_preview import (render_projected_icon, shade_profile,
+from item_icon_preview import (SHADE_GAME, apply_shade_strength, render_projected_icon,
                                visible_projected_measurements)
 from normalize_item_icons import (collect_model_sources, resolve_model,
                                    load_model_with_parent, resolve_texture,
@@ -220,7 +220,9 @@ def render_thumb(item_id: str, shade_strength: float | None = None,
     path = ASSETS / "models/item_icons" / item_id / "variant_0.json"
     if not path.is_file():
         return None
-    strength = item_shade_strength(item_id) if shade_strength is None else float(shade_strength)
+    # 落盘 proxy 的贴图可能已经烘过明暗（gui_shade.py），再乘一次就是双重压暗。
+    # 缩略图要显示"游戏里的样子"，所以默认按 1.0 渲染。
+    strength = 1.0  # 落盘 proxy 的贴图已烘过明暗，再乘一次就是双重压暗
     size = max(16, min(128, int(size)))
     stat = path.stat()
     # The shading strength changes the pixels but not the proxy file, so it belongs in
@@ -238,7 +240,7 @@ def render_thumb(item_id: str, shade_strength: float | None = None,
                                                                     VANILLA_BLOCK_GUI["rotation"]))
         image = render_projected_icon(model, resolver, size=size,
                                       gui_rotation=rotation,
-                                      face_shade=shade_profile(None, strength))
+                                      face_shade=SHADE_GAME)
     except Exception:
         return None
     data = base64.b64encode(png_response(image)).decode("ascii")
@@ -246,7 +248,9 @@ def render_thumb(item_id: str, shade_strength: float | None = None,
     return data
 
 
-GEOMETRY_FIELDS = frozenset(FIELDS) - {"shade", "shade_strength", "note"}
+# shade_strength 不再是"纯预览参数"：它会烘进 GUI 专用贴图（gui_shade.py），
+# 所以改明暗也要重生成 proxy。只有 note 是纯记录。
+GEOMETRY_FIELDS = frozenset(FIELDS) - {"note"}
 
 
 def geometry_changes(overrides: dict[str, dict], previous: dict[str, dict]) -> tuple[list[str], list[str]]:
@@ -366,9 +370,13 @@ def render_icon(item_id: str, candidate: dict[str, Any]) -> tuple[Image.Image, d
 
     measured = visible_projected_measurements(proxy, resolver, pixels_per_unit=16)
     strength = params["shade_strength"]
-    image = render_projected_icon(proxy, resolver, size=ICON_SIZE,
-                                  gui_rotation=tuple(gui_rotation),
-                                  face_shade=shade_profile(None, strength))
+    # 明暗强度现在等于"整体亮度倍率"，由贴图承载（gui_shade.py）：预览用游戏档的
+    # 面明暗渲染，再按倍率乘一次，才和烘过贴图的落盘 proxy 一致。
+    image = apply_shade_strength(
+        render_projected_icon(proxy, resolver, size=ICON_SIZE,
+                              gui_rotation=tuple(gui_rotation),
+                              face_shade=SHADE_GAME),
+        strength)
     report = {"item": item_id, "target_px": target_px, "floor_anchor": floor_anchor,
               "yaw": scale_factor, "gui_rotation": list(gui_rotation),
               "offset_x": ox, "offset_y": oy,

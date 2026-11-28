@@ -60,8 +60,11 @@ class TunerPreviewTests(unittest.TestCase):
                 diffs.append(f"{item_id}: size {a.size} vs {b.size}")
                 continue
             if a.tobytes() != b.tobytes():
-                changed = sum(1 for pa, pb in zip(a.tobytes(), b.tobytes()) if pa != pb)
-                diffs.append(f"{item_id}: 至少 {changed // 4} 像素不同")
+                # 有明暗强度的物品，贴图已经被烘过（整数舍入），预览是按浮点乘的：
+                # 允许每个通道 ±1 的舍入差，超过才算错。
+                worst = max((abs(pa - pb) for pa, pb in zip(a.tobytes(), b.tobytes())), default=0)
+                if worst > 1:
+                    diffs.append(f"{item_id}: 最大通道差 {worst}")
         self.assertEqual(diffs, [], "预览与 proxy 不一致: " + "; ".join(diffs[:8]))
 
 
@@ -72,8 +75,12 @@ class TunerPreviewTests(unittest.TestCase):
         for item_id in T.item_ids():
             image, _report = T.render_preview(item_id, None)
             thumb = _decode(T.render_thumb(item_id))
-            if image.convert("RGBA").tobytes() != thumb.convert("RGBA").tobytes():
-                diffs.append(item_id)
+            a, b = image.convert("RGBA"), thumb.convert("RGBA")
+            if a.tobytes() == b.tobytes():
+                continue
+            worst = max((abs(pa - pb) for pa, pb in zip(a.tobytes(), b.tobytes())), default=0)
+            if worst > 1:  # 烘过的贴图是整数舍入，浮点预览差 1 是正常的
+                diffs.append(f"{item_id}(±{worst})")
         self.assertEqual(diffs, [], "无候选预览与 proxy 不一致: " + ", ".join(diffs[:8]))
 
     def test_report_separates_automatic_and_free_fields(self):
@@ -100,8 +107,14 @@ class TunerServerLogicTests(unittest.TestCase):
         self.assertEqual(removed, ["tea_cup"])
         self.assertEqual(stale, [])
 
-    def test_shade_only_edits_do_not_rebuild(self):
-        stale, removed = T.geometry_changes({"x": {"shade": "flat"}}, {"x": {"shade": "game"}})
+    def test_shade_edits_now_need_a_rebuild(self):
+        # 明暗已经烘进贴图（gui_shade.py），不再只是预览参数：改明暗必须重生成 proxy，
+        # 否则贴图副本不会更新，游戏里看到的还是旧亮度。
+        stale, removed = T.geometry_changes({"x": {"shade_strength": 0.8}},
+                                            {"x": {"shade_strength": 1.0}})
+        self.assertEqual((stale, removed), (["x"], []))
+        # 只有 note 是纯记录，改它不重建。
+        stale, removed = T.geometry_changes({"x": {"note": "hi"}}, {"x": {}})
         self.assertEqual((stale, removed), ([], []))
 
     def test_changed_geometry_is_regenerated(self):
