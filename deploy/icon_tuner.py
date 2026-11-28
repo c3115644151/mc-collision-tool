@@ -28,7 +28,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
-from item_ids import official_items
+from item_ids import official_items, tab_sections
 from icon_overrides import (FIELDS, apply_screen_offset, yaw_gui_rotation,
                              effective_params, load_overrides, save_overrides)
 from item_icon_proxy import (VANILLA_BLOCK_GUI, geometry_bounds, gui_icon_target_px,
@@ -174,7 +174,13 @@ def registered_item_ids() -> set[str]:
 
 
 def item_ids() -> list[str]:
-    """Registered items that have a generated GUI proxy (skip model components)."""
+    """Registered items that have a generated GUI proxy, in creative-tab order.
+
+    The order is the tab's (tools/deploy/item_ids.py reads the "// == NN" sections in
+    ModCreativeTabs.java), so the tuner grid reads like the creative inventory instead
+    of an alphabetical dump; a duplicate or a dropped id would show up as a mismatch
+    between this list and the tab.
+    """
     registered = registered_item_ids()
     ids = []
     for path in sorted(ITEMS_DIR.glob("*.json")):
@@ -193,7 +199,8 @@ def item_ids() -> list[str]:
         proxies = [m for m in collect_model_ids(gui) if f"{MOD_ID}:item_icons/" in m]
         if proxies:
             ids.append(path.stem)
-    return ids
+    order = {item_id: index for index, item_id in enumerate(official_items(ROOT))}
+    return sorted(ids, key=lambda item_id: (order.get(item_id, len(order)), item_id))
 
 
 def item_shade_strength(item_id: str, overrides: dict[str, Any] | None = None) -> float:
@@ -377,8 +384,17 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/items":
                 overrides = load_overrides(ROOT)
                 ids = item_ids()
-                self._json({"items": [{"id": i, "overridden": i in overrides} for i in ids],
-                            "count": len(ids)})
+                sections = tab_sections(ROOT)
+                group_of = {item_id: title for title, members in sections for item_id in members}
+                ordered = [{"id": item_id, "group": group_of.get(item_id, ""),
+                            "overridden": item_id in overrides} for item_id in ids]
+                counts: dict[str, int] = {}
+                for entry in ordered:
+                    if entry["group"]:
+                        counts[entry["group"]] = counts.get(entry["group"], 0) + 1
+                self._json({"items": ordered, "count": len(ids),
+                            "sections": [{"title": title, "count": counts.get(title, 0)}
+                                         for title, _members in sections if counts.get(title)]})
             elif path == "/api/source-options":
                 # candidate GUI source models: every block model with elements
                 options = []

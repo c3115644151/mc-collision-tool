@@ -19,6 +19,7 @@ from pathlib import Path
 REGISTRATION = re.compile(
     r"DeferredItem<\w+>\s+(\w+)\s*=\s*ITEMS\.register\w*\(\s*\"([a-z0-9_]+)\"")
 TAB_ENTRY = re.compile(r"ModItems\.(\w+)")
+SECTION = re.compile(r"//\s*==\s*(\d{2})\s+(.+?)\s*$", re.M)
 
 
 def registered_items(root: Path) -> dict[str, str]:
@@ -27,15 +28,52 @@ def registered_items(root: Path) -> dict[str, str]:
     return {name: item_id for name, item_id in REGISTRATION.findall(source)}
 
 
+def _tab_source(root: Path) -> str:
+    return (root / "src/main/java/com/pastoralhome/registry/ModCreativeTabs.java").read_text(encoding="utf-8")
+
+
 def tab_items(root: Path) -> set[str]:
     """Item ids the creative tab offers; variants of one item collapse to that id."""
-    source = (root / "src/main/java/com/pastoralhome/registry/ModCreativeTabs.java").read_text(encoding="utf-8")
     by_name = registered_items(root)
-    return {by_name[name] for name in TAB_ENTRY.findall(source) if name in by_name}
+    return {by_name[name] for name in TAB_ENTRY.findall(_tab_source(root)) if name in by_name}
+
+
+def tab_sections(root: Path) -> list[tuple[str, list[str]]]:
+    """The creative tab in file order, cut at the "// == NN 标题" banners.
+
+    The Java file is the only truth for the order the player sees; the tuner reads the
+    same banners, so a section moved in Java moves in the icon grid too (a test asserts
+    both sides agree, and that every tab id appears exactly once).
+    """
+    by_name = registered_items(root)
+    sections: list[tuple[str, list[str]]] = []
+    current: list[str] | None = None
+    for line in _tab_source(root).splitlines():
+        banner = SECTION.search(line)
+        if banner:
+            current = []
+            sections.append((f"{banner.group(1)} {banner.group(2)}", current))
+            continue
+        if current is None:
+            continue
+        for name in TAB_ENTRY.findall(line):
+            item_id = by_name.get(name)
+            if item_id is not None and item_id not in current:
+                current.append(item_id)
+    if not sections:
+        # 还没有分节标记时退化成"文件里的出现顺序"，不让调用方拿到空列表。
+        order: list[str] = []
+        for name in TAB_ENTRY.findall(_tab_source(root)):
+            item_id = by_name.get(name)
+            if item_id is not None and item_id not in order:
+                order.append(item_id)
+        return [("", order)] if order else []
+    return [(title, ids) for title, ids in sections if ids]
 
 
 def official_items(root: Path) -> list[str]:
-    return sorted(tab_items(root))
+    """Player-facing ids in creative-tab order (sections flattened, duplicates collapsed)."""
+    return [item_id for _title, ids in tab_sections(root) for item_id in ids]
 
 
 def component_items(root: Path) -> list[str]:

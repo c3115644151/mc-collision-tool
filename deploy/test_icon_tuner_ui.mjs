@@ -354,6 +354,55 @@ async function main() {
       return 'innerWidth ' + r.iw + '，zoom ' + r.zoom + '，' + r.n + ' 张 px=' + r.zoom * 16 + '，两条条高 ' + r.bars.map(function(b){return b.h}).join('/');
     });
 
+    await test('左侧顺序 = 创造栏分节顺序，分组条可筛选', async () => {
+      const api = await (await fetch(TUNER_URL + 'api/items')).json();
+      const r = await ev("(function(){var chips=Array.prototype.slice.call(document.querySelectorAll('#groups button'));return {chips:chips.map(function(b){return {text:b.textContent.trim(),on:b.classList.contains('on')}}),cells:Array.prototype.slice.call(document.querySelectorAll('.cell')).map(function(c){return c.dataset.id})}})()");
+      const expected = api.items.map((i) => i.id);
+      assert(r.cells.length === expected.length, '格子数 ' + r.cells.length + ' != 接口 ' + expected.length);
+      assert(JSON.stringify(r.cells) === JSON.stringify(expected), '左栏顺序与 /api/items 不一致（前十项：' + r.cells.slice(0, 10).join(',') + '）');
+      assert(r.chips.length === api.sections.length + 1, '分组条应有 ' + (api.sections.length + 1) + ' 个（全部 + 各节），实际 ' + r.chips.length);
+      // 第一格属于第一节：点该节后格数必须等于接口给的 count。
+      const firstGroup = api.items[0].group;
+      const count = api.sections.find((s) => s.title === firstGroup).count;
+      await ev(`(function(){var chips=Array.prototype.slice.call(document.querySelectorAll('#groups button'));var b=chips.find(function(x){return x.title===${JSON.stringify(firstGroup)}});if(!b)throw new Error('chip missing');b.click()})()`);
+      await sleep(300);
+      const filtered = await ev("document.querySelectorAll('.cell').length");
+      assert(filtered === count, '筛选「' + firstGroup + '」后格数 ' + filtered + ' != ' + count);
+      await ev("(function(){var b=document.querySelector('#groups button');b.click()})()");
+      await sleep(300);
+      return api.sections.length + ' 节 / ' + expected.length + ' 格，顺序与接口一致';
+    });
+
+    await test('长按 240ms 后可拖动换位，顺序写进 localStorage', async () => {
+      await ev("localStorage.removeItem('it_order_v1'); location.reload(); true");
+      await sleep(1600);
+      const result = await ev(`(async function(){
+        var wait=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+        var cells=Array.prototype.slice.call(document.querySelectorAll('.cell'));
+        if(cells.length<6)throw new Error('格子太少');
+        var src=cells[0], dst=cells[4];
+        var ra=src.getBoundingClientRect(), rb=dst.getBoundingClientRect();
+        var a={x:ra.left+ra.width/2,y:ra.top+ra.height/2};
+        var b={x:rb.left+rb.width/2,y:rb.top+rb.height/2};
+        function send(type,pt,el){(el||window).dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,clientX:pt.x,clientY:pt.y,button:0,pointerType:'mouse',isPrimary:true}))}
+        send('pointerdown',a,src);
+        await wait(320);
+        send('pointermove',a);
+        send('pointermove',b);
+        await wait(120);
+        send('pointerup',b);
+        await wait(800);
+        return {id:src.dataset.id, saved:JSON.parse(localStorage.getItem('it_order_v1')||'[]'),
+                dom:Array.prototype.slice.call(document.querySelectorAll('.cell')).map(function(c){return c.dataset.id})}})()`);
+      assert(Array.isArray(result.saved) && result.saved.length > 10,
+             '拖拽后没有写顺序（localStorage 只有 ' + (result.saved && result.saved.length) + ' 项）');
+      assert(result.saved[0] === result.dom[0], 'localStorage 顺序与 DOM 顺序不一致');
+      const index = result.saved.indexOf(result.id);
+      assert(index > 0, '被拖的 ' + result.id + ' 仍在首位，顺序没有变化');
+      await ev("localStorage.removeItem('it_order_v1'); location.reload(); true");
+      await sleep(1400);
+      return '拖动 ' + result.id + ' → 第 ' + (index + 1) + ' 位，记录 ' + result.saved.length + ' 项';
+    });
     await test('页面运行期间没有 JS 异常与 console.error', async () => {
       assert(cdp.exceptions.length === 0, '异常: ' + cdp.exceptions.slice(0, 3).join(' | '));
       assert(cdp.consoleErrors.length === 0, 'console.error: ' + cdp.consoleErrors.slice(0, 3).join(' | '));
