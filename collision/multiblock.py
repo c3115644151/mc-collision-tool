@@ -171,6 +171,123 @@ def _origin_for(coord, origins, cuts):
     return origins[idx]
 
 
+
+def cell_property_map(grid, anchor=(0, 0, 0)):
+    """
+    把格子索引 (x, y, z) 映射到 blockstate 的三元组。
+
+    DecorativeStructureBlock 的约定：
+      LAYER  = 竖直轴索引（y）
+      COLUMN = x 轴索引
+      ROW    = z 轴索引
+      dx/dy/dz = 该格相对锚点格的偏移，正是构造函数里 minX..maxX 那组参数的含义。
+
+    返回 {cell_key: {"layer": L, "column": C, "row": R, "dx": dx, "dy": dy, "dz": dz}}。
+    """
+    counts = {}
+    for axis in ('x', 'y', 'z'):
+        counts[axis] = len(grid.get(axis, [])) + 1
+    ax, ay, az = anchor
+    for axis, idx in zip(('x', 'y', 'z'), (ax, ay, az)):
+        if not 0 <= idx < counts[axis]:
+            raise ValueError(f"锚点 {axis}={idx} 超出格子范围 0..{counts[axis] - 1}")
+
+    mapping = {}
+    for x in range(counts['x']):
+        for y in range(counts['y']):
+            for z in range(counts['z']):
+                mapping[(x, y, z)] = {
+                    'layer': y,
+                    'column': x,
+                    'row': z,
+                    'dx': x - ax,
+                    'dy': y - ay,
+                    'dz': z - az,
+                }
+    return mapping
+
+
+def extents(property_map):
+    """把偏移表压成构造函数需要的六个数，外加锚点的三个索引。"""
+    dxs = [m['dx'] for m in property_map.values()]
+    dys = [m['dy'] for m in property_map.values()]
+    dzs = [m['dz'] for m in property_map.values()]
+    anchor = next(m for m in property_map.values()
+                  if m['dx'] == 0 and m['dy'] == 0 and m['dz'] == 0)
+    return {
+        'minY': min(dys), 'maxY': max(dys),
+        'minX': min(dxs), 'maxX': max(dxs),
+        'minZ': min(dzs), 'maxZ': max(dzs),
+        'anchorLayer': anchor['layer'],
+        'anchorColumn': anchor['column'],
+        'anchorRow': anchor['row'],
+    }
+
+
+def _num(v):
+    """像素域的紧凑数字：整数原样，半格保留一位。"""
+    r = round(v * 2) / 2
+    return str(int(r)) if abs(r - int(r)) < 1e-9 else f"{r:.1f}"
+
+
+def joined_boxes(local_boxes):
+    """生成 house style 的像素域表达式：Shapes.or(box(1, 3, 4, 16, 13, 16), ...)。
+
+    与 to_java(normalize=True) 的 0~1 写法是同一个碰撞箱，但 DecorativeStructureBlock
+    的子类都用 Block.box 的像素域，粘贴过去不用手改数。
+    """
+    if not local_boxes:
+        return "Shapes.empty()"
+    parts = ["box(" + ", ".join(_num(v) for v in b) + ")" for b in local_boxes]
+    if len(parts) == 1:
+        return parts[0]
+    return "Shapes.or(\n" + ",\n".join("                " + p for p in parts) + ")"
+
+
+def emit_state_map(local_boxes_by_cell, property_map):
+    """
+    输出一段可以直接粘进 DecorativeStructureBlock 子类的代码。
+
+    有碰撞的格子同时出现在 SHAPES 与 occupies；没有碰撞的格子留空——非矩形结构因此不需要
+    手工写 occupies，省掉的正是壁炉那次错位的来源。
+    """
+    ext = extents(property_map)
+    lines = []
+    lines.append("// 构造函数参数（锚点格 = 玩家点击的那一格）")
+    lines.append(
+        "super(properties, "
+        f"{ext['minY']}, {ext['maxY']}, {ext['minX']}, {ext['maxX']}, "
+        f"{ext['minZ']}, {ext['maxZ']}, "
+        f"{ext['anchorLayer']}, {ext['anchorColumn']}, {ext['anchorRow']});"
+    )
+
+    occupied = [k for k in sorted(property_map) if local_boxes_by_cell.get(k)]
+    lines.append("")
+    lines.append("// 允许占用的格子（非矩形结构只写用到的；矩形结构可省掉整个 occupies 覆写）")
+    if len(occupied) == len(property_map):
+        lines.append("// 矩形结构：全部格子都占用，不需要覆写 occupies()")
+    else:
+        conds = []
+        for k in occupied:
+            m = property_map[k]
+            conds.append(f"(dx == {m['dx']} && dy == {m['dy']} && dz == {m['dz']})")
+        lines.append("protected boolean occupies(int dx, int dy, int dz) {")
+        lines.append("    return " + "\n            || ".join(conds) + ";")
+        lines.append("}")
+
+    lines.append("")
+    lines.append('// SHAPES 的键是 "layer,column,row"，与 shapeFor() 读的三个属性一致')
+    lines.append("private static final Map<String, VoxelShape> SHAPES = Map.ofEntries(")
+    entries = []
+    for k in sorted(occupied):
+        m = property_map[k]
+        key = f"{m['layer']},{m['column']},{m['row']}"
+        entries.append(f'        Map.entry("{key}", {joined_boxes(local_boxes_by_cell[k])})')
+    lines.append(",\n".join(entries))
+    lines.append(");")
+    return "\n".join(lines)
+
+
 def main():
     ap = argparse.ArgumentParser(description='多方块碰撞切割')
     ap.add_argument('model')
