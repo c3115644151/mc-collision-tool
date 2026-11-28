@@ -110,6 +110,7 @@ async function main() {
   ], { stdio: 'ignore' });
 
   let cdp = null;
+  let overridesSnapshot = null;
   try {
     for (let i = 0; i < 60; i++) {
       await sleep(500);
@@ -117,6 +118,9 @@ async function main() {
     }
     if (!cdp) throw new Error('CDP never came up on port ' + CDP_PORT);
     await waitForPage(cdp);
+    // 用例会点"保存"，直接写仓库里的 item_icon_overrides.json。跑测试不该改变仓库状态：
+    // 开始时快照，结束时原样写回。
+    overridesSnapshot = await (await fetch(TUNER_URL + 'api/overrides')).json();
     const ev = (expr, opts) => cdp.evaluate(expr, opts);
     // 候选渲染随模型复杂度 0.7–2.7s 不等，固定 sleep 会让慢模型变成假失败；
     // 统一轮询条件，既快又稳。
@@ -370,6 +374,15 @@ async function main() {
       return '无异常';
     });
   } finally {
+    if (overridesSnapshot) {
+      try {
+        await fetch(TUNER_URL + 'api/overrides', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: overridesSnapshot.items || {} }),
+        });
+      } catch (e) { /* 服务已停，仓库状态由下次运行兜底 */ }
+    }
     try { child.kill(); } catch (e) { /* 已退出 */ }
     try { spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch (e) { /* 已退出 */ }
     try { rmSync(profile, { recursive: true, force: true }); } catch (e) { /* 目录被占用 */ }
