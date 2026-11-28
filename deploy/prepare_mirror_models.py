@@ -105,13 +105,15 @@ def blockstate() -> dict:
     Splitting the model per cell would need a MODEL render shape on every cell, and the strut is the
     only thing that stays put - the panel is drawn by the block entity renderer and is not here.
     """
-    variants = {}
+    # multipart, not variants: this block carries LAYER/COLUMN/ROW as well, and a variants key that
+    # names only "facing" leaves the other combinations unmatched ("Missing model for variant").
+    parts = []
     for facing, rotation in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
         apply = {"model": f"pastoral_home:block/{BLOCK_ID}_static"}
         if rotation:
             apply["y"] = rotation
-        variants[facing] = {"model": apply["model"], "y": rotation} if rotation else {"model": apply["model"]}
-    return {"variants": variants}
+        parts.append({"when": {"facing": facing}, "apply": apply})
+    return {"multipart": parts}
 
 
 def item_definition() -> dict:
@@ -138,7 +140,15 @@ def main() -> None:
     if dropped:
         print(f"[mirror] dropping elements {sorted(dropped)}: {args.drop_reason}")
 
-    textures = model.get("textures", {})
+    # The importer names textures after the export it produced; the shipped files are named for what
+    # they are. Without this remap the model refers to files that do not exist and the client logs
+    # "Missing textures in model" and paints the mirror purple.
+    texture_remap = {
+        "pastoral_home:block/mirror_tex0": "pastoral_home:block/mirror_base",
+        "pastoral_home:block/mirror_tex1": "pastoral_home:block/mirror_frame",
+        "pastoral_home:block/mirror_tex0_particle": "pastoral_home:block/mirror_particle",
+    }
+    textures = {key: texture_remap.get(value, value) for key, value in model.get("textures", {}).items()}
     elements = model["elements"]
     panel = [copy.deepcopy(elements[i]) for i in PANEL if i not in dropped]
     strut = [shift(elements[i], 0.0, 0.0, 0.0) for i in STRUT if i not in dropped]
