@@ -65,6 +65,29 @@ class TunerPreviewTests(unittest.TestCase):
         self.assertEqual(diffs, [], "预览与 proxy 不一致: " + "; ".join(diffs[:8]))
 
 
+    def test_preview_without_candidate_is_the_game_value(self):
+        # 前端"默认态"= 游戏内值：不给候选时预览必须与落盘 proxy 逐像素一致，
+        # 否则左栏和放大预览就是两张不同的图（茶杯被撑成一整格那次就是这么来的）。
+        diffs = []
+        for item_id in T.item_ids():
+            image, _report = T.render_preview(item_id, None)
+            thumb = _decode(T.render_thumb(item_id))
+            if image.convert("RGBA").tobytes() != thumb.convert("RGBA").tobytes():
+                diffs.append(item_id)
+        self.assertEqual(diffs, [], "无候选预览与 proxy 不一致: " + ", ".join(diffs[:8]))
+
+    def test_report_separates_automatic_and_free_fields(self):
+        # 控件要显示"游戏内实际值"，同时也得知道哪部分是生成器自动算的、哪部分是用户调的。
+        image, report = T.render_preview("tea_cup", None)
+        self.assertAlmostEqual(report["target_px"], report["auto"]["target_px"], places=2)
+        self.assertLess(report["target_px"], 15.7, "小物件的预览目标不该被拉满一整格")
+        self.assertEqual(report["anchor"], "auto")
+        _, tuned = T.render_preview("tea_cup", {"target_px": 9.0, "anchor": "floor"})
+        self.assertAlmostEqual(tuned["target_px"], 9.0, places=2)
+        self.assertLess(tuned["auto"]["target_px"], 9.0)
+        self.assertEqual(tuned["anchor"], "floor")
+
+
 def _decode(b64: str):
     import base64, io
     from PIL import Image

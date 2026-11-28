@@ -338,8 +338,24 @@ def render_icon(item_id: str, candidate: dict[str, Any]) -> tuple[Image.Image, d
               "offset_x": ox, "offset_y": oy,
               "shade": params["shade"], "shade_strength": strength,
               "source_override": source_override, "effective": params,
+              # 前端控件要显示"游戏内实际值"，而自动值和 override 值必须分开给：
+              # 只把合成后的 effective 给出去，界面上就分不清哪些数是用户调过的。
+              "auto": {"target_px": round(float(auto["target_px"]), 3),
+                       "floor_anchor": bool(auto["floor_anchor"])},
+              "anchor": candidate.get("anchor", "auto"),
               "bounds": [round(v, 3) for v in measured["bounds"]] if measured else None}
     return image, report
+
+
+def render_preview(item_id: str, candidate: dict[str, Any] | None = None):
+    """预览入口：不给候选就按游戏内的值出图（已保存的 override，否则生成器的自动值）。
+
+    前端"默认状态"必须等于游戏里的样子；只有真正动过的字段才作为候选传进来。
+    早先前端把全局 15.7px 当默认值回传，茶杯这类小物件在预览里被撑成一整格。
+    """
+    if candidate is None:
+        candidate = load_overrides(ROOT).get(item_id, {})
+    return render_icon(item_id, candidate)
 
 
 def png_response(image: Image.Image) -> bytes:
@@ -353,15 +369,20 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _send(self, status: int, body: bytes, content_type: str):
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        # Never cache: this dev tool is edited live and a stale page shows old
-        # layout/CSS, which is exactly the kind of false verification to avoid.
-        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
-        self.send_header("Pragma", "no-cache")
-        self.end_headers()
-        self.wfile.write(body)
+        # 浏览器会在用户连点图标时弃掉旧请求，服务端此时写回 socket 必然 WinError 10054。
+        # 这不是错误，只是没人收结果；静默掉，别让它污染日志、更别打断后续请求。
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            # Never cache: this dev tool is edited live and a stale page shows old
+            # layout/CSS, which is exactly the kind of false verification to avoid.
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Pragma", "no-cache")
+            self.end_headers()
+            self.wfile.write(body)
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+            self.close_connection = True
 
     def _json(self, data: Any, status: int = 200):
         self._send(status, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
@@ -409,13 +430,10 @@ class Handler(BaseHTTPRequestHandler):
                 item_id = qs.get("item", [""])[0]
                 if not item_id:
                     self._json({"error": "missing item"}, 400); return
-                overrides = load_overrides(ROOT)
-                candidate = {}
-                if "candidate" in qs:
-                    candidate = json.loads(qs["candidate"][0])
-                else:
-                    candidate = overrides.get(item_id, {})
-                image, report = render_icon(item_id, candidate)
+                # 没有 candidate 参数 = "按游戏内的值"；空 candidate = "按未调默认值"。
+                # 两者不能混，否则前端没法表达"预览自动状态"。
+                candidate = json.loads(qs["candidate"][0]) if "candidate" in qs else None
+                image, report = render_preview(item_id, candidate)
                 buf = io.BytesIO(); image.save(buf, format="PNG")
                 self._json({"png": base64.b64encode(buf.getvalue()).decode("ascii"), "report": report})
             else:

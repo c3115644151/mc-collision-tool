@@ -288,6 +288,16 @@ async function main() {
       return '回填 target/yaw/anchor/shade 均生效';
     });
 
+    await test('未调项的默认态就是游戏内值：控件=自动值，大图与格子图逐像素相同', async () => {
+      // 回归：旧前端把所有字段整包回传、默认填全局 15.7px，茶杯(游戏内 4.9px)预览被撑成一整格。
+      const r = await ev("(async function(){var f=document.getElementById('filter');f.value='tea_cup';f.dispatchEvent(new Event('input'));await new Promise(function(r){setTimeout(r,300)});var cell=document.querySelector('.cell');cell.click();await new Promise(function(r){setTimeout(r,1200)});var id=selected;var rep=await (await fetch('/api/preview?item='+encodeURIComponent(id))).json();var thumbB64=await (async function(buf){var b=new Uint8Array(buf),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s)})(await (await fetch('/api/thumb?item='+encodeURIComponent(id)+'&px=64')).arrayBuffer());var big=String(document.getElementById('big').src);f.value='';f.dispatchEvent(new Event('input'));return {id:id,ctl:parseFloat(document.getElementById('target').value),auto:rep.report.auto.target_px,px:rep.report.target_px,same:big==='data:image/png;base64,'+thumbB64}})()");
+      assert(r.id === 'tea_cup', '选中的不是 tea_cup：' + r.id);
+      assert(Math.abs(r.ctl - r.auto) < 0.01, '控件没显示游戏内自动值：控件 ' + r.ctl + ' / 自动 ' + r.auto);
+      assert(r.px < 15.7, '预览仍按整格出图：' + r.px);
+      assert(r.same, '大预览与格子图不是同一张图');
+      return 'target ' + r.px.toFixed(2) + 'px（自动 ' + r.auto.toFixed(2) + '），图与格子逐像素相同';
+    });
+
     await test('预览接口报错时显示 ERROR 且不崩，恢复后能继续渲染', async () => {
       const r = await ev("(async function(){var real=window.fetch;window.fetch=function(u,o){var s=String(u);if(s.indexOf('/api/preview')>=0){return Promise.resolve(new Response(JSON.stringify({error:'boom'}),{status:200,headers:{'Content-Type':'application/json'}}))}return real(u,o)};await preview();var err=document.getElementById('metrics').textContent;window.fetch=real;await preview();return {err:err,after:document.getElementById('metrics').textContent.slice(0,20),big:String(document.getElementById('big').src).slice(0,30)}})()");
       assert(r.err.indexOf('ERROR: boom') === 0, '报错没显示：' + r.err);

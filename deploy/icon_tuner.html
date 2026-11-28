@@ -267,26 +267,37 @@ c.appendChild(img);row.appendChild(c)}}
 async function refresh(){await loadOverrides();const d=await(await fetch('/api/items')).json();items=d.items;$('stat').textContent=items.length+' 个物品 · '+Object.keys(overrides).length+' 项已调';buildGrid()}
 async function loadOverrides(){const d=await(await fetch('/api/overrides')).json();overrides=d.items||{}}
 async function loadSources(){const d=await(await fetch('/api/source-options')).json();sources=d.options||[];const s=$('source');sources.forEach(o=>{const p=document.createElement('option');p.value=o;p.textContent=o.split('/').pop();s.appendChild(p)})}
-function candidate(){return{target_px:+$('target').value,offset_x:+$('ox').value,offset_y:+$('oy').value,yaw:+$('yaw').value,anchor:$('anchor').value,source:$('source').value,shade_strength:(+$('shadeStrength').value)/100,note:$('note').value}}
-function fill(p){
-const legacy=(p.shade==='flat')?0:1;
-const strength=(p.shade_strength!==undefined&&p.shade_strength!==null)?p.shade_strength:legacy;
+// 控件显示的就是"游戏内当前值"：选中时用服务端算出的 effective 填进来，只有被用户
+// 动过的字段才作为候选回传。旧实现把所有字段整包回传、默认按全局 15.7px 填，
+// 于是茶杯这种游戏内 4.9px 的小物件在预览里被撑成一整格——预览和左栏对不上。
+const DIRTY=new Set();
+const FIELDS={target:'target_px',ox:'offset_x',oy:'offset_y',yaw:'yaw',anchor:'anchor',source:'source',shadeStrength:'shade_strength',note:'note'};
+function candidate(){const out={};DIRTY.forEach(k=>{const f=FIELDS[k];if(!f)return;
+if(k==='shadeStrength')out[f]=(+$('shadeStrength').value)/100;else if(k==='note'||k==='anchor'||k==='source')out[f]=$(k).value;else out[f]=+$(k).value});return out}
+function fill(p,anchor){
+const strength=(p.shade_strength!==undefined&&p.shade_strength!==null)?p.shade_strength:1;
 $('target').value=p.target_px??15.7;$('ox').value=p.offset_x??0;$('oy').value=p.offset_y??0;$('yaw').value=p.yaw??0;
-$('anchor').value=p.anchor??'auto';$('source').value=p.source??'';
+$('anchor').value=anchor||'auto';$('source').value=p.source??'';
 $('shadeStrength').value=Math.round(Math.max(0,Math.min(1.5,strength))*100);
-$('note').value=p.note??'';sync()}
+$('note').value=p.note??'';DIRTY.clear();sync()}
 function sync(){$('vT').textContent=(+$('target').value).toFixed(1);$('vX').textContent=(+$('ox').value).toFixed(2);$('vY').textContent=(+$('oy').value).toFixed(2);$('vR').textContent=(+$('yaw').value).toFixed(0);$('vShade').textContent=(+$('shadeStrength').value).toFixed(0)}
 let deb;function sched(){clearTimeout(deb);deb=setTimeout(preview,100)}
 // 候选渲染要 0.7–1.8s，连点两个图标时先发的请求可能后到，把新选择盖掉。
 // 只认最后一次请求：序号对不上的响应直接丢，并给图打上它属于哪个物品。
 let previewSeq=0;
-async function preview(){if(!selected)return;const item=selected,seq=++previewSeq;const c=candidate();
-const r=await fetch('/api/preview?item='+encodeURIComponent(item)+'&candidate='+encodeURIComponent(JSON.stringify(c)));const d=await r.json();
-if(seq!==previewSeq||item!==selected)return;
+async function fetchPreview(item,c){
+const q='item='+encodeURIComponent(item)+((c&&Object.keys(c).length)?'&candidate='+encodeURIComponent(JSON.stringify(c)):'');
+try{return await (await fetch('/api/preview?'+q)).json()}
+catch(e){return {error:String(e&&e.message||e)}}}
+function applyPreview(d,item){
 if(d.error){$('metrics').textContent='ERROR: '+d.error;return}
 const url='data:image/png;base64,'+d.png;$('big').src=url;
 $('big').dataset.item=item;$('metrics').dataset.item=item;renderCtx(url);
-const p=d.report;$('metrics').textContent='target  '+p.target_px+' px      anchor  '+(p.floor_anchor?'floor':'center')+'   shade  '+(p.shade_strength??1).toFixed(2)+'   |   bounds '+JSON.stringify(p.bounds)+'   |   offset ('+p.offset_x+','+p.offset_y+')  yaw '+p.yaw}
+const p=d.report;const auto=p.auto?p.auto.target_px:null;
+const tuned=(auto!==null&&Math.abs(auto-p.target_px)>0.005)?'  (自动 '+auto.toFixed(2)+')':'';
+$('metrics').textContent='target  '+p.target_px.toFixed(2)+' px'+tuned+'      anchor  '+(p.floor_anchor?'floor':'center')+'   shade  '+(p.shade_strength??1).toFixed(2)+'   |   bounds '+JSON.stringify(p.bounds)+'   |   offset ('+p.offset_x.toFixed(2)+','+p.offset_y.toFixed(2)+')  yaw '+p.yaw}
+async function preview(){if(!selected)return;const item=selected,seq=++previewSeq;const d=await fetchPreview(item,candidate());
+if(seq!==previewSeq||item!==selected)return;applyPreview(d,item)}
 // 只移动高亮，不重建网格：buildGrid 会清空 #grid，滚动位置随之归零，
 // 点一个图标就把左栏弹回顶部。选中状态只影响 .sel 这一个 class。
 function markSel(id){
@@ -294,12 +305,16 @@ const prev=document.querySelector('.cell.sel');if(prev)prev.classList.remove('se
 if(!id)return;
 const cur=document.querySelector('.cell[data-id="'+CSS.escape(id)+'"]');if(cur)cur.classList.add('sel')}
 async function select(id){
-selected=id;clearTimeout(deb);const o=overrides[id]||{};
-fill({target_px:o.target_px??15.7,offset_x:o.offset_x??0,offset_y:o.offset_y??0,yaw:o.yaw??0,anchor:o.anchor??'auto',source:o.source??'',shade:o.shade??'game',shade_strength:o.shade_strength,note:o.note??''});
+selected=id;clearTimeout(deb);previewSeq++;markSel(id);
+// 带上该物品的 override（可能只在内存里还没保存）作为候选，服务端会回合成 effective。
+const d=await fetchPreview(id,overrides[id]||null);if(id!==selected)return;
+if(d.error){$('metrics').textContent='ERROR: '+d.error;return}
+// 先拿游戏内的真实参数填控件，再用这张图当预览：默认状态必须等于进游戏看到的样子。
+fill(d.report.effective,d.report.anchor);
 const on=!!overrides[id];$('badge').textContent=on?'已调':'默认';$('badge').className='badge'+(on?' on':'');
-markSel(id);renderCtx();await preview()}
-['target','ox','oy','yaw','shadeStrength'].forEach(k=>$(k).addEventListener('input',()=>{sync();sched()}));
-['anchor','source'].forEach(k=>$(k).addEventListener('change',sched));
+applyPreview(d,id)}
+['target','ox','oy','yaw','shadeStrength','note'].forEach(k=>$(k).addEventListener('input',()=>{DIRTY.add(k);sync();sched()}));
+['anchor','source'].forEach(k=>$(k).addEventListener('change',()=>{DIRTY.add(k);sched()}));
 async function save(){
 if(!selected)return;overrides[selected]=candidate();
 const r=await fetch('/api/overrides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:overrides})});const d=await r.json();
