@@ -113,7 +113,10 @@ def save_overrides(root: Path, overrides: dict[str, dict[str, Any]]) -> Path:
             clean[item_id] = entry
     payload = {"version": OVERRIDE_VERSION, "items": clean}
     tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # 显式 newline="\n"：仓库存 LF（core.autocrlf=false + assets 的 eol=lf 规则），
+    # Windows 的 text 模式会把 \n 翻成 \r\n，于是每次在微调台保存都产生一份"只差行尾"的改动。
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                   encoding="utf-8", newline="\n")
     tmp.replace(path)
     return path
 

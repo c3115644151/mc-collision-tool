@@ -68,6 +68,20 @@ class IconOverridesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_overrides(root)
 
+
+    def test_override_file_is_written_with_lf_only(self):
+        """仓库存 LF；Windows 的 text 模式会把 \\n 翻成 \\r\\n，保存一次就假脏。"""
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            payload = {"beer_mug": {"target_px": 8.4, "note": "两行\n注释"}}
+            path = save_overrides(root, payload)
+            first = path.read_bytes()
+            self.assertNotIn(b"\r", first, "override 写成 CRLF 了")
+            self.assertEqual(first.count(b"\n"), first.count(b"\n"))
+            # 再存一次必须字节相同：写入是幂等的，否则每次保存都产生一份 diff。
+            save_overrides(root, load_overrides(root))
+            self.assertEqual(path.read_bytes(), first)
+
     def test_effective_params_merge(self):
         auto = {"target_px": 15.7, "floor_anchor": True}
         out = effective_params("x", auto, {"x": {"target_px": 12.0, "anchor": "center", "yaw": 15}})
