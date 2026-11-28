@@ -322,7 +322,10 @@ applyPreview(d,id)}
 ['target','ox','oy','yaw','shadeStrength','note'].forEach(k=>$(k).addEventListener('input',()=>{DIRTY.add(k);sync();sched()}));
 ['anchor','source'].forEach(k=>$(k).addEventListener('change',()=>{DIRTY.add(k);sched()}));
 async function save(){
-if(!selected)return;overrides[selected]=candidate();
+if(!selected)return;
+// 只回传"动过的字段"，所以保存必须合并到已有 override：整条替换会把上次存的
+// 明暗/几何抹掉（先调明暗再调尺寸，明暗就凭空消失了）。
+overrides[selected]=Object.assign({},overrides[selected]||{},candidate());
 const r=await fetch('/api/overrides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:overrides})});const d=await r.json();
 if(d.error){toast('ERR '+d.error);return}
 ver[selected]=(ver[selected]||0)+1;

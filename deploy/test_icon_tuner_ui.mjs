@@ -2,12 +2,14 @@
 // 用 Edge 的 CDP 跑，零依赖：Node 20 加 --experimental-websocket 提供全局 WebSocket。
 // 用法：node --experimental-websocket tools/deploy/test_icon_tuner_ui.mjs [--url URL]
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const argv = process.argv.slice(2);
 const urlIdx = argv.indexOf('--url');
+const rootIdx = argv.indexOf('--root');
+const ROOT = rootIdx >= 0 ? argv[rootIdx + 1] : process.cwd();
 const TUNER_URL = urlIdx >= 0 ? argv[urlIdx + 1] : 'http://127.0.0.1:8765/';
 const CDP_PORT = 9333;
 const BROWSERS = [
@@ -111,6 +113,8 @@ async function main() {
 
   let cdp = null;
   let overridesSnapshot = null;
+  let overridesBytes = null;
+  let overridesPath = null;
   try {
     for (let i = 0; i < 60; i++) {
       await sleep(500);
@@ -119,8 +123,11 @@ async function main() {
     if (!cdp) throw new Error('CDP never came up on port ' + CDP_PORT);
     await waitForPage(cdp);
     // 用例会点"保存"，直接写仓库里的 item_icon_overrides.json。跑测试不该改变仓库状态：
-    // 开始时快照，结束时原样写回。
-    overridesSnapshot = await (await fetch(TUNER_URL + 'api/overrides')).json();
+    // 按**文件字节**快照（不是页面里的内存副本——页面可能停在很早以前的版本，
+    // 用它的快照回写会把别人刚存的调参抹掉），结束时先让服务端重生成，再写回字节。
+    overridesPath = join(ROOT, 'item_icon_overrides.json');
+    try { overridesBytes = readFileSync(overridesPath); } catch (e) { overridesBytes = null; }
+    overridesSnapshot = overridesBytes ? JSON.parse(overridesBytes.toString('utf8')) : null;
     const ev = (expr, opts) => cdp.evaluate(expr, opts);
     // 候选渲染随模型复杂度 0.7–2.7s 不等，固定 sleep 会让慢模型变成假失败；
     // 统一轮询条件，既快又稳。
@@ -312,6 +319,16 @@ async function main() {
       return '重置后 proxy 回到默认、格子与预览一致';
     });
 
+    await test('先调明暗再调尺寸：两次保存互不覆盖（保存是合并，不是替换）', async () => {
+      // 回归：前端只回传"动过的字段"，但 save() 曾整条替换 override，
+      // 于是先存 shade_strength、再存 target_px，先存的那条凭空消失。
+      const r = await ev("(async function(){var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};var f=document.getElementById('filter');f.value='garden_lantern';f.dispatchEvent(new Event('input'));await sleep(300);document.querySelector('.cell').click();await sleep(1200);var id=selected;var sh=document.getElementById('shadeStrength');sh.value='60';sh.dispatchEvent(new Event('input'));await sleep(900);document.querySelector('button.primary').click();await sleep(4000);var t=document.getElementById('target');t.value=String((parseFloat(t.value)+0.3).toFixed(1));t.dispatchEvent(new Event('input'));await sleep(900);document.querySelector('button.primary').click();await sleep(4000);var ov=await (await fetch('/api/overrides')).json();f.value='';f.dispatchEvent(new Event('input'));return {saved:ov.items[id]||{}}})()");
+      const saved = r.saved || {};
+      assert(String(saved.shade_strength) === '0.6', '明暗没留下：' + JSON.stringify(saved));
+      assert(typeof saved.target_px === 'number', '尺寸没留下：' + JSON.stringify(saved));
+      return 'shade ' + saved.shade_strength + ' + target ' + saved.target_px + ' 同时保留';
+    });
+
     await test('预览接口报错时显示 ERROR 且不崩，恢复后能继续渲染', async () => {
       const r = await ev("(async function(){var real=window.fetch;window.fetch=function(u,o){var s=String(u);if(s.indexOf('/api/preview')>=0){return Promise.resolve(new Response(JSON.stringify({error:'boom'}),{status:200,headers:{'Content-Type':'application/json'}}))}return real(u,o)};await preview();var err=document.getElementById('metrics').textContent;window.fetch=real;await preview();return {err:err,after:document.getElementById('metrics').textContent.slice(0,20),big:String(document.getElementById('big').src).slice(0,30)}})()");
       assert(r.err.indexOf('ERROR: boom') === 0, '报错没显示：' + r.err);
@@ -391,6 +408,7 @@ async function main() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ items: overridesSnapshot.items || {} }),
         });
+        if (overridesBytes && overridesPath) writeFileSync(overridesPath, overridesBytes);
       } catch (e) { /* 服务已停，仓库状态由下次运行兜底 */ }
     }
     try { child.kill(); } catch (e) { /* 已退出 */ }
