@@ -16,7 +16,11 @@ $ErrorActionPreference = 'Stop'
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if (-not $Path) {
-    $Path = Join-Path (Split-Path $projectRoot -Parent) ((Split-Path $projectRoot -Leaf) + '-preview')
+    # One preview checkout per machine, named 家具mod-preview (CONTRIBUTING 5.1/5.5). Deriving
+    # <repo>-preview made a fourth copy for every checkout that ran this, which is exactly the
+    # desktop sprawl the rule exists to stop - so refuse to guess a name instead of inventing one.
+    throw ('setup-preview-worktree needs -Path. The only preview checkout allowed on this machine ' +
+        'is the integrator''s 家具mod-preview; a per-repo <repo>-preview copy is not.')
 }
 if (-not $Ref) { $Ref = 'origin/main' }
 
