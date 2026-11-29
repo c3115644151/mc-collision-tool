@@ -36,6 +36,18 @@ aside .cols button{background:var(--panel2);color:var(--text);border:1px solid v
 /* 「自适应」：列数与整数倍缩放一起搜，按填满率排；手动 ± 之后进入手动模式。 */
 aside .cols button.auto{width:auto;padding:0 6px;font-size:10px;color:var(--muted)}
 aside .cols button.auto.on{background:var(--accent);color:#06231f;border-color:var(--accent)}
+/* 分组条：与创造栏的分节一一对应（顺序就是游戏里的顺序）。 */
+#groups{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 9px}
+#groups button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:11px;padding:3px 8px;font-size:10px;cursor:pointer;white-space:nowrap}
+#groups button b{color:var(--text);font-weight:600;margin-left:3px}
+#groups button.on{background:var(--accent);color:#06231f;border-color:var(--accent)}
+#groups button.on b{color:#06231f}
+#groups button.reset{margin-left:auto;color:var(--accent);border-style:dashed}
+/* 长按拖拽：抬起的是克隆体，原格留一个"洞"，其余格用 FLIP 让位。 */
+.cell.lifted{visibility:hidden}
+.cell.shifting{will-change:transform}
+.dragghost{position:fixed;z-index:40;pointer-events:none;filter:drop-shadow(0 8px 18px #000a);transform:scale(1.07);opacity:.96;image-rendering:pixelated}
+.cell.armed{box-shadow:inset 0 0 0 2px var(--accent2)}
 /* 每格就是原版槽位本身：调用 /api/slot 的 18×18 精灵（上/左 #373737、下/右白、
    内部 #8b8b8b），再按整数 zoom（4–8）放大，图标摆在 1px 内边里的 16×16 区域。
    缩略图按 16×zoom 渲染，所以 CSS 尺寸、图片像素、游戏像素三者一一对应——
@@ -105,6 +117,7 @@ main{padding:18px 22px;overflow-y:auto;overflow-x:hidden;display:grid;grid-templ
 <div id="body">
 <aside>
 <div class="search"><div class="searchbar"><input type="text" id="filter" placeholder="搜索图标名…"><span class="cols"><button onclick="setCols(-1)" title="减少列数">−</button><span id="colLabel">2</span>列<button onclick="setCols(1)" title="增加列数">+</button><button id="autoFit" class="auto" onclick="setAutoFit()" title="按栏宽自动填满（列数与整数倍缩放一起算）">自适应</button></span></div></div>
+<div class="groups" id="groups"></div>
 <div class="scrollhost"><div id="grid"><div id="board"><div id="cells"></div></div></div><div class="sbar"></div></div>
 </aside>
 <div id="splitter"></div>
@@ -149,13 +162,14 @@ main{padding:18px 22px;overflow-y:auto;overflow-x:hidden;display:grid;grid-templ
 </main><div class="sbar"></div></div></div>
 <div id="toast"></div>
 <script>
-let items=[],overrides={},selected=null,sources=[],ver={};
+let items=[],overrides={},selected=null,sources=[],ver={},sections=[],groupFilter='';
 // 缩略图 URL 带版本号：保存后该物品的 proxy 变了，但浏览器会按 URL 缓存图片，
 // 不带版本号时左侧格子会继续显示旧图（服务端已发 no-store，仍保险起见）。
 // 格子可以被拉到 100px 以上，64px 画布再放大就发虚；按当前格宽选 64 或 128。
 // 槽位按整数倍放大：zoom = 每游戏像素多少屏幕像素（4–8）。SVG/位图都按整数倍
 // 缩放，18×18 的原版槽位与 16×16 的图标才会像游戏里那样边缘清晰、比例不变。
 const SLOT_PIXELS=18, ICON_PIXELS=16, ZOOM_MIN=2, ZOOM_MAX=8;
+const ORDER_KEY='it_order_v1';
 // 面板宽 = (cols*18 + 2*7) * zoom。整数倍缩放必然留下不足一列的空隙，
 // 所以自适应模式下把 (列数, zoom) 一起搜：填满率最高者胜，同分取更大的 zoom。
 const PANEL_PAD=7, COLS_MIN=2, COLS_MAX=12;
@@ -188,11 +202,124 @@ function slotZoom(){return fitState.zoom}
 function slotPx(){return SLOT_PIXELS*slotZoom()}
 function iconPx(){return ICON_PIXELS*slotZoom()}
 function thumbUrl(id,v,px){return '/api/thumb?item='+encodeURIComponent(id)+'&v='+(v!==undefined?v:(ver[id]||0))+'&px='+(px||iconPx())}
-function visibleItems(){const q=$('filter').value.toLowerCase().trim();return items.filter(i=>i.id.toLowerCase().includes(q))}
+function visibleItems(){
+const q=$('filter').value.toLowerCase().trim();
+const list=items.filter(i=>i.id.toLowerCase().includes(q)&&(!groupFilter||i.group===groupFilter));
+return applySavedOrder(list)}
+// 拖拽后的顺序存在本地（占位，按 id）：游戏里的顺序仍由 ModCreativeTabs.java 的分节决定，
+// 这里只是让开发者按自己的习惯排一遍；「恢复分组顺序」清掉即可回到创造栏顺序。
+let savedOrder=(function(){try{const v=JSON.parse(localStorage.getItem(ORDER_KEY)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}})();
+function applySavedOrder(list){
+if(!savedOrder.length)return list;
+const rank=new Map(savedOrder.map((id,i)=>[id,i]));
+return list.map((item,index)=>({item,index}))
+           .sort((a,b)=>((rank.has(a.item.id)?rank.get(a.item.id):1e9+a.index)-
+                         (rank.has(b.item.id)?rank.get(b.item.id):1e9+b.index)))
+           .map(entry=>entry.item)}
+function persistOrder(){
+savedOrder=[...document.querySelectorAll('#cells .cell')].map(c=>c.dataset.id);
+localStorage.setItem(ORDER_KEY,JSON.stringify(savedOrder))}
 const $=x=>document.getElementById(x);
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1800)}
 // 自绘滚动条：原生条被 CSS 隐藏，这里按 scrollHeight/clientHeight 画一根细条。
 // 位置百分比来自 scrollTop，尺寸变化用 ResizeObserver + MutationObserver 跟着更新。
+
+// ── 长按拖动排序 ──────────────────────────────────────────────────────────
+// 指针按住 240ms 才进入拖动（短按仍是选中，滚动也不会被误触）。抬起的是克隆体，
+// 原格留在 DOM 里当"洞"，其它格用 FLIP（先量旧位、再量新位、反向位移过渡回来）让位，
+// 所以整个过程是连续的，不是瞬移。
+const DRAG_HOLD=240, DRAG_SLOP=8;
+let suppressClick=false, dragState=null, ghostEl=null;
+function cellsBox(){return $('cells')}
+function cellRect(cell){return cell.getBoundingClientRect()}
+function flipShift(before, moved){
+const after=[...cellsBox().children];
+after.forEach(cell=>{
+const old=before.get(cell);if(!old)return;
+const now=cellRect(cell);
+const dx=old.left-now.left, dy=old.top-now.top;
+if(Math.abs(dx)<0.5&&Math.abs(dy)<0.5)return;
+cell.classList.add('shifting');
+cell.style.transition='none';
+cell.style.transform='translate('+dx+'px,'+dy+'px)';
+requestAnimationFrame(()=>{cell.style.transition='transform .16s cubic-bezier(.2,.7,.3,1)';cell.style.transform=''});
+setTimeout(()=>{cell.classList.remove('shifting');cell.style.transition='';cell.style.transform=''},260)});
+if(moved)moved.classList.remove('shifting')}
+function startGhost(cell){
+const rect=cellRect(cell);
+const scale=slotZoom();
+ghostEl=document.createElement('div');
+ghostEl.className='dragghost';
+ghostEl.style.width=rect.width+'px';ghostEl.style.height=rect.height+'px';
+ghostEl.style.background="url('/api/slot') 0 0/100% 100% no-repeat";
+const img=cell.querySelector('img');
+if(img){const g=document.createElement('img');g.src=img.src;g.style.cssText='position:absolute;left:5.5556%;top:5.5556%;width:88.889%;height:88.889%;object-fit:contain';ghostEl.appendChild(g)}
+ghostEl.dataset.zoom=String(scale);
+document.body.appendChild(ghostEl);
+cell.classList.add('lifted');
+dragState.cell=cell;dragState.active=true;dragState.armed=false;
+cell.classList.remove('armed');
+document.body.style.cursor='grabbing';
+document.body.style.userSelect='none'}
+function placeGhost(x,y){
+if(!ghostEl)return;
+const w=parseFloat(ghostEl.style.width), h=parseFloat(ghostEl.style.height);
+ghostEl.style.left=(x-w/2)+'px';ghostEl.style.top=(y-h/2)+'px'}
+function dropTargetAt(x,y){
+if(!ghostEl)return null;
+ghostEl.style.visibility='hidden';
+const el=document.elementFromPoint(x,y);
+ghostEl.style.visibility='';
+if(!el)return null;
+const cell=el.closest?el.closest('.cell'):null;
+return cell&&cell!==dragState.cell?cell:null}
+function reorderTo(targetCell,x,y){
+const box=cellsBox();
+const cells=[...box.children];
+const rects=new Map(cells.map(c=>[c,cellRect(c)]));
+const targetRect=cellRect(targetCell);
+const after=(y>targetRect.top+targetRect.height/2)||
+            (Math.abs(y-(targetRect.top+targetRect.height/2))<targetRect.height/4 && x>targetRect.left+targetRect.width/2);
+box.insertBefore(dragState.cell, after?targetCell.nextSibling:targetCell);
+flipShift(rects)}
+function finishDrag(commit){
+if(!dragState)return;
+const wasActive=dragState.active;
+clearTimeout(dragState.holdTimer);clearTimeout(dragState.armTimer);
+const cell=dragState.cell;
+if(ghostEl){ghostEl.remove();ghostEl=null}
+if(cell)cell.classList.remove('lifted','armed');
+document.body.style.cursor='';document.body.style.userSelect='';
+dragState=null;
+if(wasActive){
+suppressClick=true;
+setTimeout(()=>{suppressClick=false},0);
+persistOrder();renderGroups();
+const anchor=$('grid').scrollTop;
+buildGrid();markSel(selected);$('grid').scrollTop=anchor;
+if(commit!==false)renderCtx()}}
+function onCellPointerDown(event){
+if(event.pointerType==='mouse'&&event.button!==0)return;
+const cell=event.target.closest?event.target.closest('.cell'):null;
+if(!cell)return;
+dragState={source:cell,x0:event.clientX,y0:event.clientY,active:false,cell:null};
+dragState.armTimer=setTimeout(()=>{
+if(dragState&&!dragState.active)dragState.source.classList.add('armed')},120);
+dragState.holdTimer=setTimeout(()=>{
+if(dragState&&!dragState.active){startGhost(dragState.source);placeGhost(dragState.x0,dragState.y0)}},DRAG_HOLD);
+event.preventDefault()}
+function onPointerMove(event){
+if(!dragState)return;
+if(!dragState.active){
+if(Math.hypot(event.clientX-dragState.x0,event.clientY-dragState.y0)>DRAG_SLOP){
+clearTimeout(dragState.holdTimer);clearTimeout(dragState.armTimer);
+dragState.source.classList.remove('armed');dragState=null}
+return}
+event.preventDefault();
+placeGhost(event.clientX,event.clientY);
+const target=dropTargetAt(event.clientX,event.clientY);
+if(target)reorderTo(target,event.clientX,event.clientY)}
+function onPointerUp(){if(dragState)finishDrag(true)}
 function attachBar(scroller,host){
 if(!scroller||!host)return null;
 const bar=host.querySelector('.sbar');if(!bar)return null;
@@ -241,7 +368,7 @@ paintPanel();
 visibleItems().forEach(i=>{
 const c=document.createElement('div');c.className='cell'+(i.id===selected?' sel':'');c.dataset.id=i.id;
 c.innerHTML='<img src="'+thumbUrl(i.id,undefined,px)+'"><div class="tag">'+i.id+'</div>'+(overrides[i.id]?'<div class="dot"></div>':'');
-c.onclick=()=>select(i.id);c.title=i.id;g.appendChild(c)});
+c.onclick=()=>{if(suppressClick){suppressClick=false;return}select(i.id)};c.title=i.id;g.appendChild(c)});
 markSel(selected)}
 function patchCell(id){
 const c=document.querySelector('.cell[data-id="'+CSS.escape(id)+'"]');if(!c)return;
@@ -264,7 +391,28 @@ const img=document.createElement('img');
 img.src=(k===0&&curUrl)?curUrl:thumbUrl(item.id);
 c.onclick=()=>select(item.id);
 c.appendChild(img);row.appendChild(c)}}
-async function refresh(){await loadOverrides();const d=await(await fetch('/api/items')).json();items=d.items;$('stat').textContent=items.length+' 个物品 · '+Object.keys(overrides).length+' 项已调';buildGrid()}
+function renderGroups(){
+const box=$('groups');if(!box)return;box.innerHTML='';
+const all=document.createElement('button');
+all.className=groupFilter?'':'on';
+all.innerHTML='全部<b>'+items.length+'</b>';
+all.onclick=()=>{groupFilter='';renderGroups();buildGrid();renderCtx()};
+box.appendChild(all);
+sections.forEach(section=>{
+const b=document.createElement('button');
+if(groupFilter===section.title)b.classList.add('on');
+const title=section.title.replace(/^\d+\s*/,'');
+b.innerHTML=title+'<b>'+section.count+'</b>';
+b.title=section.title;
+b.onclick=()=>{groupFilter=(groupFilter===section.title?'':section.title);renderGroups();buildGrid();renderCtx()};
+box.appendChild(b)});
+if(savedOrder.length){
+const reset=document.createElement('button');
+reset.className='reset';reset.textContent='恢复分组顺序';
+reset.title='清掉本地拖拽顺序，回到创造栏的分节顺序';
+reset.onclick=()=>{savedOrder=[];localStorage.removeItem(ORDER_KEY);renderGroups();buildGrid();renderCtx();toast('已恢复创造栏顺序')};
+box.appendChild(reset)}}
+async function refresh(){await loadOverrides();const d=await(await fetch('/api/items')).json();items=d.items;sections=d.sections||[];$('stat').textContent=items.length+' 个物品 · '+Object.keys(overrides).length+' 项已调';renderGroups();buildGrid()}
 async function loadOverrides(){const d=await(await fetch('/api/overrides')).json();overrides=d.items||{}}
 async function loadSources(){const d=await(await fetch('/api/source-options')).json();sources=d.options||[];const s=$('source');sources.forEach(o=>{const p=document.createElement('option');p.value=o;p.textContent=o.split('/').pop();s.appendChild(p)})}
 function candidate(){return{target_px:+$('target').value,offset_x:+$('ox').value,offset_y:+$('oy').value,yaw:+$('yaw').value,anchor:$('anchor').value,source:$('source').value,shade_strength:(+$('shadeStrength').value)/100,note:$('note').value}}
@@ -347,6 +495,11 @@ window.addEventListener('mouseup',()=>{if(!dragging)return;dragging=false;sp.cla
 // 窗口尺寸变了也要重新算列数与缩放（拖分隔条走的是同一条 applyLayout）。
 let resizeTimer=0;
 window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(applyLayout,120)});
+// 长按拖动：指针事件挂在容器上，单元格由 buildGrid 重建也不影响。
+$('cells').addEventListener('pointerdown',onCellPointerDown);
+window.addEventListener('pointermove',onPointerMove,{passive:false});
+window.addEventListener('pointerup',onPointerUp);
+window.addEventListener('pointercancel',onPointerUp);
 attachBar($('grid'),$('grid').parentElement);
 attachBar(document.querySelector('main'),document.querySelector('main').parentElement);
 applyLayout();
