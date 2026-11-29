@@ -474,7 +474,7 @@ if(!selected)return;
 // 只回传"动过的字段"，所以保存必须合并到已有 override：整条替换会把上次存的
 // 明暗/几何抹掉（先调明暗再调尺寸，明暗就凭空消失了）。
 overrides[selected]=Object.assign({},overrides[selected]||{},candidate());
-const r=await fetch('/api/overrides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:overrides})});const d=await r.json();
+const r=await fetch('/api/overrides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set:{[selected]:overrides[selected]}})});const d=await r.json();
 if(d.error){toast('ERR '+d.error);return}
 ver[selected]=(ver[selected]||0)+1;
 // 只重画这一格，不重建整个网格：重建会丢滚动位置，也会让整屏图片重新加载。
@@ -483,9 +483,13 @@ $('badge').textContent='已调';$('badge').className='badge on';
 $('stat').textContent=items.length+' 个物品 · '+Object.keys(overrides).length+' 项已调';
 toast('已保存并同步 '+selected+(d.regenerated&&d.regenerated.length?'（proxy 已重建）':'（仅明暗档，无需重建）'));
 renderCtx($('big').src)}
-async function saveAll(){if(Object.keys(overrides).length){await save();toast('全部已同步到 proxy，可运行生成器落盘')}else toast('暂无 override')}
+async function saveAll(){if(!Object.keys(overrides).length){toast('暂无 override');return}
+// 逐项增量：页面里那份是它自己改过的集合，整份覆盖会抹掉别人存的项。
+const r=await fetch('/api/overrides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set:overrides})});const d=await r.json();
+if(d.error){toast('ERR '+d.error);return}
+refresh();toast('全部已同步到 proxy（'+ d.regenerated.length +' 项重建）')}
 async function reset(){if(!selected)return;delete overrides[selected];
-const r=await fetch('/api/overrides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:overrides})});
+const r=await fetch('/api/overrides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({remove:[selected]})});
 const d=await r.json();
 if(d.error){toast('ERR '+d.error);return}
 ver[selected]=(ver[selected]||0)+1;patchCell(selected);$('badge').textContent='默认';$('badge').className='badge';

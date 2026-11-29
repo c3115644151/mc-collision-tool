@@ -487,8 +487,11 @@ def render_projected_icon(model: dict, texture_resolver: Callable[[str], Path | 
                     u = uv[0] if index in (0, 1) else uv[2]
                     v = uv[1] if index in (0, 3) else uv[3]
                     uv_points.append((u * texture.width / 16.0, v * texture.height / 16.0))
+            # 元素级 shade:false = 不参与面明暗（火焰/自发光），渲染时按 1.0 处理。
+            # 这一条来自模型本身，不能靠"把贴图调亮"糊过去。
+            shade_override = 1.0 if element.get("shade") is False else None
             quads.append((depth, face_name, projected, texture, uv_points, depths,
-                          element_index))
+                          element_index, shade_override))
 
     # GUI 等轴测默认走逐像素 z-buffer：Minecraft 用深度缓冲决定遮挡，与 quad
     # 顺序无关；painter/元素顺序都无法同时正确处理所有模型（床要元素顺序、
@@ -525,7 +528,7 @@ def render_projected_icon(model: dict, texture_resolver: Callable[[str], Path | 
         reverse_depth = view in ("front", "side", "perspective_front")
         quads = sorted(quads, key=lambda item: item[0], reverse=reverse_depth)
     for (_depth, face_name, projected, texture, uv_points, _vertex_depths,
-         _element_index) in quads:
+         _element_index, shade_override) in quads:
         destination = [(size / 2 + (x + projection_offset[0]) * pixels_per_unit,
                         size / 2 + (y + projection_offset[1]) * pixels_per_unit) for x, y in projected]
         left = max(0, int(min(p[0] for p in destination)) - 1)
@@ -550,7 +553,7 @@ def render_projected_icon(model: dict, texture_resolver: Callable[[str], Path | 
             face_image = Image.new("RGBA", mask.size, color)
             face_image.putalpha(mask)
 
-        shade = face_shade[face_name]
+        shade = shade_override if shade_override is not None else face_shade[face_name]
         if shade != 1.0:
             red, green, blue, alpha = face_image.split()
             red = red.point(lambda value: int(value * shade))
@@ -588,7 +591,7 @@ def _render_projected_depth_buffer(quads, size: int, face_shade: dict[str, float
     cutout = ALPHA_CUTOUT / 255.0
 
     for (_average_depth, face_name, projected, texture, uv_points, vertex_depths,
-         element_index) in quads:
+         element_index, shade_override) in quads:
         destination = [(size / 2 + (x + projection_offset[0]) * pixels_per_unit,
                         size / 2 + (y + projection_offset[1]) * pixels_per_unit) for x, y in projected]
         left = max(0, int(math.floor(min(p[0] for p in destination))))
@@ -597,7 +600,7 @@ def _render_projected_depth_buffer(quads, size: int, face_shade: dict[str, float
         bottom = min(size, int(math.ceil(max(p[1] for p in destination))) + 1)
         if right <= left or bottom <= top:
             continue
-        shade = face_shade[face_name]
+        shade = shade_override if shade_override is not None else face_shade[face_name]
         sprite = None
         if texture is not None and uv_points is not None:
             sprite = np.asarray(texture.convert("RGBA"), dtype=np.float64) / 255.0
