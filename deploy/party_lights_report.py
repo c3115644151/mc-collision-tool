@@ -112,14 +112,17 @@ MODES = ("off", "chase", "steady", "beacon", "remote")
 LEVEL_STATES = tuple(str(level) for level in range(0, 13))
 # 控制器仍是布尔 powered, 与灯的分档不是一回事。
 POWERED_STATES = ("false", "true")
-# 与 prepare_party_lights_models.py 的 TIERS 同表: (模型名, 发射光, 覆盖的 level 值)。
+# 与 prepare_party_lights_models.py 的 TIERS 同表: (模型名, 发射光, 覆盖的 level 值, 调色板)。
+# 明暗差别落在烤进贴图的调色板上：1 档要的是"本体全亮、只是颜色淡"（黑暗里也亮，但不照地），
+# 所以 1..12 都写 15；只有 0 档不写这个字段，关掉的灯才跟着环境光变暗。
 LEVEL_TIERS = (
-    ("dark", 0, (0,)),
-    ("faint", 4, (1, 2, 3)),
-    ("mid", 9, (4, 5, 6, 7, 8)),
-    ("full", 15, (9, 10, 11, 12)),
+    ("dark", 0, (0,), "unlit"),
+    ("faint", 15, (1, 2, 3), "lit_faint"),
+    ("mid", 15, (4, 5, 6, 7, 8), "lit_mid"),
+    ("full", 15, (9, 10, 11, 12), "lit"),
 )
-TIER_OF_LEVEL = {str(level): name for name, _emission, levels in LEVEL_TIERS for level in levels}
+TIER_OF_LEVEL = {str(level): name for name, _emission, levels, _palette in LEVEL_TIERS
+                 for level in levels}
 
 MOUNT_NORMAL = {"up": (0, 1, 0), "down": (0, -1, 0), "north": (0, 0, -1),
                 "south": (0, 0, 1), "east": (1, 0, 0), "west": (-1, 0, 0)}
@@ -204,8 +207,8 @@ def geometry_checks():
               "geometry: " + name + " draws core, shell, then hanger " + str(order))
         # 分档之后亮度是一个轴: 元素仍要 unshaded(否则世界光照会压暗美术texel), 但发射光按档位给,
         # 0 档不写 light_emission —— 那正是"关掉就不发光"的落点。
-        tier = state if state in dict((t, e) for t, e, _l in LEVEL_TIERS) else None
-        want_emission = dict((t, e) for t, e, _l in LEVEL_TIERS).get(tier)
+        tier = state if state in dict((t, e) for t, e, _l, _p in LEVEL_TIERS) else None
+        want_emission = dict((t, e) for t, e, _l, _p in LEVEL_TIERS).get(tier)
         # 管线(normalize_block_model_lighting.py)把没有 mask 例外的 shade:false 归一成省略字段,
         # 而 light_emission>0 的元素本来就整面 full-bright, shade 不再参与明暗 —— 所以这里只拦显式 shade:true。
         check(all(element.get("shade") is not True for element in model["elements"]),
@@ -271,8 +274,8 @@ def uv_checks():
             continue
         model = load(path)
         textures = model["textures"]
-        # 四档共用两套调色板: 0 档读 unlit, 其余读 lit。
-        palette = "unlit" if state == "dark" else "lit"
+        # 0 档读 unlit（跟随世界光照），1..12 各读自己的调色板（全部 unshaded 满亮）。
+        palette = dict((t, p) for t, _e, _l, p in LEVEL_TIERS)[state]
         for slot, want in (("lamp_core", "pastoral_home:block/party_lights_core_" + palette),
                            ("lamp_shell", "pastoral_home:block/party_lights_shell_" + palette)):
             check(textures.get(slot) == want, "uv: " + name + " " + slot + " reads " + want)
@@ -307,6 +310,9 @@ def sheet_checks():
     stems = [model_path(state).stem for state in MODEL_TIERS] + ["party_lights_inventory"]
     expected = {f"party_lights_{part}_{state}.png" for state in STATE_FRAMES
                 for part in ("core", "shell")}
+    # 1..12 的明暗落在三张 lit 调色板上（faint/mid 是派生图，full 就是 lit 本身）。
+    expected |= {f"party_lights_{part}_{palette}.png" for palette in
+                 (p for _t, _e, _l, p in LEVEL_TIERS) for part in ("core", "shell")}
     expected |= {"party_lights_shell_item.png"}
     # Both states are now static frames: no .mcmeta ships with any lamp sheet. A placed lamp
     # changes look only through its block state, so STEADY really is steady.
@@ -569,9 +575,10 @@ def particle_checks():
     up is what rained staircases - hence a single opaque colour per tile rather than a palette.
     """
     lamp_colours = set()
-    # 壳体调色板仍只有两套贴图(unlit/lit), 四档模型共用; 按档位去找贴图会找不到文件。
-    for state in STATE_FRAMES:
-        with Image.open(TEXTURES / ("party_lights_shell_" + state + ".png")) as opened:
+    # 每档的碎片色取自它自己那张壳体调色板：0 档 unlit，1..12 各读 lit/faint/mid。
+    palettes = {"unlit"} | {palette for _t, _e, _l, palette in LEVEL_TIERS}
+    for palette in palettes:
+        with Image.open(TEXTURES / ("party_lights_shell_" + palette + ".png")) as opened:
             lamp_colours |= {texel[:3] for texel in opened.convert("RGBA").getdata() if texel[3] > 127}
     for state, model_name in ([(s, "party_lights_" + s) for s in MODEL_TIERS]
                               + [("full", "party_lights_inventory")]):
@@ -898,8 +905,13 @@ def score_checks():
 def player_and_chain_checks():
     """The four player-observation fixes: shift-to-off, Jade name, static sheets, cord chain claim."""
     block = BLOCK.read_text(encoding="utf-8")
-    check("player.isSecondaryUseActive() ? Mode.OFF" in block,
+    # 短按换模式搬到了客户端（松手时才发），方块这边只留潜行右键的一步关灯；
+    # 所以断言看的是"潜行这条路直接落到 OFF"，而不是它写在哪个三元表达式里。
+    check("player.isSecondaryUseActive()" in block and "applyMode(level, pos, state, Mode.OFF, 0)" in block,
           "player: sneak right-click turns the lamp straight off, not a four-step cycle")
+    check("return InteractionResult.SUCCESS_SERVER;" in block
+          and "if (!player.isSecondaryUseActive())" in block,
+          "player: a plain right-click press changes nothing; the short click lands from the client")
     lang = ROOT / "src/main/java/com/pastoralhome/data/ModLanguageProvider.java"
     check("addEntityType(ModEntities.BRIDGE_ROPE" in lang.read_text(encoding="utf-8"),
           "Jade: the rope entity has a display name, not the raw language key")

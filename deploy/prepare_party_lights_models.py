@@ -82,14 +82,20 @@ MODES = ("off", "chase", "steady", "beacon", "remote")
 LEVELS = tuple(range(0, 13))
 # 亮度档不是贴图档: 同一张贴图, 由模型元素的 light_emission 决定它是否被世界光照压暗。
 # 0 = 完全不发光(夜里随环境变暗), 1 = 只发亮不照地, 4/9/15 逐级变亮。四个档位对应 0..12 三段区间。
+# 明暗的分级落在"烤进贴图的调色板"上，而不是落在 light_emission 上：元素的 light_emission
+# 决定它是否被世界光照压暗，1 档必须是"本体全亮、只是颜色淡"（玩家要的自发光，黑暗里也亮），
+# 于是 1..12 全部写 15，四级差别由三张亮度不同的 lit 贴图拉开（faint < mid < full）。
+# 只有 0 档不写这个字段，才让关掉的灯跟着环境光变暗。
 TIERS = (
-    # (name, light_emission, 覆盖的 LEVEL 区间)
-    ("dark", 0, (0,)),
-    ("faint", 4, (1, 2, 3)),
-    ("mid", 9, (4, 5, 6, 7, 8)),
-    ("full", 15, (9, 10, 11, 12)),
+    # (name, light_emission, 覆盖的 LEVEL 区间, 调色板)
+    ("dark", 0, (0,), "unlit"),
+    ("faint", 15, (1, 2, 3), "lit_faint"),
+    ("mid", 15, (4, 5, 6, 7, 8), "lit_mid"),
+    ("full", 15, (9, 10, 11, 12), "lit"),
 )
-TIER_OF_LEVEL = {level: name for name, _, levels in TIERS for level in levels}
+TIER_OF_LEVEL = {level: name for name, _, levels, _ in TIERS for level in levels}
+# 三档 lit 贴图的 RGB 系数：1 档最淡（只亮不照地），12 档是艺术家的原色。
+PALETTE_FACTOR = {"lit_faint": 0.45, "lit_mid": 0.72, "lit": 1.0}
 
 # The hanger points +Y in the model. Minecraft's "x"/"y" keys are Quadrant values, and Quadrant is
 # named from -X: "x": 90 is BLOCK_ROT_X_90, which OctahedralGroup.java:67 defines as ROT_90_X_NEG, a
@@ -228,6 +234,13 @@ def lamp_elements() -> list[dict]:
     return out
 
 
+def dim(image: Image.Image, factor: float) -> Image.Image:
+    """RGB 乘一个系数，alpha 原样保留：调色板变暗，透明接缝不变。"""
+    lookup = [min(255, max(0, int(round(value * factor)))) for value in range(256)]
+    red, green, blue, alpha = image.convert("RGBA").split()
+    return Image.merge("RGBA", (red.point(lookup), green.point(lookup), blue.point(lookup), alpha))
+
+
 def frosted(image: Image.Image, alpha: int = SHELL_ALPHA) -> Image.Image:
     """Set the painted shell texels to one alpha; the artist's clear seams stay fully clear."""
     out = image.copy()
@@ -256,6 +269,10 @@ def write_textures(data: dict) -> None:
             unlit, lit = frosted(unlit), frosted(lit)
         write_sheet(unlit, f"party_lights_{part}_unlit", animated=False)
         write_sheet(lit, f"party_lights_{part}_lit", animated=False)
+        for palette, factor in PALETTE_FACTOR.items():
+            if factor >= 1.0:
+                continue
+            write_sheet(dim(lit, factor), f"party_lights_{part}_{palette}", animated=False)
     # The item copy owns a third shell sheet: the same lit frame with translucent texels, so its quads
     # land on the blended item sheet instead of the cutout one (see ITEM_SHELL_ALPHA).
     write_sheet(frosted(frame_image(data, "lit"), ITEM_SHELL_ALPHA),
@@ -422,9 +439,9 @@ def main() -> None:
     elements = lamp_elements()
     # 四档亮度共用同一份几何与贴图, 差别只在元素的 light_emission。0 档不写这个字段,
     # 于是它在夜里跟随环境光照变暗, 而不是像现在这样恒亮。
-    for tier, emission, _levels in TIERS:
+    for tier, emission, _levels, palette in TIERS:
         path = MODELS / f"party_lights_{tier}.json"
-        write_model(path, elements, "unlit" if emission == 0 else "lit", light_emission=emission)
+        write_model(path, elements, palette, light_emission=emission)
         kept.add(path.name)
     # Same geometry, own shell sheet: no face is dropped, the cage reads whole because it is blended.
     write_model(MODELS / "party_lights_inventory.json", elements, "lit",
@@ -438,8 +455,11 @@ def main() -> None:
             print(f"removed superseded {path.relative_to(ROOT)}")
     allowed = {f"party_lights_{part}_{state}.png" for state in STATE_FRAMES
                for part in ("core", "shell")}
+    # 三张亮度不同的 lit 调色板（faint/mid 是派生图，full 就是 lit 本身）。
+    allowed |= {f"party_lights_{part}_{palette}.png" for palette in PALETTE_FACTOR
+                for part in ("core", "shell")}
     allowed |= {f"{stem}_particle.png" for stem in
-                ["party_lights_" + tier for tier, _e, _l in TIERS] + ["party_lights_inventory"]}
+                ["party_lights_" + tier for tier, _e, _l, _p in TIERS] + ["party_lights_inventory"]}
     # The lit sheets animate, so their descriptors are part of the shipped set.
     allowed |= {f"party_lights_{part}_lit.png.mcmeta" for part in ("core", "shell")}
     allowed |= {"party_lights_shell_item.png", "party_lights_shell_item.png.mcmeta"}
