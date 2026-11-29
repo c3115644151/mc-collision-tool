@@ -27,6 +27,8 @@ R_OUTER_IN = 138
 R_INNER_OUT = 128
 R_INNER_IN = 84
 R_CENTER = 72
+DOT_RADIUS = (128 + 84) / 2
+DOTS = 12
 
 BACK = (24, 26, 22, 255)
 RING_TOP = (52, 55, 46, 255)
@@ -248,10 +250,13 @@ def build_base() -> Image.Image:
         rad = math.radians(angle)
         radius = (R_OUTER_OUT + R_OUTER_IN) / 2
         glyph(draw, i, c + radius * SS * math.cos(rad), c + radius * SS * math.sin(rad), SS * 0.66)
-    # 内环十三格亮度刻度：径向小竖条，像旋钮的刻度盘
-    for level in range(LEVELS):
-        angle = -90 + level * (360.0 / LEVELS)
-        tick_bar(canvas, angle, (R_INNER_OUT + R_INNER_IN) / 2, 11, 3.4, TICK)
+    # 内环十二个亮度点：亮度是"点亮几个点"的量表，所以点是数得出来的圆点，不是刻度条
+    for level in range(DOTS):
+        angle = -90 + level * (360.0 / DOTS)
+        rad = math.radians(angle)
+        cx_dot = c + DOT_RADIUS * SS * math.cos(rad)
+        cy_dot = c + DOT_RADIUS * SS * math.sin(rad)
+        draw.ellipse([cx_dot - 4.2 * SS, cy_dot - 4.2 * SS, cx_dot + 4.2 * SS, cy_dot + 4.2 * SS], fill=TICK)
     # 中心圆盘：深色渐变 + 一圈细边，文字压在上面也不糊
     canvas.alpha_composite(paint_gradient(circle_mask(R_CENTER), CENTER_FILL_TOP, CENTER_FILL_BOTTOM))
     hairline(canvas, R_CENTER, CENTER_EDGE, 1.4)
@@ -283,19 +288,18 @@ def build_outer(index: int) -> Image.Image:
     return downsample(canvas)
 
 
-def build_inner(level: int) -> Image.Image:
+def build_inner(count: int) -> Image.Image:
+    """count 个点被点亮：0 就是全灭，12 就是满格。"""
     canvas = Image.new("RGBA", (SIZE * SS, SIZE * SS), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
     c = CENTER * SS
-    angle = -90 + level * (360.0 / LEVELS)
-    rad = math.radians(angle)
-    radius = (R_INNER_OUT + R_INNER_IN) / 2
-    x = c + radius * SS * math.cos(rad)
-    y = c + radius * SS * math.sin(rad)
-    # 亮刻度 = 光晕 + 加粗短条 + 金点，压在原刻度上，位置严格同角度
-    draw.ellipse([x - 13 * SS, y - 13 * SS, x + 13 * SS, y + 13 * SS], fill=TICK_GLOW)
-    tick_bar(canvas, -90 + level * (360.0 / LEVELS), radius, 16, 5.0, TICK_ACTIVE)
-    draw.ellipse([x - 5.5 * SS, y - 5.5 * SS, x + 5.5 * SS, y + 5.5 * SS], fill=TICK_ACTIVE)
+    for level in range(count):
+        angle = -90 + level * (360.0 / DOTS)
+        rad = math.radians(angle)
+        x = c + DOT_RADIUS * SS * math.cos(rad)
+        y = c + DOT_RADIUS * SS * math.sin(rad)
+        draw.ellipse([x - 9.5 * SS, y - 9.5 * SS, x + 9.5 * SS, y + 9.5 * SS], fill=TICK_GLOW)
+        draw.ellipse([x - 5.6 * SS, y - 5.6 * SS, x + 5.6 * SS, y + 5.6 * SS], fill=TICK_ACTIVE)
     return downsample(canvas)
 
 
@@ -306,7 +310,7 @@ def main() -> None:
     build_base().save(out / "wheel.png")
     for index in range(PROGRAMS):
         build_outer(index).save(out / f"highlight_outer_{index:02d}.png")
-    for level in range(LEVELS):
+    for level in range(DOTS + 1):
         build_inner(level).save(out / f"highlight_inner_{level:02d}.png")
     print(f"wrote {1 + PROGRAMS + LEVELS} textures to {out}")
 
