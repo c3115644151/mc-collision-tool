@@ -82,6 +82,21 @@ def shade_strength_profile(strength: float) -> dict[str, float]:
             for face, value in SHADE_GAME.items()}
 
 
+def apply_shade_strength(image: Image.Image, strength: float) -> Image.Image:
+    """整体亮度倍率，alpha 不动。
+
+    这就是"把强度烘进贴图"的效果：面明暗本身是乘法，贴图整体乘 s 与
+    "先算平面渲染再乘 s"等价，所以预览不需要再模拟一套虚拟光照。
+    """
+    factor = clamp_shade_strength(strength)
+    if abs(factor - 1.0) < 1e-4:
+        return image
+    lookup = [min(255, max(0, int(round(value * factor)))) for value in range(256)]
+    red, green, blue, alpha = image.split()
+    return Image.merge("RGBA", (red.point(lookup), green.point(lookup),
+                                blue.point(lookup), alpha))
+
+
 def shade_profile(name: str | None = None, strength: float | None = None) -> dict[str, float]:
     """Resolve a shading profile; an explicit strength wins over the named profile."""
     if strength is not None:
@@ -240,7 +255,28 @@ def face_is_front_facing(element: dict, face_name: str, gui_rotation) -> bool:
     return rotated[2] > 1e-6
 
 
+# 一次预览会重复采样同一张贴图上千次（拟合的每次残差都会整幅重渲染），
+# 解码 PNG 占了约三分之一的耗时。按 (路径, mtime, 帧) 缓存解码结果。
+_SPRITE_CACHE: dict[tuple, Image.Image | None] = {}
+
+
 def load_sprite(path: Path, frame: int = 0) -> Image.Image | None:
+    """Cached sprite load; callers get their own copy (they may tint/paste onto it)."""
+    path = Path(path)
+    try:
+        stamp = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    key = (str(path), stamp, frame)
+    if key in _SPRITE_CACHE:
+        sprite = _SPRITE_CACHE[key]
+        return sprite.copy() if sprite is not None else None
+    sprite = _load_sprite_uncached(path, frame)
+    _SPRITE_CACHE[key] = sprite
+    return sprite.copy() if sprite is not None else None
+
+
+def _load_sprite_uncached(path: Path, frame: int = 0) -> Image.Image | None:
     """Load a texture as one sprite frame.
 
     An animated sprite ships as a vertical strip (the 彩灯 shell is 32x128 with four
