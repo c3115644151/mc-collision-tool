@@ -66,6 +66,9 @@ BACK_FRONT_Z = 5.7
 BACK_BOTTOM_Y = 13.6
 # Model pixels; the art is integer-ish but Blockbench writes floats, so compare with a tolerance.
 TOLERANCE = 0.02
+# Key centres are rounded to Blockbench's 0.1 px grid, so a centre can miss the formula by half a
+# step (0.05 px) even when the art and PianoBlock agree.
+POSITION_TOLERANCE = 0.1
 # The two pedal boards, after the shell's +16 x / -1 z shift. The rear edge (against the cabinet)
 # is the hinge; they are peeled out of the shell so the renderer can dip the front edge.
 PEDAL_SOFT_X = (18.5, 22.5)
@@ -228,12 +231,28 @@ def check_art_layout(whites: list[dict], blacks: list[dict], constants: dict) ->
         if abs(float(element["from"][2]) - constants["BLACK_KEY_DEPTH"]) > TOLERANCE:
             raise SystemExit(f"black key front {element['from'][2]} does not match PianoBlock "
                              f"BLACK_KEY_DEPTH {constants['BLACK_KEY_DEPTH']}")
-    # The delivery places the sharps one seam to the right of the audio mapping (an E-start
-    # keyboard). Record it so the difference is visible in the report instead of silently lifted.
-    mirrored = sum(1 for boundary in black_key_boundaries(constants)
-                   if not any(abs((float(element["from"][0]) + float(element["to"][0])) / 2.0
-                              - (first_left + (boundary + 1) * constants["WHITE_KEY_PITCH"])) < TOLERANCE
-                              for element in blacks))
+    # The art is authored in Blockbench's front view, where +x runs to the player's left, so its
+    # positions are already in the frame the renderer draws in: note n lands on
+    # KEY_MIN_X + KEY_MAX_X - centre(n). Comparing the art to *raw* note centres would read as a
+    # one-key offset; comparing it here must match, or the drawn keyboard and the art have parted.
+    span = constants["KEY_MIN_X"] + constants["KEY_MAX_X"]
+    art_white = sorted(centres)
+    drawn_white = sorted(span - (constants["KEY_MIN_X"] + (index + 0.5) * constants["WHITE_KEY_PITCH"])
+                         for index in range(int(constants["WHITE_KEYS"])))
+    art_black = sorted((float(element["from"][0]) + float(element["to"][0])) / 2.0 for element in blacks)
+    # A boundary is "after white boundary-1", which is exactly PianoBlock's centre formula
+    # keyVisualCentre: KEY_MIN_X + (seam + 1) * pitch with seam = boundary - 1.
+    drawn_black = sorted(span - (constants["KEY_MIN_X"] + boundary * constants["WHITE_KEY_PITCH"])
+                         for boundary in black_key_boundaries(constants))
+    drift = 0.0
+    for art, drawn, kind in ((art_white, drawn_white, "white"), (art_black, drawn_black, "black")):
+        if len(art) != len(drawn):
+            raise SystemExit(f"the art lays out {len(art)} {kind} keys, PianoBlock draws {len(drawn)}")
+        for art_x, drawn_x in zip(art, drawn):
+            drift = max(drift, abs(art_x - drawn_x))
+    if drift > POSITION_TOLERANCE:
+        raise SystemExit(f"the authored keys sit {drift:.3f} px off the drawn keyboard; the art and "
+                         f"PianoBlock no longer describe the same instrument")
     return {
         "white_width_px": white_width,
         "white_thickness_px": white_thickness,
@@ -243,7 +262,7 @@ def check_art_layout(whites: list[dict], blacks: list[dict], constants: dict) ->
         "black_length_px": black_length,
         "pitch_px": constants["WHITE_KEY_PITCH"],
         "first_white_left_px": first_left,
-        "art_sharps_off_audio_seams": mirrored,
+        "art_vs_drawn_max_px": round(drift, 4),
     }
 
 def is_pedal_element(element: dict) -> bool:
@@ -357,9 +376,7 @@ def main() -> None:
     print(f"keyboard {constants['KEY_MIN_X']:g}..{constants['KEY_MAX_X']:g} px, "
           f"{len(whites)} white keys at {pitch:g} px pitch, white {layout['white_width_px']:g} px, "
           f"black {layout['black_width_px']:g} px")
-    if layout["art_sharps_off_audio_seams"]:
-        print(f"  note: {layout['art_sharps_off_audio_seams']} authored sharps sit off the audio "
-              f"seams; the runtime keeps them where noteAt sounds them")
+    print(f"  the art's keys sit within {layout['art_vs_drawn_max_px']:g} px of the drawn keyboard")
 
     static = copy.deepcopy(shifted)
     static["elements"] = [element for element in static["elements"]
