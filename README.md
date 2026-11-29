@@ -15,7 +15,7 @@ python -m mcmodel run <name> -- <args>   # 跑单个命令
 
 在 `tools/` 目录下运行，或用项目 venv 的解释器（门需要 Pillow；观测层的预览/截图工具还要 numpy）。
 
-**59 条命令**：source 3 / build 25 / gate 23 / observe 8。`list` 里的表是权威，本文只解释为什么这样分层。
+**61 条命令**：source 3 / build 25 / gate 25 / observe 8。`list` 里的表是权威，本文只解释为什么这样分层。
 
 ## 安装
 
@@ -48,8 +48,8 @@ git submodule update --init --recursive
 ## 六十秒上手
 
 ```bash
-python -m mcmodel list                      # 60 条命令，四个阶段
-python -m mcmodel gate --no-build           # 23 个门全跑，不重跑生成器
+python -m mcmodel list                      # 61 条命令，四个阶段
+python -m mcmodel gate --no-build           # 25 个门全跑，不重跑生成器
 python -m mcmodel gate --no-build gate-particle   # 单跑一条门，秒级
 python -m mcmodel build prepare-piano       # 只重生成一个模型的资源
 python -m mcmodel shot --out build/x.png --scene scene.js --reload
