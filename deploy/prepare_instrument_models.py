@@ -42,7 +42,11 @@ def load(path: Path):
 
 def save(path: Path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # Write the newline the repository declares (.gitattributes: text eol=lf). Windows text mode
+    # would emit CRLF, and git normalises it back to LF on commit, so every regeneration would
+    # leave the tree looking dirty by one carriage return per line.
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+                    newline="\n")
 
 
 def import_model(name: str, source: Path | None = None) -> dict:

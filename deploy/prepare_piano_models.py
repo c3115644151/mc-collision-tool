@@ -132,7 +132,7 @@ def normalise_art() -> None:
                 face["texture"] = 0
     data["textures"] = [data["textures"][index]]
     NORMALISED.parent.mkdir(parents=True, exist_ok=True)
-    NORMALISED.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    NORMALISED.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8", newline="\n")
 
 
 def import_recolor() -> dict:
