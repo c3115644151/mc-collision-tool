@@ -16,10 +16,16 @@ block-model JSON with one shared 64x64 atlas (15 elements):
 Blockstate multipart mapping (each apply key matches a table_*.json):
     base            : full tabletop, always drawn
     leg_{ne,se,nw,sw}: only when that corner edge pair is exposed
-    edge_west       : left tabletop strip + west braces   (when west=false)
-    edge_east       : right tabletop strip + east braces  (when east=false)
-    edge_north      : north braces                        (when north=false)
-    edge_south      : south braces                        (when south=false)
+    edge_west/east  : the tabletop side strip (when west/east=false)
+    brace_north     : north crossed braces, only where the table also has a leg on that side
+    brace_south     : south crossed braces, same rule
+    brace_west      : west crossed braces, same rule
+    brace_east      : east crossed braces, same rule
+
+The braces are gussets for the legs, so they follow the leg rule rather than the edge rule: a run
+of tables keeps legs at its two ends only, and drawing an X under every cell of the run would hang
+them off nothing. The blockstate asks for a brace when its side is exposed AND the neighbouring
+cell at one end of that side is empty, which is exactly where the leg is.
 
 The left/right strips are lifted by a hair so they deterministically own the top surface over the
 full slab instead of z-fighting, exactly as the old flat edge decals did.
@@ -34,18 +40,22 @@ MODELS = ROOT / "src/main/resources/assets/pastoral_home/models/block"
 
 LEGS = {"ne": 0, "se": 1, "nw": 2, "sw": 3}
 FULL_TOP = 14
-EDGE_PARTS = {
-    "west":  {"strips": [12], "braces": [8, 9]},
-    "east":  {"strips": [13], "braces": [10, 11]},
-    "north": {"strips": [],   "braces": [4, 5]},
-    "south": {"strips": [],   "braces": [6, 7]},
+STRIPS = {"west": 12, "east": 13}
+# Order matches the delivery so the item model's element sequence stays byte-stable.
+BRACES = {
+    "west":  [8, 9],
+    "east":  [10, 11],
+    "north": [4, 5],
+    "south": [6, 7],
 }
 LIFT = 0.005
 TEX = "pastoral_home:block/table_tex0"
 
 
 def write(path: Path, data: dict) -> None:
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # LF, matching .gitattributes; Windows text mode would leave the tree dirty on every rebuild.
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+                    newline="\n")
 
 
 def retint(element: dict) -> dict:
@@ -90,23 +100,31 @@ def main() -> None:
         write(args.output_dir / f"table_leg_{name}.json",
               shell(source, [retint(elements[idx])], f"pastoral_home:block/table_leg_{name}_particle"))
 
-    for edge, parts in EDGE_PARTS.items():
-        group = [lifted(retint(elements[i]), LIFT) for i in parts["strips"]]
-        group += [retint(elements[i]) for i in parts["braces"]]
+    for edge, strip in STRIPS.items():
         write(args.output_dir / f"table_edge_{edge}.json",
-              shell(source, group, f"pastoral_home:block/table_edge_{edge}_particle"))
+              shell(source, [lifted(retint(elements[strip]), LIFT)],
+                    f"pastoral_home:block/table_edge_{edge}_particle"))
+
+    # Braces are a separate model from the side strip: the strip belongs to the exposed edge, the
+    # crossed braces belong to the leg at that side's end, and the two conditions differ once two
+    # tables are joined into a run. Each brace group keeps its own particle tile, like every other
+    # model in the pack (the particle normaliser derives it from this reference).
+    for side, indices in BRACES.items():
+        write(args.output_dir / f"table_brace_{side}.json",
+              shell(source, [retint(elements[i]) for i in indices],
+                    f"pastoral_home:block/table_brace_{side}_particle"))
 
     # Inventory / legacy full model: everything drawn, strips lifted to avoid z-fighting.
     item_elements = [retint(elements[FULL_TOP])]
     item_elements += [lifted(retint(elements[i]), LIFT) for i in [12, 13]]
     item_elements += [retint(elements[i]) for i in [0, 1, 2, 3]]
-    item_elements += [retint(elements[i]) for e in EDGE_PARTS.values() for i in e["braces"]]
+    item_elements += [retint(elements[i]) for indices in BRACES.values() for i in indices]
     write(args.output_dir / "table_item.json",
           shell(source, item_elements, "pastoral_home:block/table_item_particle"))
     write(args.output_dir / "table.json",
           shell(source, item_elements, "pastoral_home:block/table_particle"))
 
-    print("Built tabletop, 4 legs, 4 edge groups (strip + crossed braces), item and legacy models.")
+    print("Built tabletop, 4 legs, 2 side strips, 4 brace groups, item and legacy models.")
 
 
 if __name__ == "__main__":
