@@ -725,13 +725,12 @@ def controller_checks():
           "controller entity: reads the vanilla best-neighbour signal, so every redstone part works")
     check("PartyLightsProgram.lit(" in be, "controller entity: drives the lamps through the program table")
     check("PartyLightsNetwork.compile(" in be, "controller entity: compiles the network before driving")
-    # Claiming only what is still OFF is the difference between a controller and a thief: a player
-    # who right-clicks a lamp to STEADY while the network is live must keep that lamp. Re-claiming
-    # anything that is not REMOTE would take it back on the very next tick and make the click useless.
-    check("boolean claim = mode == PartyLightsBlock.Mode.OFF;" in be,
-          "controller entity: only claims lamps the player left on OFF, so a right-click takes one back")
-    check("if (!claim && !mine) continue;" in be,
-          "controller entity: never touches a lamp the player drives himself, not even its LIT")
+    # 范围内的一切灯都由控制器锁定：一盏灯有两个主人就等于没有主人，玩家看到的永远是"谁后写谁算数"。
+    # 想单独管一盏，只能把它挪出网路。
+    check("boolean claim = !mine;" in be,
+          "controller entity: locks every lamp in reach, so nothing else can fight it for the level")
+    check("before.removeAll(after);" in be and "PartyLightsBlock.Mode.STEADY" in be,
+          "controller entity: a lamp that leaves the network is handed back, not left frozen")
     check("Mode.REMOTE" in be and "releaseMembers" in be,
           "controller entity: hands every REMOTE lamp back when the signal drops")
 
