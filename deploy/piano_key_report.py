@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from prepare_piano_models import block_constants, load_band_params, white_key_width  # noqa: E402
+from prepare_piano_models import block_constants  # noqa: E402
 
 ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
 MODELS = ASSETS / "models/block"
@@ -30,34 +30,34 @@ def main() -> int:
 
     data = json.loads(GEOMETRY.read_text(encoding="utf-8"))
     constants = block_constants()
-    params = load_band_params()
-    pitch = white_key_width(constants)
-    check(abs(data["pitch_px"] - pitch) < TOLERANCE, "pitch does not match PianoBlock")
-    check(abs(data["white_face_width_px"] - (pitch - 2 * params["key_gap_px"])) < TOLERANCE,
-          "white face width does not include both key gaps")
-    check(abs(data["black_width_px"] - params["black_width_px"]) < TOLERANCE,
-          "black width does not match the band parameters")
-    check(abs(data["key_gap_px"] - params["key_gap_px"]) < TOLERANCE, "key gap drifted")
+    pitch = data["pitch_px"]
+    check(abs(pitch - constants["WHITE_KEY_PITCH"]) < TOLERANCE, "pitch does not match PianoBlock")
+    check(abs(data["white_face_width_px"] - constants["WHITE_KEY_WIDTH"]) < TOLERANCE,
+          "white face width does not match PianoBlock")
+    check(abs(data["black_width_px"] - constants["BLACK_KEY_WIDTH"]) < TOLERANCE,
+          "black width does not match PianoBlock")
+    check(abs(data["key_gap_px"] - (pitch - data["white_face_width_px"])) < TOLERANCE, "key gap drifted")
 
+    # The artist paints both rows now; these are their authored dimensions after the -1 z shift.
     expected = {
         "white": {"pivot_y_px": 14.4, "pivot_z_px": 4.0, "length_px": 4.0,
                   "thickness_px": 1.6, "dip_px": 0.4334},
-        "black": {"pivot_y_px": 14.3, "pivot_z_px": 4.0, "length_px": 2.7,
-                  "thickness_px": 2.4, "dip_px": 0.4334},
+        "black": {"pivot_y_px": 15.1, "pivot_z_px": 4.0, "length_px": 2.7,
+                  "thickness_px": 1.5, "dip_px": 0.4334},
         "well": {"floor_top_y_px": 13.6, "back_front_z_px": 5.7, "back_bottom_y_px": 13.6},
     }
     for group, values in expected.items():
         for key, value in values.items():
             check(abs(data[group][key] - value) < TOLERANCE, f"{group}.{key} does not match the brief")
 
-    for kind, texture in (("white", "piano_recolor_tex3"), ("black", "piano_recolor_tex4")):
+    for kind in ("white", "black"):
         path = MODELS / f"piano_{kind}_key_standalone.json"
         check(path.is_file(), f"missing standalone {kind} key model")
         if not path.is_file():
             continue
         model = json.loads(path.read_text(encoding="utf-8"))
-        check(model["textures"]["bb_texture_" + ("3" if kind == "white" else "4")]
-              == f"pastoral_home:block/{texture}", f"{kind} key texture is wrong")
+        check(model["textures"]["bb_texture_0"] == "pastoral_home:block/piano_recolor",
+              f"{kind} key does not paint the artist sheet")
         check(len(model["elements"]) == 1, f"{kind} key model must be a single cuboid")
         element = model["elements"][0]
         width = data["white_face_width_px"] if kind == "white" else data["black_width_px"]

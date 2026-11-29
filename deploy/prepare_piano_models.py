@@ -1,23 +1,29 @@
 #!/usr/bin/env python3
 r"""Rebuild the piano static assets from tools/deploy/model_sources/instruments/piano_recolor.bbmodel.
 
-The artist's delivery is authority for the cabinet, key-well floor/back wall and the two key
-samples. The generator only performs the mechanical work a Blockbench file cannot express:
+The artist's delivery is authority: the cabinet, the key well and all twenty-five keys are laid
+out in the source, and the sheet already paints the two-tone white key. Everything below is
+mechanical work the Blockbench file cannot express:
 
-* centre the 43 px shell in the 48 px 3x2 footprint and align depth to PianoBlock's 0..6 px
+* centre the 41 px cabinet in the 48 px 3x2 footprint and align depth to PianoBlock's 0..6 px
   contract (the recolour source is 1 px deeper than the original art);
-* turn the delivered floor/back wall into the OPEN key well from the design brief: floor top
+* turn the delivered floor and back wall into the OPEN key well from the design brief: floor top
   y 13.6, back wall front z 5.7, back wall bottom y 13.6;
-* EXCLUDE the two sample keys from every static cell model -- a static key would remain behind
-  when a player presses one, which is the whole problem this redesign exists to solve;
-* write the samples as standalone block models in pivot-local coordinates, so the BER copies one
-  sample to all 25 keys and rotates only the pressed ones;
+* EXCLUDE the twenty-five authored keys from every static cell model -- a static key would remain
+  behind when a player presses one, which is the whole problem this redesign solves;
+* derive one white and one black SAMPLE from the authored keys and write them in pivot-local
+  coordinates, so the renderer draws one sample at each centre PianoBlock computes;
 * keep the item model a full STATIC keyboard, because the inventory has no per-key state.
 
-Numerical contract (design/piano-art-brief.md sections 6/12, PianoBlock.java):
-    pitch = 2.3333 px, white face width = pitch - 2*0.06 = 2.2133 px,
-    black width = 1.1 px; key pivots are the artist's rear-bottom edges, NOT the key-bed floor.
-    white pivot (centre, 14.4, 4.0), black pivot (centre, 14.3, 4.0).
+The runtime owns the keyboard's x positions: PianoBlock.keyVisualCentre places every key and
+PianoBlock.noteAt inverts the same formula, which is what lets a click land on the key it drew.
+The art's own x positions are checked against that formula and against each other rather than
+copied: the delivery places every sharp one seam to the right of the audio mapping (an E-start
+keyboard), which would silently transpose the instrument.
+
+Numerical contract (design/piano-art-brief.md, PianoBlock.java):
+    pitch 2.3 px, white face width 2.2 px, black width 1.1 px, key gap 0.1 px.
+    Key pivots are the artist's rear-bottom edges: white (y 14.4, z 4.0), black (y 15.1, z 4.0).
 """
 from __future__ import annotations
 
@@ -36,10 +42,12 @@ TEXTURES = ASSETS / "textures/block"
 PIANO_BLOCK = ROOT / "src/main/java/com/pastoralhome/block/PianoBlock.java"
 SOURCE = ROOT / "tools/deploy/model_sources/instruments/piano_recolor.bbmodel"
 IMPORTER = ROOT / "tools/deploy/import_java_block_bbmodel.py"
-RAW = ROOT / "build/instrument_models/piano_recolor_raw.json"
-TEX_DIR = ROOT / "build/instrument_models/piano_recolor_tex"
+BUILD = ROOT / "build/instrument_models"
+RAW = BUILD / "piano_recolor_raw.json"
+NORMALISED = BUILD / "piano_recolor_source.json"
+TEX_DIR = BUILD / "piano_recolor_tex"
 TEX_OUT = ROOT / "build/piano_recolor_cabinet.png"
-GEOMETRY = ROOT / "build/instrument_models/piano_key_geometry.json"
+GEOMETRY = BUILD / "piano_key_geometry.json"
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from block_item_model import block_item_model  # noqa: E402
@@ -56,70 +64,32 @@ SHELL_Z_SHIFT = -1.0     # recolour art is 1 px deeper than the original art
 FLOOR_TOP_Y = 13.6
 BACK_FRONT_Z = 5.7
 BACK_BOTTOM_Y = 13.6
-KEY_GAP_PX = 0.06
-WHITE_LENGTH_PX = 4.0    # artist shortened the key so it no longer sinks into the inner wall
-WHITE_THICKNESS_PX = 1.6  # artist thickened the key: it read too flat before
-BLACK_LENGTH_PX = 2.7
-BLACK_THICKNESS_PX = 2.4
-WHITE_PIVOT_Y = 14.4   # artist key sample from y=14.4; rear-bottom edge is the hinge
-WHITE_PIVOT_Z = 4.0    # artist key sample z[1,5] shifted -1 -> [0,4]; rear edge at 4
-BLACK_PIVOT_Y = 14.3   # artist black key from y=14.3
-BLACK_PIVOT_Z = 4.0    # artist black key z[2.3,5] shifted -1 -> [1.3,4]; rear edge at 4
-# The two pedal boards are peeled out of the static shell and drawn as standalone meshes so the
-# renderer can dip the front edge when a pedal is stepped on. Coordinates below are after the
-# shell's +16 x / -1 z shift. The rear edge (against the cabinet) is the hinge.
+# Model pixels; the art is integer-ish but Blockbench writes floats, so compare with a tolerance.
+TOLERANCE = 0.02
+# Key centres are rounded to Blockbench's 0.1 px grid, so a centre can miss the formula by half a
+# step (0.05 px) even when the art and PianoBlock agree.
+POSITION_TOLERANCE = 0.1
+# The two pedal boards, after the shell's +16 x / -1 z shift. The rear edge (against the cabinet)
+# is the hinge; they are peeled out of the shell so the renderer can dip the front edge.
 PEDAL_SOFT_X = (18.5, 22.5)
 PEDAL_SUSTAIN_X = (25.5, 29.5)
 PEDAL_Y = (1.0, 2.0)
 PEDAL_Z = (1.0, 6.0)
 PEDAL_PRESS_ANGLE_DEG = 5.7  # ~0.5 px dip over the 5 px board, matching the key press feel
 
-# Kept for tools/deploy/piano_key_report.py and older audit imports.
-BED_TOP_Y = 12.0
-SHELF_TOP_Y = FLOOR_TOP_Y
-FIELD_TOP_Y = 14.6
-CASING_TOP_Y = 16.0
-ART_TEXELS = 128
-ART_LIP_ROWS = (69, 71)
-PALETTE_SIZE = 64
-TEXELS_PER_BLOCK = 16
-KEYS_SIZE = 128
-KEYS_UV_PER_PX = 0.375
-TONES = {
-    "light": (0, (255, 236, 208, 255)),
-    "mid": (1, (221, 193, 168, 255)),
-    "shade": (2, (200, 166, 148, 255)),
-    "navy": (3, (54, 53, 73, 255)),
-}
-DEFAULTS = {
-    "field_back_px": BACK_FRONT_Z,
-    "black_width_px": 1.1,
-    "black_raise_px": 1.0,
-    "black_front_px": 1.9,
-    "black_back_px": 5.6,
-    "key_gap_px": KEY_GAP_PX,
-}
-
-
-def load_band_params() -> dict:
-    spec = ROOT / "tools/deploy/piano_keys.json"
-    data = json.loads(spec.read_text(encoding="utf-8")) if spec.is_file() else {}
-    unknown = set(data) - set(DEFAULTS) - {"_comment"}
-    if unknown:
-        raise SystemExit(f"piano_keys.json has unknown keys: {sorted(unknown)}")
-    params = dict(DEFAULTS)
-    params.update({key: float(value) for key, value in data.items() if key in DEFAULTS})
-    return params
-
 
 def block_constants() -> dict:
+    """The keyboard geometry PianoBlock owns; the art has to agree with it."""
     source = PIANO_BLOCK.read_text(encoding="utf-8")
     wanted = {
-        "KEY_MIN_X": r"public static final double KEY_MIN_X = ([\d.]+);",
-        "KEY_MAX_X": r"public static final double KEY_MAX_X = ([\d.]+);",
-        "KEY_DEPTH": r"public static final double KEY_DEPTH = ([\d.]+);",
-        "BLACK_KEY_DEPTH": r"public static final double BLACK_KEY_DEPTH = ([\d.]+);",
-        "WHITE_KEYS": r"private static final double WHITE_KEYS = ([\d.]+);",
+        "KEY_MIN_X": r"public static final double KEY_MIN_X = ([\d.-]+);",
+        "KEY_MAX_X": r"public static final double KEY_MAX_X = ([\d.-]+);",
+        "KEY_DEPTH": r"public static final double KEY_DEPTH = ([\d.-]+);",
+        "BLACK_KEY_DEPTH": r"public static final double BLACK_KEY_DEPTH = ([\d.-]+);",
+        "WHITE_KEY_PITCH": r"public static final double WHITE_KEY_PITCH = ([\d.-]+);",
+        "WHITE_KEY_WIDTH": r"public static final double WHITE_KEY_WIDTH = ([\d.-]+);",
+        "BLACK_KEY_WIDTH": r"public static final double BLACK_KEY_WIDTH = ([\d.-]+);",
+        "WHITE_KEYS": r"private static final double WHITE_KEYS = ([\d.-]+);",
     }
     found = {}
     for name, pattern in wanted.items():
@@ -134,10 +104,6 @@ def block_constants() -> dict:
     return found
 
 
-def white_key_width(constants: dict) -> float:
-    return (constants["KEY_MAX_X"] - constants["KEY_MIN_X"]) / int(constants["WHITE_KEYS"])
-
-
 def black_key_after(semitones: list[int], index: int) -> bool:
     return (semitones[index % len(semitones)] + 1) % 12 not in semitones
 
@@ -147,11 +113,37 @@ def black_key_boundaries(constants: dict) -> list[int]:
             if black_key_after(constants["semitones"], boundary - 1)]
 
 
+def normalise_art() -> None:
+    """Reduce the delivery to the single texture its faces actually paint.
+
+    The Blockbench file carries two 128 px sheets but every face samples the second one; the
+    importer names textures by index, so leaving the spare in place would export the unused sheet
+    as the block texture and a stale one as the particle. Remapping the used index to 0 here keeps
+    the importer unchanged and makes the mistake impossible.
+    """
+    data = json.loads(SOURCE.read_text(encoding="utf-8"))
+    used = {face.get("texture") for element in data["elements"]
+            for face in element.get("faces", {}).values() if face.get("texture") is not None}
+    if len(used) != 1:
+        raise SystemExit(f"the piano art must paint exactly one texture, got {sorted(used)}")
+    index = used.pop()
+    if not isinstance(index, int):
+        raise SystemExit(f"unexpected texture reference {index!r}")
+    for element in data["elements"]:
+        for face in element.get("faces", {}).values():
+            if face.get("texture") == index:
+                face["texture"] = 0
+    data["textures"] = [data["textures"][index]]
+    NORMALISED.parent.mkdir(parents=True, exist_ok=True)
+    NORMALISED.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8", newline="\n")
+
+
 def import_recolor() -> dict:
     if not SOURCE.is_file():
         raise SystemExit(f"missing art source {SOURCE}")
+    normalise_art()
     subprocess.run([
-        sys.executable, str(IMPORTER), str(SOURCE),
+        sys.executable, str(IMPORTER), str(NORMALISED),
         "--model-out", str(RAW),
         "--texture-out", str(TEX_OUT),
         "--texture-dir", str(TEX_DIR),
@@ -161,26 +153,23 @@ def import_recolor() -> dict:
     return json.loads(RAW.read_text(encoding="utf-8"))
 
 
-def classify_samples(raw: dict) -> tuple[dict, dict]:
-    """The recolor model names its two sample keys 白键 / 黑键; geometry is a fallback."""
-    named = {}
-    for element in raw["elements"]:
-        if element["from"][2] >= -8.0:
-            continue
-        name = str(element.get("name", ""))
-        if "白" in name or "white" in name.lower():
-            kind = "white"
-        elif "黑" in name or "black" in name.lower():
-            kind = "black"
-        else:
-            width = float(element["to"][0]) - float(element["from"][0])
-            kind = "white" if width > 1.5 else "black"
-        if kind in named:
-            raise SystemExit(f"duplicate {kind} sample key in the source model")
-        named[kind] = element
-    if set(named) != {"white", "black"}:
-        raise SystemExit(f"the art source must ship one white and one black sample key, got {sorted(named)}")
-    return named["white"], named["black"]
+def is_key_element(element: dict) -> bool:
+    """A key: thin, at key height, narrower than the key-bed floor and back wall."""
+    low, high = element["from"], element["to"]
+    return (float(low[1]) >= 14.3 and float(high[1]) <= 16.7
+            and float(high[0]) - float(low[0]) <= 2.5)
+
+
+def classify_keys(elements: list[dict]) -> tuple[list[dict], list[dict]]:
+    whites = [element for element in elements
+              if is_key_element(element) and float(element["to"][0]) - float(element["from"][0]) > 1.5]
+    blacks = [element for element in elements
+              if is_key_element(element) and float(element["to"][0]) - float(element["from"][0]) <= 1.5]
+    if len(whites) != 15 or len(blacks) != 10:
+        raise SystemExit(f"the art must lay out 15 white and 10 black keys, got {len(whites)}/{len(blacks)}")
+    whites.sort(key=lambda element: float(element["from"][0]))
+    blacks.sort(key=lambda element: float(element["from"][0]))
+    return whites, blacks
 
 
 def open_key_well(model: dict) -> None:
@@ -188,12 +177,11 @@ def open_key_well(model: dict) -> None:
     floors = [element for element in model["elements"]
               if abs(float(element["from"][1]) - 12.0) < 1e-6
               and abs(float(element["to"][1]) - 14.0) < 1e-6
-              and float(element["to"][0]) - float(element["from"][0]) > 30.0
-              and "#bb_texture_1" in {face.get("texture") for face in element["faces"].values()}]
+              and float(element["to"][0]) - float(element["from"][0]) > 30.0]
     backs = [element for element in model["elements"]
              if abs(float(element["from"][1]) - 14.0) < 1e-6
              and abs(float(element["to"][1]) - 16.0) < 1e-6
-             and "#bb_texture_2" in {face.get("texture") for face in element["faces"].values()}]
+             and float(element["to"][2]) >= 5.0]
     if len(floors) != 1 or len(backs) != 1:
         raise SystemExit(f"expected one key-well floor and one back wall, got {len(floors)}/{len(backs)}")
     floors[0]["to"][1] = FLOOR_TOP_Y
@@ -201,107 +189,90 @@ def open_key_well(model: dict) -> None:
     backs[0]["from"][2] = BACK_FRONT_Z
 
 
-def remap_sample_faces(sample: dict, texture_key: str, kind: str = "white") -> dict:
-    """Map the artist's sample uv windows onto the rear-pivot key orientation.
-
-    Both the artist sample and our pivot-local key run z from front (negative) to rear (zero):
-    the sample spans -16..-10.5, our pivot-local key spans -length..0 with the rear pivot at z=0.
-    North is the -z (front) face and south is the +z (rear) face in both, so uv windows map
-    one-to-one; east/west/up/down are unchanged.
-    """
-    faces = sample["faces"]
-
-    def uv(face: str) -> list[float]:
-        if face not in faces:
-            raise SystemExit(f"the sample key has no {face} face")
-        return list(faces[face]["uv"])
-
-    # The artist's own uv windows are cut against the 128px recolor sheet and land outside this
-    # 16px palette, so a white key has to be re-pointed at the baked blocks in the sheet's free
-    # right half. The look being reproduced is the Blockbench viewport: the top of the key is one
-    # flat light tone, and the vertical faces are two layers stacked in height, light above mid.
-    # Offsetting the bands along the key's length instead reads as a stripe down the keyboard.
-    if kind == "white":
-        face_uv = {
-            "up": [8.0, 8.0, 12.0, 12.0],
-            "north": [8.0, 12.0, 12.0, 16.0],
-            "south": [8.0, 12.0, 12.0, 16.0],
-            "east": [8.0, 12.0, 12.0, 16.0],
-            "west": [8.0, 12.0, 12.0, 16.0],
-            "down": [8.0, 14.0, 12.0, 16.0],
-        }
-    else:
-        face_uv = {face: uv(face) for face in ("north", "south", "east", "west", "up", "down")}
-    return {face: {"texture": f"#{texture_key}", "uv": window} for face, window in face_uv.items()}
+def axis_box(element: dict) -> tuple[float, float, float, float, float, float]:
+    low, high = element["from"], element["to"]
+    return (float(low[0]), float(low[1]), float(low[2]), float(high[0]), float(high[1]), float(high[2]))
 
 
-def bake_white_key_split(texture_path: Path) -> None:
-    """Paint the white key's tone blocks into the texture's empty right half.
-
-    A white key reads as two layers stacked in height: one flat light tone across the top, and a
-    light/mid pair on the vertical faces so the lower layer of the key is visibly darker. The
-    artist's own windows are cut against the 128px recolor sheet and cannot address this 16px
-    palette, so the blocks are painted here, in the half the source leaves transparent, and the key
-    faces are pointed at them (see remap_sample_faces). Colour values are the artist's own TONES,
-    so the blocks are the same art, just spread over enough texels to survive mipmapping.
-    """
-    from PIL import Image
-
-    image = Image.open(texture_path).convert("RGBA")
-    if image.size != (16, 16):
-        raise SystemExit(f"white key texture must be 16x16, got {image.size}")
-    mid = TONES["mid"][1]
-    light = TONES["light"][1]
-    # Top face: four texel rows, one per pixel of key depth. The artist keeps the last row at the
-    # wall end darker, so the rear quarter of the top is mid and the rest is light.
-    for y in range(8, 11):
-        for x in range(8, 12):
-            image.putpixel((x, y), light)
-    for x in range(8, 12):
-        image.putpixel((x, 11), mid)
-    # Vertical faces: light above, mid below, two texel rows each so mipmapping cannot merge them.
-    for y in range(12, 14):
-        for x in range(8, 12):
-            image.putpixel((x, y), light)
-    for y in range(14, 16):
-        for x in range(8, 12):
-            image.putpixel((x, y), mid)
-    image.save(texture_path)
-
-
-def standalone_key_model(sample: dict, kind: str) -> dict:
-    tex_index = 3 if kind == "white" else 4
-    texture_key = f"bb_texture_{tex_index}"
-    constants = block_constants()
-    params = load_band_params()
-    pitch = white_key_width(constants)
-    width = pitch - 2.0 * params["key_gap_px"] if kind == "white" else params["black_width_px"]
-    length = WHITE_LENGTH_PX if kind == "white" else BLACK_LENGTH_PX
-    thickness = WHITE_THICKNESS_PX if kind == "white" else BLACK_THICKNESS_PX
+def check_art_layout(whites: list[dict], blacks: list[dict], constants: dict) -> dict:
+    """Prove the authored keys agree with PianoBlock, and record the art's own layout."""
+    pitches = {(round(float(element["to"][0]) - float(element["from"][0]), 4),
+                round(float(element["to"][1]) - float(element["from"][1]), 4),
+                round(float(element["to"][2]) - float(element["from"][2]), 4)) for element in whites}
+    if len(pitches) != 1:
+        raise SystemExit(f"white keys are not one size: {sorted(pitches)}")
+    white_width, white_thickness, white_length = next(iter(pitches))
+    black_sizes = {(round(float(element["to"][0]) - float(element["from"][0]), 4),
+                    round(float(element["to"][1]) - float(element["from"][1]), 4),
+                    round(float(element["to"][2]) - float(element["from"][2]), 4)) for element in blacks}
+    if len(black_sizes) != 1:
+        raise SystemExit(f"black keys are not one size: {sorted(black_sizes)}")
+    black_width, black_thickness, black_length = next(iter(black_sizes))
+    if abs(white_width - constants["WHITE_KEY_WIDTH"]) > TOLERANCE:
+        raise SystemExit(f"white key width {white_width} does not match PianoBlock "
+                         f"{constants['WHITE_KEY_WIDTH']}")
+    if abs(black_width - constants["BLACK_KEY_WIDTH"]) > TOLERANCE:
+        raise SystemExit(f"black key width {black_width} does not match PianoBlock "
+                         f"{constants['BLACK_KEY_WIDTH']}")
+    centres = [(float(element["from"][0]) + float(element["to"][0])) / 2.0 for element in whites]
+    pitches_px = [round(centres[index + 1] - centres[index], 4) for index in range(len(centres) - 1)]
+    if any(abs(pitch - constants["WHITE_KEY_PITCH"]) > TOLERANCE for pitch in pitches_px):
+        raise SystemExit(f"white key pitch drifted from PianoBlock: {sorted(set(pitches_px))}")
+    first_left = float(whites[0]["from"][0])
+    if abs(first_left - constants["KEY_MIN_X"]) > TOLERANCE:
+        raise SystemExit(f"the art's first white key starts at {first_left}, PianoBlock says "
+                         f"{constants['KEY_MIN_X']}")
+    seams = [(float(whites[index]["to"][0]) + float(whites[index + 1]["from"][0])) / 2.0
+             for index in range(len(whites) - 1)]
+    for element in blacks:
+        centre = (float(element["from"][0]) + float(element["to"][0])) / 2.0
+        if min(abs(centre - seam) for seam in seams) > TOLERANCE:
+            raise SystemExit(f"black key at {centre} does not straddle a white seam")
+        if abs(float(element["from"][2]) - constants["BLACK_KEY_DEPTH"]) > TOLERANCE:
+            raise SystemExit(f"black key front {element['from'][2]} does not match PianoBlock "
+                             f"BLACK_KEY_DEPTH {constants['BLACK_KEY_DEPTH']}")
+    # The art is authored in Blockbench's front view, where +x runs to the player's left, so its
+    # positions are already in the frame the renderer draws in: note n lands on
+    # KEY_MIN_X + KEY_MAX_X - centre(n). Comparing the art to *raw* note centres would read as a
+    # one-key offset; comparing it here must match, or the drawn keyboard and the art have parted.
+    span = constants["KEY_MIN_X"] + constants["KEY_MAX_X"]
+    art_white = sorted(centres)
+    drawn_white = sorted(span - (constants["KEY_MIN_X"] + (index + 0.5) * constants["WHITE_KEY_PITCH"])
+                         for index in range(int(constants["WHITE_KEYS"])))
+    art_black = sorted((float(element["from"][0]) + float(element["to"][0])) / 2.0 for element in blacks)
+    # A boundary is "after white boundary-1", which is exactly PianoBlock's centre formula
+    # keyVisualCentre: KEY_MIN_X + (seam + 1) * pitch with seam = boundary - 1.
+    drawn_black = sorted(span - (constants["KEY_MIN_X"] + boundary * constants["WHITE_KEY_PITCH"])
+                         for boundary in black_key_boundaries(constants))
+    drift = 0.0
+    for art, drawn, kind in ((art_white, drawn_white, "white"), (art_black, drawn_black, "black")):
+        if len(art) != len(drawn):
+            raise SystemExit(f"the art lays out {len(art)} {kind} keys, PianoBlock draws {len(drawn)}")
+        for art_x, drawn_x in zip(art, drawn):
+            drift = max(drift, abs(art_x - drawn_x))
+    if drift > POSITION_TOLERANCE:
+        raise SystemExit(f"the authored keys sit {drift:.3f} px off the drawn keyboard; the art and "
+                         f"PianoBlock no longer describe the same instrument")
     return {
-        "parent": "minecraft:block/block",
-        "ambientocclusion": True,
-        "textures": {
-            texture_key: f"pastoral_home:block/piano_recolor_tex{tex_index}",
-            "particle": "pastoral_home:block/piano_recolor_particle",
-        },
-        "elements": [{
-            "from": [round(-width / 2.0, 6), 0.0, round(-length, 6)],
-            "to": [round(width / 2.0, 6), round(thickness, 6), 0.0],
-            "faces": remap_sample_faces(sample, texture_key, kind),
-            "name": f"piano_{kind}_key",
-        }],
+        "white_width_px": white_width,
+        "white_thickness_px": white_thickness,
+        "white_length_px": white_length,
+        "black_width_px": black_width,
+        "black_thickness_px": black_thickness,
+        "black_length_px": black_length,
+        "pitch_px": constants["WHITE_KEY_PITCH"],
+        "first_white_left_px": first_left,
+        "art_vs_drawn_max_px": round(drift, 4),
     }
-
 
 def is_pedal_element(element: dict) -> bool:
     """The two pedal boards, after the shell shift: y 1..2, 4 px wide, z 1..6."""
-    f, t = element.get("from"), element.get("to")
-    if not f or not t:
+    low, high = element.get("from"), element.get("to")
+    if not low or not high:
         return False
-    return (abs(f[1] - PEDAL_Y[0]) < 1e-6 and abs(t[1] - PEDAL_Y[1]) < 1e-6
-            and abs((t[0] - f[0]) - (PEDAL_SOFT_X[1] - PEDAL_SOFT_X[0])) < 1e-6
-            and abs(f[2] - PEDAL_Z[0]) < 1e-6 and abs(t[2] - PEDAL_Z[1]) < 1e-6)
+    return (abs(low[1] - PEDAL_Y[0]) < 1e-6 and abs(high[1] - PEDAL_Y[1]) < 1e-6
+            and abs((high[0] - low[0]) - (PEDAL_SOFT_X[1] - PEDAL_SOFT_X[0])) < 1e-6
+            and abs(low[2] - PEDAL_Z[0]) < 1e-6 and abs(high[2] - PEDAL_Z[1]) < 1e-6)
 
 
 def standalone_pedal_model(element: dict, kind: str) -> dict:
@@ -310,10 +281,10 @@ def standalone_pedal_model(element: dict, kind: str) -> dict:
     The renderer copies this onto both pedals and dips the front edge when stepped on, the same way
     the keys work. All face UVs come from the artist's board; nothing is invented here.
     """
-    f, t = element["from"], element["to"]
-    width = float(t[0]) - float(f[0])
-    thickness = float(t[1]) - float(f[1])
-    length = float(t[2]) - float(f[2])
+    low, high = element["from"], element["to"]
+    width = float(high[0]) - float(low[0])
+    thickness = float(high[1]) - float(low[1])
+    length = float(high[2]) - float(low[2])
     return {
         "parent": "minecraft:block/block",
         "ambientocclusion": True,
@@ -334,21 +305,40 @@ def pedal_centre_x(element: dict) -> float:
     return (float(element["from"][0]) + float(element["to"][0])) / 2.0
 
 
-def static_key_element(sample: dict, kind: str, centre_x: float, constants: dict, params: dict) -> dict:
-    """A raised, unpressed key for the item model: full keyboard, still static in the inventory."""
-    tex_index = 3 if kind == "white" else 4
-    pitch = white_key_width(constants)
-    width = pitch - 2.0 * params["key_gap_px"] if kind == "white" else params["black_width_px"]
-    length = WHITE_LENGTH_PX if kind == "white" else BLACK_LENGTH_PX
-    thickness = WHITE_THICKNESS_PX if kind == "white" else BLACK_THICKNESS_PX
-    pivot_z = WHITE_PIVOT_Z if kind == "white" else BLACK_PIVOT_Z
-    pivot_y = WHITE_PIVOT_Y if kind == "white" else BLACK_PIVOT_Y
+def pivot_local(element: dict, pivot_y: float, pivot_z: float) -> dict:
+    """One authored key moved so its rear-bottom centre sits at the model origin.
+
+    The renderer draws the sample at a world pivot and rotates it about local +x; keeping the pivot
+    at the origin means the same mesh serves every key with no per-key offset maths.
+    """
+    x0, y0, z0, x1, y1, z1 = axis_box(element)
+    centre = (x0 + x1) / 2.0
     return {
-        "from": [round(centre_x - width / 2.0, 6), round(pivot_y, 6), round(pivot_z - length, 6)],
-        "to": [round(centre_x + width / 2.0, 6), round(pivot_y + thickness, 6), round(pivot_z, 6)],
-        "faces": remap_sample_faces(sample, f"bb_texture_{tex_index}", kind),
-        "name": f"item_{kind}_key",
+        "from": [round(x0 - centre, 6), round(y0 - pivot_y, 6), round(z0 - pivot_z, 6)],
+        "to": [round(x1 - centre, 6), round(y1 - pivot_y, 6), round(z1 - pivot_z, 6)],
+        "faces": copy.deepcopy(element["faces"]),
     }
+
+
+def key_model(sample: dict, name: str) -> dict:
+    return {
+        "parent": "minecraft:block/block",
+        "ambientocclusion": True,
+        "textures": {
+            "bb_texture_0": "pastoral_home:block/piano_recolor",
+            "particle": "pastoral_home:block/piano_recolor_particle",
+        },
+        "elements": [dict(copy.deepcopy(sample), name=name)],
+    }
+
+
+def item_key_element(sample: dict, centre_x: float, name: str) -> dict:
+    """One sample standing at a keyboard centre in the static item model."""
+    element = copy.deepcopy(sample)
+    element["from"][0] = round(centre_x + float(sample["from"][0]), 6)
+    element["to"][0] = round(centre_x + float(sample["to"][0]), 6)
+    element["name"] = name
+    return element
 
 
 def piano_blockstates() -> dict:
@@ -378,21 +368,21 @@ def mirror_to_build(paths: list[Path]) -> None:
 
 def main() -> None:
     constants = block_constants()
-    params = load_band_params()
-    pitch = white_key_width(constants)
-    white_face = pitch - 2.0 * params["key_gap_px"]
-    print(f"keyboard {constants['KEY_MIN_X']:g}..{constants['KEY_MAX_X']:g} px, "
-          f"{int(constants['WHITE_KEYS'])} white keys at {pitch:.4f} px pitch, "
-          f"white face {white_face:.4f} px, black {params['black_width_px']:.4f} px")
-
+    pitch = constants["WHITE_KEY_PITCH"]
     raw = import_recolor()
-    white_sample, black_sample = classify_samples(raw)
-    static = copy.deepcopy(raw)
+    shifted = shift(copy.deepcopy(raw), SHELL_X_SHIFT, 0.0, SHELL_Z_SHIFT)
+    whites, blacks = classify_keys(shifted["elements"])
+    layout = check_art_layout(whites, blacks, constants)
+    print(f"keyboard {constants['KEY_MIN_X']:g}..{constants['KEY_MAX_X']:g} px, "
+          f"{len(whites)} white keys at {pitch:g} px pitch, white {layout['white_width_px']:g} px, "
+          f"black {layout['black_width_px']:g} px")
+    print(f"  the art's keys sit within {layout['art_vs_drawn_max_px']:g} px of the drawn keyboard")
+
+    static = copy.deepcopy(shifted)
     static["elements"] = [element for element in static["elements"]
-                          if element["from"][2] >= -8.0]
+                          if not is_key_element(element)]
     if len(static["elements"]) != 11:
         raise SystemExit(f"expected 11 static shell elements, got {len(static['elements'])}")
-    static = shift(static, SHELL_X_SHIFT, 0.0, SHELL_Z_SHIFT)
     open_key_well(static)
     # Peel the two pedal boards out of the static shell: they become standalone meshes that the
     # renderer dips when a pedal is stepped on. A board left baked into the cell model would stay
@@ -406,32 +396,32 @@ def main() -> None:
     if abs(x0 - 2.5) > 0.02 or abs(x1 - 45.5) > 0.02 or abs(y1 - 32.0) > 0.02:
         raise SystemExit(f"unexpected static piano extents: {(x0, y0, z0, x1, y1, z1)}")
 
+    particle = TEX_OUT.with_name("piano_recolor_cabinet_particle.png")
     sources = {
         "piano_recolor": TEX_OUT,
-        "piano_recolor_particle": TEX_OUT.with_name("piano_recolor_cabinet_particle.png"),
-        "piano_recolor_tex1": TEX_DIR / "piano_recolor_tex1.png",
-        "piano_recolor_tex2": TEX_DIR / "piano_recolor_tex2.png",
-        "piano_recolor_tex3": TEX_DIR / "piano_recolor_tex3.png",
-        "piano_recolor_tex4": TEX_DIR / "piano_recolor_tex4.png",
+        "piano_recolor_particle": particle,
     }
-    textures_written = []
+    written = []
     for name, source in sources.items():
         if not source.is_file():
             raise SystemExit(f"importer did not write {source}")
         target = TEXTURES / f"{name}.png"
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-        textures_written.append(target)
+        written.append(target)
         print(f"wrote {target.relative_to(ROOT)}")
-
-    # Paint the white key's two-tone top into tex3's empty lower half, so the key reads layered
-    # in game instead of flat white. The standalone and item key models sample this region.
-    bake_white_key_split(TEXTURES / "piano_recolor_tex3.png")
+    # The palette sheets the previous delivery shipped are gone: the single 128 px atlas now
+    # carries the cabinet, the key well and the painted keys.
+    for stale in ("piano_recolor_tex1.png", "piano_recolor_tex2.png",
+                  "piano_recolor_tex3.png", "piano_recolor_tex4.png"):
+        path = TEXTURES / stale
+        if path.is_file():
+            path.unlink()
+            print(f"removed stale {path.relative_to(ROOT)}")
 
     cells, warnings = split_model(static, keep_seam_faces=True)
     if warnings:
         raise SystemExit(f"piano geometry crosses depth cells: {warnings}")
-    written = list(textures_written)
     manifest = {"piano:depth_clamped": clamped}
     for (column, layer, row), elements in sorted(cells.items()):
         if row != 0:
@@ -449,10 +439,10 @@ def main() -> None:
         manifest[f"piano:{layer}:{column}"] = {"elements": len(elements),
                                                "bounds": cell_bounds(elements)}
 
-    white_model = standalone_key_model(white_sample, "white")
-    black_model = standalone_key_model(black_sample, "black")
-    save(MODELS / "piano_white_key_standalone.json", white_model)
-    save(MODELS / "piano_black_key_standalone.json", black_model)
+    white_sample = pivot_local(whites[0], float(whites[0]["from"][1]), float(whites[0]["to"][2]))
+    black_sample = pivot_local(blacks[0], float(blacks[0]["from"][1]), float(blacks[0]["to"][2]))
+    save(MODELS / "piano_white_key_standalone.json", key_model(white_sample, "piano_white_key"))
+    save(MODELS / "piano_black_key_standalone.json", key_model(black_sample, "piano_black_key"))
     written += [MODELS / "piano_white_key_standalone.json", MODELS / "piano_black_key_standalone.json"]
     # Standalone pedal meshes. Sorted by centre x: soft board is 18.5..22.5 (centre 20.5),
     # sustain is 25.5..29.5 (centre 27.5). Local rear edge sits at z=0 for a hinge.
@@ -463,30 +453,30 @@ def main() -> None:
         print(f"  piano_{kind}_pedal: centre x={pedal_centre_x(element):.2f}")
     save(GEOMETRY, {
         "pitch_px": pitch,
-        "white_face_width_px": white_face,
-        "black_width_px": params["black_width_px"],
-        "key_gap_px": params["key_gap_px"],
-        "white": {"pivot_y_px": WHITE_PIVOT_Y, "pivot_z_px": WHITE_PIVOT_Z,
-                  "length_px": WHITE_LENGTH_PX, "thickness_px": WHITE_THICKNESS_PX,
+        "white_face_width_px": layout["white_width_px"],
+        "black_width_px": layout["black_width_px"],
+        "key_gap_px": round(pitch - layout["white_width_px"], 6),
+        "white": {"pivot_y_px": float(whites[0]["from"][1]), "pivot_z_px": float(whites[0]["to"][2]),
+                  "length_px": layout["white_length_px"], "thickness_px": layout["white_thickness_px"],
                   "dip_px": 0.4334},
-        "black": {"pivot_y_px": BLACK_PIVOT_Y, "pivot_z_px": BLACK_PIVOT_Z,
-                  "length_px": BLACK_LENGTH_PX, "thickness_px": BLACK_THICKNESS_PX,
+        "black": {"pivot_y_px": float(blacks[0]["from"][1]), "pivot_z_px": float(blacks[0]["to"][2]),
+                  "length_px": layout["black_length_px"], "thickness_px": layout["black_thickness_px"],
                   "dip_px": 0.4334},
         "well": {"floor_top_y_px": FLOOR_TOP_Y, "back_front_z_px": BACK_FRONT_Z,
                  "back_bottom_y_px": BACK_BOTTOM_Y},
+        "art": layout,
     })
 
     item_model = copy.deepcopy(static)
-    # The inventory/hand model has no pedal state, so restore the two static boards here.
+    # The inventory/hand model has no key or pedal state, so it keeps the boards and shows the
+    # whole keyboard: one sample per key at the same centres the world keyboard uses.
     item_model["elements"].extend(copy.deepcopy(pedals))
-    item_model["textures"]["bb_texture_3"] = "pastoral_home:block/piano_recolor_tex3"
-    item_model["textures"]["bb_texture_4"] = "pastoral_home:block/piano_recolor_tex4"
     for index in range(int(constants["WHITE_KEYS"])):
         centre = constants["KEY_MIN_X"] + (index + 0.5) * pitch
-        item_model["elements"].append(static_key_element(white_sample, "white", centre, constants, params))
+        item_model["elements"].append(item_key_element(white_sample, centre, "item_white_key"))
     for boundary in black_key_boundaries(constants):
         centre = constants["KEY_MIN_X"] + boundary * pitch
-        item_model["elements"].append(static_key_element(black_sample, "black", centre, constants, params))
+        item_model["elements"].append(item_key_element(black_sample, centre, "item_black_key"))
     item_path = MODELS / "piano_item.json"
     save(item_path, block_item_model(item_model, label="piano"))
     written.append(item_path)
@@ -500,7 +490,7 @@ def main() -> None:
                                                  "fallback": {"type": "minecraft:model",
                                                               "model": "pastoral_home:block/piano_item"}}})
     written.append(ASSETS / "items/piano.json")
-    save(ROOT / "build/instrument_models/piano_manifest.json", manifest)
+    save(BUILD / "piano_manifest.json", manifest)
     for key, value in manifest.items():
         print(" ", key, value)
 
