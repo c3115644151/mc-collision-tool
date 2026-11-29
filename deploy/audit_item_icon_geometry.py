@@ -74,6 +74,15 @@ def compare(proxy_elements, source_elements):
     return problems
 
 
+def is_layer_element(element) -> bool:
+    """A lit-layer overlay cube: it paints a #layer_* texture on top of the base silhouette."""
+    for spec in (element.get("faces") or {}).values():
+        reference = str(spec.get("texture") or "")
+        if reference.startswith("#layer_") or "_layer_" in reference:
+            return True
+    return False
+
+
 def audit(paths=None):
     proxies = sorted((ASSETS / "models/item_icons").glob("*/variant_*.json"))
     if paths:
@@ -86,7 +95,11 @@ def audit(paths=None):
         source = model_elements(parent) if isinstance(parent, str) else []
         if not source:
             continue
-        problems = compare(model.get("elements") or [], source)
+        # 发光态图标在同一份代理里叠了一层 #layer_* 的方块：它不来自源模型，不能算进"几何是否走样"，
+        # 否则四个带燃烧层的图标永远对不上元素数量（proxy 23 / source 17）。
+        elements = model.get("elements") or []
+        base = [element for element in elements if not is_layer_element(element)]
+        problems = compare(base, source)
         label = str(proxy.relative_to(ASSETS / "models")).replace("\\", "/")
         if problems:
             failures += 1
