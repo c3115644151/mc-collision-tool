@@ -15,9 +15,6 @@ from PIL import Image
 # check in one place instead of restating the voxeliser here.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from prepare_piano_models import (  # noqa: E402
-    BED_TOP_Y, CASING_TOP_Y, FIELD_TOP_Y, SHELF_TOP_Y, load_band_params,
-)
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
@@ -86,7 +83,7 @@ class InstrumentAssetTests(unittest.TestCase):
             signatures.add(json.dumps(model["elements"], sort_keys=True))
         self.assertEqual(len(signatures), len(models), "each cell must hold a distinct fragment set")
 
-        for kind, texture in (("white", "piano_recolor_tex3"), ("black", "piano_recolor_tex4")):
+        for kind in ("white", "black"):
             model = read(ASSETS / f"models/block/piano_{kind}_key_standalone.json")
             self.assertEqual(len(model["elements"]), 1, kind)
             element = model["elements"][0]
@@ -97,9 +94,10 @@ class InstrumentAssetTests(unittest.TestCase):
             self.assertAlmostEqual(element["to"][2], 0.0, delta=1e-6, msg=kind)
             self.assertAlmostEqual(element["from"][1], 0.0, delta=1e-6, msg=kind)
             faces = element["faces"]
-            self.assertEqual(faces["north"]["texture"], "#bb_texture_" + ("3" if kind == "white" else "4"), msg=kind)
+            self.assertEqual(faces["north"]["texture"], "#bb_texture_0", msg=kind)
             self.assertEqual(set(model["textures"].values()),
-                             {f"pastoral_home:block/{texture}", "pastoral_home:block/piano_recolor_particle"}, msg=kind)
+                             {"pastoral_home:block/piano_recolor",
+                              "pastoral_home:block/piano_recolor_particle"}, msg=kind)
 
     def test_piano_is_centred_on_the_middle_cell(self):
         # The shell is 43px wide inside a 48px footprint. Flush against x = 0 all 5 leftover pixels
