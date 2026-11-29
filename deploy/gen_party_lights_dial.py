@@ -227,16 +227,17 @@ def build_base() -> Image.Image:
     canvas.alpha_composite(paint_gradient(inner, inner_top, inner_bottom))
     draw = ImageDraw.Draw(canvas)
     c = CENTER * SS
-    # 扇区分隔：细暗楔，两侧各留 1px 高光，看起来是"刻"出来的槽而不是画上去的线。
+    # 扇区分隔：正好压在边界上的一条暗缝，就这一条。
+    # 旧版在 1.4 个"半扇区"处再画一条淡高光 —— 算出来偏了 15.75°，几乎整格，于是每格内部都
+    # 拖出一条浅色丝线，游戏里看着像"格子错位 + 格内一条绿线"。边界的立体感交给圆盘倒角，
+    # 不再靠错位的侧光。
     for i in range(PROGRAMS):
         angle = -90 + i * (360.0 / PROGRAMS)
         rad = math.radians(angle)
-        for offset, colour, width in ((1.4, (255, 255, 255, 14), 1.0), (-0.2, SEPARATOR, 1.6)):
-            shift = math.radians(offset * 360.0 / PROGRAMS / 2.0)
-            draw.line(
-                [c + R_OUTER_IN * SS * math.cos(rad + shift), c + R_OUTER_IN * SS * math.sin(rad + shift),
-                 c + R_OUTER_OUT * SS * math.cos(rad + shift), c + R_OUTER_OUT * SS * math.sin(rad + shift)],
-                fill=colour, width=max(1, int(width * SS)))
+        draw.line(
+            [c + R_OUTER_IN * SS * math.cos(rad), c + R_OUTER_IN * SS * math.sin(rad),
+             c + R_OUTER_OUT * SS * math.cos(rad), c + R_OUTER_OUT * SS * math.sin(rad)],
+            fill=SEPARATOR, width=max(1, int(1.8 * SS)))
     # 边界发丝线 + 上下倒角
     hairline(canvas, R_OUTER_OUT, RIM_LIGHT, 1.0)
     bevel(canvas, R_OUTER_OUT, (120, 118, 100, 255), 1)
