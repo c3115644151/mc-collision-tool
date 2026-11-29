@@ -154,13 +154,18 @@ def main() -> None:
     strut = [shift(elements[i], 0.0, 0.0, 0.0) for i in STRUT if i not in dropped]
 
     # The moving half: rendered by the BER, so the tilt can change at runtime.
-    save(ASSETS / f"models/block/{BLOCK_ID}_panel.json", {"textures": textures, "elements": panel})
+    # Every block model needs a parent: without one the client cannot load the model and
+    # `:validateModels` stops the build with MISSING_PARENT.
+    parent = {"parent": "minecraft:block/block"}
+    save(ASSETS / f"models/block/{BLOCK_ID}_panel.json",
+         {**parent, "textures": textures, "elements": panel})
 
     # The static half: one model spanning both cells, drawn once from the anchor.
-    save(ASSETS / f"models/block/{BLOCK_ID}_static.json", {"textures": textures, "elements": strut})
+    save(ASSETS / f"models/block/{BLOCK_ID}_static.json",
+         {**parent, "textures": textures, "elements": strut})
 
     save(ASSETS / f"models/block/{BLOCK_ID}_item.json",
-         {"textures": textures, "elements": panel + strut})
+         {**parent, "textures": textures, "elements": panel + strut})
     save(ASSETS / f"blockstates/{BLOCK_ID}.json", blockstate())
     save(ASSETS / f"items/{BLOCK_ID}.json", item_definition())
 
