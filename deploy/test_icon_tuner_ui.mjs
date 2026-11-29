@@ -362,7 +362,7 @@ async function main() {
       const applied = await ev("(async function(){var s=document.getElementById('shadeStrength');s.value='45';s.dispatchEvent(new Event('input'));return new Promise(function(res){var tries=0;var t=setInterval(function(){var m=document.getElementById('metrics').textContent;if(m.indexOf('shade  0.45')>=0||++tries>60){clearInterval(t);res({label:document.getElementById('vShade').textContent,m:m})}},200)})})()");
       assert(applied.label === '45', '数值标签没跟着滑杆：' + applied.label);
       assert(applied.m.indexOf('shade  0.45') >= 0, '预览报告没反映强度：' + applied.m.slice(0, 60));
-      const body = await ev("(async function(){var real=window.fetch;var seen=null;window.fetch=function(u,o){var s=String(u);if(s.indexOf('/api/overrides')>=0&&o&&o.method==='POST'){seen=JSON.parse(o.body);return Promise.resolve(new Response(JSON.stringify({items:seen.items,regenerated:[]}),{status:200,headers:{'Content-Type':'application/json'}}))}return real(u,o)};await save();window.fetch=real;return seen.items[selected]})()");
+      const body = await ev("(async function(){var real=window.fetch;var seen=null;window.fetch=function(u,o){var s=String(u);if(s.indexOf('/api/overrides')>=0&&o&&o.method==='POST'){seen=JSON.parse(o.body);return Promise.resolve(new Response(JSON.stringify({set:seen.set,regenerated:[]}),{status:200,headers:{'Content-Type':'application/json'}}))}return real(u,o)};await save();window.fetch=real;return (seen.set||{})[selected]})()");
       assert(body && body.shade_strength === 0.45, '保存的 override 里没有 shade_strength=0.45：' + JSON.stringify(body));
       assert(!('shade' in (body || {})), '不该再写旧的 shade 档位：' + JSON.stringify(body));
       return '0..150%，45% 时预览与落盘一致';

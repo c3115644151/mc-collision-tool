@@ -31,6 +31,7 @@ from config import resolve
 from icon_overrides import (apply_screen_offset, effective_params, yaw_gui_rotation,
                              load_overrides)
 from gui_shade import bake_proxy_textures, prune_unreferenced
+from icon_layers import icon_layers, merge_models
 from item_icon_proxy import (
     GUI_ICON_TARGET_PX,
     ITEM_ICON_MANIFEST,
@@ -249,6 +250,26 @@ def collect_model_sources(model_ids, assets_root: Path, mod_id: str) -> list:
     return sources
 
 
+def resolve_icon_sources(item_id: str, model_tree: dict, assets_root: Path, mod_id: str,
+                         source_override: str | None = None):
+    """解析 GUI 源 + 叠加图标合成层（烛台火焰、石围火堆火焰、吊灯火焰）。
+
+    两处（生成器与微调台）都走这一条路径，否则预览里没有火焰、落盘 proxy 有，
+    又是一次"预览和游戏不一致"。
+    """
+    model_sources, status, model_ids = resolve_gui_sources(
+        model_tree, assets_root, mod_id, source_override)
+    if not model_sources:
+        return model_sources, status, model_ids
+    layers = icon_layers(item_id, model_sources[0][2], assets_root, mod_id)
+    if layers:
+        ref, source_id, primary, path = model_sources[0]
+        composed = merge_models(primary, layers, prefix="layer")
+        model_sources[0] = (ref, source_id, composed, path)
+        status = f"{status}+icon_layers"
+    return model_sources, status, model_ids
+
+
 def resolve_gui_sources(model_tree: dict, assets_root: Path, mod_id: str,
                         source_override: str | None = None) -> tuple[list, str, list[str]]:
     """Sources the GUI icon is built from: (sources, status, model_ids used).
@@ -346,8 +367,8 @@ def main() -> int:
         # exact same path (it used to raise "no GUI source geometry" on arch, whose
         # GUI proxy unwraps to the geometry-less minecraft:block/block template).
         source_override = overrides.get(item_id, {}).get("source")
-        model_sources, source_status, model_ids = resolve_gui_sources(
-            original_tree, assets_root, mod_id, source_override)
+        model_sources, source_status, model_ids = resolve_icon_sources(
+            item_id, original_tree, assets_root, mod_id, source_override)
         if not model_sources:
             report.append({"item": item_id, "status": source_status, "models": model_ids})
             continue

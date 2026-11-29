@@ -125,6 +125,28 @@ class TunerServerLogicTests(unittest.TestCase):
         stale, removed = T.geometry_changes({"x": {"note": "hi"}}, {"x": {}})
         self.assertEqual((stale, removed), ([], []))
 
+    def test_incremental_save_never_wipes_other_items(self):
+        # 事故复盘：页面里那份 override 是几小时前加载的，整份回写会抹掉这期间别人存的项。
+        # 现在默认只 set 自己动过的那一项。
+        previous = {"a": {"target_px": 12.0}, "b": {"shade_strength": 0.8}, "c": {"source": "x:y"}}
+        merged, mode, error = T.apply_override_payload(previous, {"set": {"a": {"target_px": 13.0}}})
+        self.assertIsNone(error)
+        self.assertEqual(mode, "merge")
+        self.assertEqual(merged["b"], {"shade_strength": 0.8})
+        self.assertEqual(merged["c"], {"source": "x:y"})
+        self.assertEqual(merged["a"], {"target_px": 13.0})
+
+    def test_reset_removes_only_named_items(self):
+        previous = {"a": {"target_px": 12.0}, "b": {"target_px": 9.0}}
+        merged, mode, error = T.apply_override_payload(previous, {"remove": ["a"]})
+        self.assertEqual((mode, error), ("merge", None))
+        self.assertEqual(sorted(merged), ["b"])
+
+    def test_full_replace_stays_available_for_snapshot_restore(self):
+        merged, mode, error = T.apply_override_payload({"a": {}}, {"items": {"b": {}}})
+        self.assertEqual((mode, error), ("replace", None))
+        self.assertEqual(sorted(merged), ["b"])
+
     def test_changed_geometry_is_regenerated(self):
         stale, removed = T.geometry_changes({"x": {"target_px": 12.0}}, {"x": {"target_px": 9.0}})
         self.assertEqual((stale, removed), (["x"], []))

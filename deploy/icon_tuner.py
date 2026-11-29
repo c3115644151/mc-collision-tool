@@ -39,7 +39,7 @@ from item_icon_preview import (SHADE_GAME, render_projected_icon, shade_profile,
 from normalize_item_icons import (collect_model_sources, resolve_model,
                                    load_model_with_parent, resolve_texture,
                                    collect_model_ids, source_model_id,
-                                   resolve_gui_sources)
+                                   resolve_gui_sources, resolve_icon_sources)
 
 # 项目根取 tools/deploy 的上两级，而不是 cwd：从计划任务/其它目录启动时 cwd 是
 # System32，按 cwd 解析会把 assets 指到不存在的地方，服务起来但每个接口都 500。
@@ -260,6 +260,29 @@ def render_thumb(item_id: str, shade_strength: float | None = None,
 GEOMETRY_FIELDS = frozenset(FIELDS) - {"note"}
 
 
+def apply_override_payload(previous: dict[str, dict], payload: dict) -> tuple[dict, str, str | None]:
+    """把一次 POST 落成新的覆盖表：(状态, 模式, 错误)。
+
+    默认是逐项增量（set/remove）：页面里那份内存副本可能是几小时前加载的，整份回写会把
+    这期间别人存的调参抹掉——那正是"调了一堆东西，保存后大部分被重置"的成因。
+    items 整份替换只留给快照还原这类工具。
+    """
+    if "set" in payload or "remove" in payload:
+        updates = payload.get("set") or {}
+        removals = payload.get("remove") or []
+        if not isinstance(updates, dict) or not isinstance(removals, list):
+            return previous, "merge", "expected {set: {...}, remove: [...]}"
+        merged = dict(previous)
+        merged.update(updates)
+        for item_id in removals:
+            merged.pop(item_id, None)
+        return merged, "merge", None
+    items = payload.get("items")
+    if not isinstance(items, dict):
+        return previous, "replace", "expected {set, remove} or {items: {...}}"
+    return items, "replace", None
+
+
 def geometry_changes(overrides: dict[str, dict], previous: dict[str, dict]) -> tuple[list[str], list[str]]:
     """(改了几何的, 被删掉 override 的) 两类 item —— 两类都要重生成 proxy。
 
@@ -298,8 +321,8 @@ def cached_sources(item_id: str, definition: dict, source_override: str | None):
         hit = _SOURCE_CACHE.get(key)
     if hit is not None:
         return hit
-    sources, status, ids = resolve_gui_sources(
-        definition.get("model", {}), ASSETS, MOD_ID, source_override)
+    sources, status, ids = resolve_icon_sources(
+        item_id, definition.get("model", {}), ASSETS, MOD_ID, source_override)
     value: tuple = (sources, status, ids, None, None)
     if sources:
         bounds = geometry_bounds({"elements": [e for _r, _s, m, _p in sources for e in m.get("elements", [])]})
@@ -505,17 +528,17 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "not found"}, 404); return
         length = int(self.headers.get("Content-Length", 0))
         payload = json.loads(self.rfile.read(length).decode("utf-8"))
-        overrides = payload.get("items")
-        if not isinstance(overrides, dict):
-            self._json({"error": "expected {items: {...}}"}, 400); return
         previous = load_overrides(ROOT)
-        path = save_overrides(ROOT, overrides)
-        # Only geometry overrides need a proxy rebuild: "shade" is a preview-time
-        # lighting profile and never lands in the model. Regenerating on a shade
-        # toggle would rewrite an unchanged proxy and slow the whole grid.
-        stale, removed = geometry_changes(overrides, previous)
+        # 默认按"逐项增量"写：前端只提交自己动过的那几项（set），重置走 remove。
+        # 整份覆盖（items）仍然支持，但只给快照还原这类工具用——页面里那份内存副本
+        # 可能是几小时前加载的，整份回写会把这期间别人存的调参抹掉。
+        merged, mode, error = apply_override_payload(previous, payload)
+        if error:
+            self._json({"error": error}, 400); return
+        path = save_overrides(ROOT, merged)
+        stale, removed = geometry_changes(merged, previous)
         regenerated = [i for i in stale + removed if regenerate_item(i)]
-        self._json({"saved": str(path), "count": len(load_overrides(ROOT)),
+        self._json({"saved": str(path), "mode": mode, "count": len(load_overrides(ROOT)),
                     "regenerated": regenerated,
                     "reverted": [i for i in removed if i in regenerated]})
 
