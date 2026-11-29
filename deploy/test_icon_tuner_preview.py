@@ -59,12 +59,16 @@ class TunerPreviewTests(unittest.TestCase):
             if a.size != b.size:
                 diffs.append(f"{item_id}: size {a.size} vs {b.size}")
                 continue
-            if a.tobytes() != b.tobytes():
-                # 有明暗强度的物品，贴图已经被烘过（整数舍入），预览是按浮点乘的：
-                # 允许每个通道 ±1 的舍入差，超过才算错。
-                worst = max((abs(pa - pb) for pa, pb in zip(a.tobytes(), b.tobytes())), default=0)
-                if worst > 1:
-                    diffs.append(f"{item_id}: 最大通道差 {worst}")
+            if a.tobytes() == b.tobytes():
+                continue
+            if _shaded(item_id, overrides):
+                # 滑杆是"面阴影强度"，贴图只能整体乘：两者是近似关系，比亮度均值。
+                if abs(_luma(a) - _luma(b)) > 4.0:
+                    diffs.append(f"{item_id}: 亮度均值 {_luma(a):.1f} vs {_luma(b):.1f}")
+                continue
+            worst = max((abs(pa - pb) for pa, pb in zip(a.tobytes(), b.tobytes())), default=0)
+            if worst > 1:
+                diffs.append(f"{item_id}: 最大通道差 {worst}")
         self.assertEqual(diffs, [], "预览与 proxy 不一致: " + "; ".join(diffs[:8]))
 
 
@@ -78,8 +82,12 @@ class TunerPreviewTests(unittest.TestCase):
             a, b = image.convert("RGBA"), thumb.convert("RGBA")
             if a.tobytes() == b.tobytes():
                 continue
+            if _shaded(item_id, load_overrides(T.ROOT)):
+                if abs(_luma(a) - _luma(b)) > 4.0:
+                    diffs.append(f"{item_id}: 亮度均值 {_luma(a):.1f} vs {_luma(b):.1f}")
+                continue
             worst = max((abs(pa - pb) for pa, pb in zip(a.tobytes(), b.tobytes())), default=0)
-            if worst > 1:  # 烘过的贴图是整数舍入，浮点预览差 1 是正常的
+            if worst > 1:
                 diffs.append(f"{item_id}(±{worst})")
         self.assertEqual(diffs, [], "无候选预览与 proxy 不一致: " + ", ".join(diffs[:8]))
 
@@ -120,6 +128,17 @@ class TunerServerLogicTests(unittest.TestCase):
     def test_changed_geometry_is_regenerated(self):
         stale, removed = T.geometry_changes({"x": {"target_px": 12.0}}, {"x": {"target_px": 9.0}})
         self.assertEqual((stale, removed), (["x"], []))
+
+
+def _luma(image) -> float:
+    pixels = [p for p in image.convert("RGBA").get_flattened_data() if p[3] > 128]
+    if not pixels:
+        return 0.0
+    return sum(0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2] for p in pixels) / len(pixels)
+
+
+def _shaded(item_id: str, overrides: dict) -> bool:
+    return abs(float(overrides.get(item_id, {}).get("shade_strength", 1.0)) - 1.0) > 1e-3
 
 
 def _decode(b64: str):

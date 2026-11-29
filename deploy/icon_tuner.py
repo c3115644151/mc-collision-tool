@@ -34,7 +34,7 @@ from icon_overrides import (FIELDS, apply_screen_offset, yaw_gui_rotation,
                              effective_params, load_overrides, save_overrides)
 from item_icon_proxy import (VANILLA_BLOCK_GUI, geometry_bounds, gui_icon_target_px,
                               normalize_to_block, fit_gui_projection)
-from item_icon_preview import (SHADE_GAME, apply_shade_strength, render_projected_icon,
+from item_icon_preview import (SHADE_GAME, render_projected_icon, shade_profile,
                                visible_projected_measurements)
 from normalize_item_icons import (collect_model_sources, resolve_model,
                                    load_model_with_parent, resolve_texture,
@@ -370,13 +370,11 @@ def render_icon(item_id: str, candidate: dict[str, Any]) -> tuple[Image.Image, d
 
     measured = visible_projected_measurements(proxy, resolver, pixels_per_unit=16)
     strength = params["shade_strength"]
-    # 明暗强度现在等于"整体亮度倍率"，由贴图承载（gui_shade.py）：预览用游戏档的
-    # 面明暗渲染，再按倍率乘一次，才和烘过贴图的落盘 proxy 一致。
-    image = apply_shade_strength(
-        render_projected_icon(proxy, resolver, size=ICON_SIZE,
-                              gui_rotation=tuple(gui_rotation),
-                              face_shade=SHADE_GAME),
-        strength)
+    # 滑杆语义仍是"面阴影强弱"（1.0 = 游戏实测，越小越亮）：预览按插值渲染，
+    # 落盘时再换算成等效整体亮度烘进贴图（gui_shade.py）。两者因此只差近似误差。
+    image = render_projected_icon(proxy, resolver, size=ICON_SIZE,
+                                  gui_rotation=tuple(gui_rotation),
+                                  face_shade=shade_profile(None, strength))
     report = {"item": item_id, "target_px": target_px, "floor_anchor": floor_anchor,
               "yaw": scale_factor, "gui_rotation": list(gui_rotation),
               "offset_x": ox, "offset_y": oy,

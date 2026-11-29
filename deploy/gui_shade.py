@@ -10,6 +10,8 @@ textures 指向副本。强度 1.00 = 不生成副本，仓库保持原样。
 """
 from __future__ import annotations
 
+import json
+import re
 import shutil
 from pathlib import Path
 
@@ -71,3 +73,32 @@ def bake_proxy_textures(proxy: dict, assets_root: Path, mod_id: str, strength: f
         textures[key] = shaded_ref(ref, pct)
         written.append(f"textures/{path}{SUFFIX}{pct}.png")
     return written
+
+def prune_unreferenced(assets_root: Path) -> list[str]:
+    """删掉没有任何 proxy 引用的 _gui_s 副本。
+
+    强度改过之后文件名会变（s80 → s118），旧副本不清理就会在仓库里越攒越多，
+    而且看起来像"这些贴图还在用"。
+    """
+    models_root = assets_root / "models" / "item_icons"
+    referenced: set[Path] = set()
+    for proxy_path in models_root.rglob("variant_*.json"):
+        try:
+            model = json.loads(proxy_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        for ref in (model.get("textures") or {}).values():
+            match = re.search(r"^[a-z0-9_]+:([\w/.-]+_gui_s\d{1,3})$", str(ref))
+            if match:
+                referenced.add((assets_root / "textures" / f"{match.group(1)}.png").resolve())
+    removed: list[str] = []
+    for path in (assets_root / "textures").rglob("*_gui_s*"):
+        if path.suffix == ".mcmeta":
+            continue
+        if path.resolve() not in referenced:
+            meta = path.with_name(path.name + ".mcmeta")
+            for stray in (path, meta):
+                if stray.is_file():
+                    stray.unlink()
+                    removed.append(str(stray))
+    return removed

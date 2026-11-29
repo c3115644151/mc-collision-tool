@@ -56,7 +56,7 @@ def check_baked_textures(model: dict, assets: Path, mod_id: str, label: str) -> 
             if original[3] != got[3]:
                 wrong += 1
                 continue
-            if any(abs(got[i] - round(original[i] * factor)) > 1 for i in range(3)):
+            if any(abs(got[i] - min(255, round(original[i] * factor))) > 1 for i in range(3)):
                 wrong += 1
         if wrong:
             issues.append(f"{label}: {baked.name} has {wrong} pixels that are not {pct}% of the source")

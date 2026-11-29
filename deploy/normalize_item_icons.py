@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
 from icon_overrides import (apply_screen_offset, effective_params, yaw_gui_rotation,
                              load_overrides)
-from gui_shade import bake_proxy_textures
+from gui_shade import bake_proxy_textures, prune_unreferenced
 from item_icon_proxy import (
     GUI_ICON_TARGET_PX,
     ITEM_ICON_MANIFEST,
@@ -48,6 +48,33 @@ from item_icon_proxy import (
     wrap_gui_only,
 )
 from item_icon_preview import visible_projected_measurements
+
+
+def equivalent_brightness_factor(proxy: dict, resolver, strength: float) -> float:
+    """把"面阴影强度"换算成一个整体亮度倍率。
+
+    滑杆 1.0 = 游戏实测的面明暗；越小 = 阴影越弱 = **越亮**（1 - s·(1-f) 的插值语义）。
+    贴图只能整体相乘，所以用两次渲染的可见像素亮度均值比作为等效因子；逐面差异保留
+    引擎原来的样子，这是只能改贴图时最接近的近似。
+    """
+    if abs(float(strength) - 1.0) < 1e-3:
+        return 1.0
+    from item_icon_preview import render_projected_icon, shade_profile
+
+    rotation = tuple(proxy.get("display", {}).get("gui", {}).get("rotation", (30, 225, 0)))
+    palette = lambda image: [p for p in image.convert("RGBA").get_flattened_data() if p[3] > 128]
+    def luma(image) -> float:
+        pixels = palette(image)
+        if not pixels:
+            return 0.0
+        return sum(0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2] for p in pixels) / len(pixels)
+
+    game = render_projected_icon(proxy, resolver, size=64, gui_rotation=rotation,
+                                 face_shade=shade_profile(None))
+    tuned = render_projected_icon(proxy, resolver, size=64, gui_rotation=rotation,
+                                  face_shade=shade_profile(None, float(strength)))
+    base = luma(game)
+    return round(luma(tuned) / base, 3) if base > 1e-6 else 1.0
 
 
 def bake_root_sources(model_sources):
@@ -443,10 +470,13 @@ def main() -> int:
             gui_translation = gui_translations[variant_index]
             proxy["display"]["gui"]["translation"] = list(gui_translation)
             # 明暗强度只可能落在贴图上：游戏的面明暗由引擎定死，模型 JSON 改不了。
-            # 强度 != 100% 时把 proxy 引用的贴图复制一份乘暗/提亮，并指过去。
+            # 滑杆的语义是"面阴影强弱"（1 = 真机实测，越小越接近不加阴影=更亮），
+            # 贴图只能做整体倍率，所以先渲染两遍求出等效亮度因子，再按它烘副本。
             shade_strength = float(overrides.get(item_id, {}).get("shade_strength", 1.0))
+            factor = equivalent_brightness_factor(proxy, lambda ref: resolve_texture(root, ref),
+                                                  shade_strength)
             baked_textures += bake_proxy_textures(
-                proxy, assets_root, mod_id, shade_strength)
+                proxy, assets_root, mod_id, factor)
             proxy_updates[proxy_path] = proxy
             variant_results.append({
                 "source": source_id,
@@ -562,6 +592,9 @@ def main() -> int:
             # is exactly how an item icon kept an old lamp_shell while the hand copy moved on.
             for path in list(proxy_updates) + list(item_updates):
                 mirror_path(root, path)
+        # 强度改过就会留下旧命名的副本（s80 → s118），没人引用的必须删掉。
+        for removed in prune_unreferenced(assets_root):
+            print(f"pruned unreferenced shade copy: {removed}")
 
     for entry in report:
         if entry.get("variants"):
