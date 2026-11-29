@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from icon_overrides import load_overrides
+
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
@@ -16,6 +18,7 @@ def read(path: Path) -> dict:
 
 
 def main() -> None:
+    overrides = load_overrides(ROOT)
     for item in ITEMS:
         model = read(ASSETS / f"models/block/{item}.json")
         if not model.get("elements"):
@@ -43,9 +46,15 @@ def main() -> None:
         proxy_gui = proxy_model.get("display", {}).get("gui", {})
         # Vanilla's block camera is yaw 225: the calibration hotbar showed the furnace
         # mouth, the carved-pumpkin face and the observer front all facing the viewer at
-        # 225, while 45 showed their backs. Every proxy inherits that camera unchanged.
-        if proxy_gui.get("rotation") != [30.0, 225.0, 0.0]:
-            raise AssertionError(f"{item}: GUI icon should use vanilla's block camera, yaw 225")
+        # 225, while 45 showed their backs. A model whose art is turned relative to that
+        # camera carries the turn as an override, and the override is applied to the
+        # display rotation because JSON elements cannot express a rotated box
+        # (icon_overrides.yaw_gui_rotation), so the expected yaw is 225 plus the override.
+        extra_yaw = float(overrides.get(item, {}).get("yaw", 0.0))
+        expected_rotation = [30.0, (225.0 + extra_yaw) % 360.0, 0.0]
+        if proxy_gui.get("rotation") != expected_rotation:
+            raise AssertionError(
+                f"{item}: GUI icon should use vanilla's block camera, yaw {expected_rotation[1]:g}")
         state_file = read(ASSETS / f"blockstates/{item}.json")
         if item == "one_cell_canopy":
             multipart = state_file.get("multipart", [])
