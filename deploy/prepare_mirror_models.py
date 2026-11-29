@@ -100,16 +100,16 @@ def check_footprint(model: dict, kept: set[int]) -> None:
 
 
 def blockstate() -> dict:
-    """One static model for both cells: the anchor draws it, the other cell renders invisible.
+    """Nothing for the cells to draw: both rigid bodies are drawn by the block entity renderer.
 
-    Splitting the model per cell would need a MODEL render shape on every cell, and the strut is the
-    only thing that stays put - the panel is drawn by the block entity renderer and is not here.
+    The strut used to live here, which is why a tilted panel left it standing: a blockstate part
+    cannot turn. An empty model keeps every state matched without drawing a second copy.
     """
     # multipart, not variants: this block carries LAYER/COLUMN/ROW as well, and a variants key that
     # names only "facing" leaves the other combinations unmatched ("Missing model for variant").
     parts = []
     for facing, rotation in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
-        apply = {"model": f"pastoral_home:block/{BLOCK_ID}_static"}
+        apply = {"model": f"pastoral_home:block/{BLOCK_ID}_empty"}
         if rotation:
             apply["y"] = rotation
         parts.append({"when": {"facing": facing}, "apply": apply})
@@ -153,19 +153,29 @@ def main() -> None:
     panel = [copy.deepcopy(elements[i]) for i in PANEL if i not in dropped]
     strut = [shift(elements[i], 0.0, 0.0, 0.0) for i in STRUT if i not in dropped]
 
-    # The moving half: rendered by the BER, so the tilt can change at runtime.
+    # The artist drew the panel already leaning 10 degrees. Baking that lean makes the tilt mean
+    # "degrees from upright about the bottom edge", and upright (0) is exactly the wall mount.
+    upright = []
+    for element in panel:
+        flat = copy.deepcopy(element)
+        flat.pop("rotation", None)
+        upright.append(flat)
+
+    # Both rigid bodies are rendered by the BER, so both move with the tilt.
     # Every block model needs a parent: without one the client cannot load the model and
     # `:validateModels` stops the build with MISSING_PARENT.
     parent = {"parent": "minecraft:block/block"}
     save(ASSETS / f"models/block/{BLOCK_ID}_panel.json",
-         {**parent, "textures": textures, "elements": panel})
-
-    # The static half: one model spanning both cells, drawn once from the anchor.
-    save(ASSETS / f"models/block/{BLOCK_ID}_static.json",
+         {**parent, "textures": textures, "elements": upright})
+    save(ASSETS / f"models/block/{BLOCK_ID}_strut.json",
          {**parent, "textures": textures, "elements": strut})
 
+    # The cells themselves draw nothing: an empty model keeps every state matched.
+    save(ASSETS / f"models/block/{BLOCK_ID}_empty.json",
+         {**parent, "textures": textures, "elements": []})
+
     save(ASSETS / f"models/block/{BLOCK_ID}_item.json",
-         {**parent, "textures": textures, "elements": panel + strut})
+         {**parent, "textures": textures, "elements": upright + strut})
     save(ASSETS / f"blockstates/{BLOCK_ID}.json", blockstate())
     save(ASSETS / f"items/{BLOCK_ID}.json", item_definition())
 
@@ -174,7 +184,8 @@ def main() -> None:
                            (BUILD / "mirror_tex0_particle.png", f"{BLOCK_ID}_particle.png")):
         if source.is_file():
             shutil.copyfile(source, ASSETS / "textures/block" / target)
-    for stale in (f"models/block/{BLOCK_ID}_l0.json", f"models/block/{BLOCK_ID}_l1.json"):
+    for stale in (f"models/block/{BLOCK_ID}_l0.json", f"models/block/{BLOCK_ID}_l1.json",
+                  f"models/block/{BLOCK_ID}_static.json"):
         stale_path = ASSETS / stale
         if stale_path.exists():
             stale_path.unlink()
