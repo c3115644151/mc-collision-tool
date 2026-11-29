@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Generate the party-lights dial wheel: base rings, sector highlights, tick highlights.
+"""Generate the party-lights dial wheel: base rings, sector highlights, brightness gauge.
 
-The wheel is a radial menu: an outer ring of sixteen program sectors (one glyph each) and an
-inner ring of thirteen brightness ticks. Everything that never changes at runtime is baked here;
-the screen only blits the base once, the two highlight frames, and draws one short label in the
-middle. That keeps the in-game UI free of layout text, which is what made the previous card feel
-crowded.
+The wheel carries two independent inputs: the cursor picks the program (an outer ring of sixteen
+sectors, one glyph each) and the wheel scrolls brightness (an inner ring of twelve dots, lit from
+the first one). Everything that never changes at runtime is baked here; the screen only blits the
+base plus two highlight frames and draws a two-line label in the middle, so the in-game UI carries
+no layout text.
 
 Outputs (textures/gui/party_lights_dial/):
-    wheel.png                 384x384 base (rings, separators, glyphs, ticks, centre disc)
+    wheel.png                 384x384 base (rings, separators, glyphs, twelve dots, centre disc)
     highlight_outer_00..15     one lit sector, everything else transparent
-    highlight_inner_00..12     one lit brightness tick
+    highlight_inner_00..12     the first N dots lit (00 = none, 12 = all)
 """
 from __future__ import annotations
 
