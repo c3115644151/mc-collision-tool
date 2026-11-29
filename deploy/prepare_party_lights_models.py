@@ -82,20 +82,18 @@ MODES = ("off", "chase", "steady", "beacon", "remote")
 LEVELS = tuple(range(0, 13))
 # 亮度档不是贴图档: 同一张贴图, 由模型元素的 light_emission 决定它是否被世界光照压暗。
 # 0 = 完全不发光(夜里随环境变暗), 1 = 只发亮不照地, 4/9/15 逐级变亮。四个档位对应 0..12 三段区间。
-# 明暗的分级落在"烤进贴图的调色板"上，而不是落在 light_emission 上：元素的 light_emission
-# 决定它是否被世界光照压暗，1 档必须是"本体全亮、只是颜色淡"（玩家要的自发光，黑暗里也亮），
-# 于是 1..12 全部写 15，四级差别由三张亮度不同的 lit 贴图拉开（faint < mid < full）。
-# 只有 0 档不写这个字段，才让关掉的灯跟着环境光变暗。
+# 灯只有两种"外观态"，不是十三档：关掉的读 unlit 调色板并跟随世界光照；点亮的读艺术家原色，
+# 并且 light_emission:15 —— 也就是完全不吃原版环境光（黑暗里也是这张脸）。
+# 亮度 1..12 不再改变外观，它只改变方块往外照多少光（lightLevel = lightOf(LEVEL)）。
+# 之前用 4/9/15 分四档把"明暗"塞进 light_emission，结果 1 档在暗处被压暗，正好丢掉了玩家要的那种
+# "无视环境光"的状态 —— 这里恢复成两态。
 TIERS = (
     # (name, light_emission, 覆盖的 LEVEL 区间, 调色板)
     ("dark", 0, (0,), "unlit"),
-    ("faint", 15, (1, 2, 3), "lit_faint"),
-    ("mid", 15, (4, 5, 6, 7, 8), "lit_mid"),
-    ("full", 15, (9, 10, 11, 12), "lit"),
+    ("lit", 15, tuple(range(1, 13)), "lit"),
 )
 TIER_OF_LEVEL = {level: name for name, _, levels, _ in TIERS for level in levels}
-# 三档 lit 贴图的 RGB 系数：1 档最淡（只亮不照地），12 档是艺术家的原色。
-PALETTE_FACTOR = {"lit_faint": 0.45, "lit_mid": 0.72, "lit": 1.0}
+PALETTE_FACTOR = {"lit": 1.0}
 
 # The hanger points +Y in the model. Minecraft's "x"/"y" keys are Quadrant values, and Quadrant is
 # named from -X: "x": 90 is BLOCK_ROT_X_90, which OctahedralGroup.java:67 defines as ROT_90_X_NEG, a
@@ -269,10 +267,7 @@ def write_textures(data: dict) -> None:
             unlit, lit = frosted(unlit), frosted(lit)
         write_sheet(unlit, f"party_lights_{part}_unlit", animated=False)
         write_sheet(lit, f"party_lights_{part}_lit", animated=False)
-        for palette, factor in PALETTE_FACTOR.items():
-            if factor >= 1.0:
-                continue
-            write_sheet(dim(lit, factor), f"party_lights_{part}_{palette}", animated=False)
+
     # The item copy owns a third shell sheet: the same lit frame with translucent texels, so its quads
     # land on the blended item sheet instead of the cutout one (see ITEM_SHELL_ALPHA).
     write_sheet(frosted(frame_image(data, "lit"), ITEM_SHELL_ALPHA),
@@ -455,9 +450,6 @@ def main() -> None:
             print(f"removed superseded {path.relative_to(ROOT)}")
     allowed = {f"party_lights_{part}_{state}.png" for state in STATE_FRAMES
                for part in ("core", "shell")}
-    # 三张亮度不同的 lit 调色板（faint/mid 是派生图，full 就是 lit 本身）。
-    allowed |= {f"party_lights_{part}_{palette}.png" for palette in PALETTE_FACTOR
-                for part in ("core", "shell")}
     allowed |= {f"{stem}_particle.png" for stem in
                 ["party_lights_" + tier for tier, _e, _l, _p in TIERS] + ["party_lights_inventory"]}
     # The lit sheets animate, so their descriptors are part of the shipped set.

@@ -67,7 +67,7 @@ SHEET_SIZE = (32, 128)
 FRAME = 32
 STATE_FRAMES = {"unlit": 0, "lit": 2}
 # 亮暗分档后模型有四个: 贴图帧仍是源图里的两帧(unlit/lit), 但模型按 level 分档, 两者不是同一把尺。
-MODEL_TIERS = ("dark", "faint", "mid", "full")
+MODEL_TIERS = ("dark", "lit")
 # The artist's sheets carry no authored alpha: every painted texel is 255 and the rest is clear. The
 # frosted paper is the shell sheet's own alpha, which the generator sets on painted texels only so the
 # 1px clear seams stay real holes; the core sheet keeps the artist's 255.
@@ -117,9 +117,7 @@ POWERED_STATES = ("false", "true")
 # 所以 1..12 都写 15；只有 0 档不写这个字段，关掉的灯才跟着环境光变暗。
 LEVEL_TIERS = (
     ("dark", 0, (0,), "unlit"),
-    ("faint", 15, (1, 2, 3), "lit_faint"),
-    ("mid", 15, (4, 5, 6, 7, 8), "lit_mid"),
-    ("full", 15, (9, 10, 11, 12), "lit"),
+    ("lit", 15, tuple(range(1, 13)), "lit"),
 )
 TIER_OF_LEVEL = {str(level): name for name, _emission, levels, _palette in LEVEL_TIERS
                  for level in levels}
@@ -489,7 +487,7 @@ def item_checks():
     is opened by a translucent sheet, which keeps the bulb visible through the paper.
     """
     all_faces = {"north", "south", "east", "west", "up", "down"}
-    placed = load(model_path("full"))
+    placed = load(model_path("lit"))
     inventory = load(MODELS / "party_lights_inventory.json")
     for model, label in ((placed, "placed"), (inventory, "item")):
         shells = [element for element in model["elements"] if element.get("name") == "shell"]
@@ -581,7 +579,7 @@ def particle_checks():
         with Image.open(TEXTURES / ("party_lights_shell_" + palette + ".png")) as opened:
             lamp_colours |= {texel[:3] for texel in opened.convert("RGBA").getdata() if texel[3] > 127}
     for state, model_name in ([(s, "party_lights_" + s) for s in MODEL_TIERS]
-                              + [("full", "party_lights_inventory")]):
+                              + [("lit", "party_lights_inventory")]):
         name = model_name + "_particle"
         path = TEXTURES / (name + ".png")
         check(path.exists(), "particle: " + name + ".png exists")
@@ -627,8 +625,8 @@ def hanger_checks():
         match = re.search(name + r"\s*=\s*([^;]+);", source)
         values[name] = match.group(1).strip() if match else None
         check(bool(match), "hanger: BridgeRopeRenderer declares " + name)
-    # 亮度分档之后没有单一的"亮灯"模型: 取最亮一档做吊挂几何基准, 它的元素布局与暗档相同。
-    placed = load(MODELS / "party_lights_full.json")
+    # 只有两态了: 点亮态就是唯一的"亮灯"模型，吊挂几何以它为准（元素布局与暗档相同）。
+    placed = load(MODELS / "party_lights_lit.json")
     lows = [element["from"] for element in placed["elements"]]
     highs = [element["to"] for element in placed["elements"]]
     top = max(high[1] for high in highs)
