@@ -67,6 +67,9 @@ SHEET_SIZE = (32, 128)
 # z instead (see the module docstring), so every sheet ships exactly as painted. Anything below 255
 # here is the abandoned alpha workaround, reachable only for side-by-side comparison.
 SHELL_ALPHA = 255
+# 关着的那一档要把"灯还亮着"的感觉彻底拿掉: 艺术家的 unlit 帧只比 lit 帧暗一成, 白天看几乎一样,
+# 玩家调亮度到 0 也读不出"关了"。乘这个系数让暗档明显是只熄灭的灯泡。
+UNLIT_FACTOR = 0.45
 
 LAMP = (0, 1, 2)
 # The dropped twin sat at sheet x 2..6, so the kept lamp needs 4 px back to be centred.
@@ -261,7 +264,7 @@ def write_textures(data: dict) -> None:
     32x32 with no .mcmeta, so `lit=true` is genuinely steady.
     """
     for part in ("core", "shell"):
-        unlit = frame_image(data, "unlit")
+        unlit = dim(frame_image(data, "unlit"), UNLIT_FACTOR)
         lit = frame_image(data, "lit")
         if part == "shell" and SHELL_ALPHA < 255:
             unlit, lit = frosted(unlit), frosted(lit)
@@ -286,6 +289,7 @@ def write_model(path: Path, elements: list[dict], state: str,
     # a texture merely mentioning "particle" is left alone, and the lamp's debris never gets a second
     # recipe that silently survives every later improvement (2026-11-26).
     # state 传进来的就是调色板名(unlit/lit), 不是档位名: 四档共用两套贴图, 差别只在 light_emission。
+    elements = json.loads(json.dumps(elements))
     textures = {"particle": f"pastoral_home:block/{path.stem}_particle",
                 "lamp_shell": f"pastoral_home:block/{shell_texture or f'party_lights_shell_{state}'}",
                 "lamp_core": f"pastoral_home:block/party_lights_core_{state}"}
@@ -297,6 +301,10 @@ def write_model(path: Path, elements: list[dict], state: str,
     }
     # 0 档必须把字段删除, 而不是跳过赋值: lamp_elements() 的母版元素本来就带着 15,
     # 只"不覆盖"的话暗档照样满亮渲染。
+    if state == "unlit":
+        # shade:false 是给恒亮态的: 关着的那一档必须吃世界光照, 否则白天它和点亮态一样亮。
+        for element in elements:
+            element.pop("shade", None)
     if light_emission is None or light_emission <= 0:
         for element in elements:
             element.pop("light_emission", None)
