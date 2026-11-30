@@ -168,7 +168,7 @@ def write_sheet(image: Image.Image, name: str, animated: bool) -> None:
     image.save(TEXTURES / (name + ".png"))
     meta = TEXTURES / (name + ".png.mcmeta")
     if animated:
-        meta.write_text(json.dumps(ANIMATION, indent=2) + "\n", encoding="utf-8")
+        meta.write_text(json.dumps(ANIMATION, indent=2) + "\n", encoding="utf-8", newline="\n")
     elif meta.exists():
         meta.unlink()
         print(f"removed superseded {meta.relative_to(ROOT)}")
@@ -320,7 +320,10 @@ def write_model(path: Path, elements: list[dict], state: str,
         model["display"] = json.loads(json.dumps(display))
     # 换行必须留成 Windows 文本模式的 CRLF: 这个仓库的生成物是按 CRLF 存的(core.autocrlf=false),
     # 写 LF 会让每份生成物都显示"整文件改过", gate-generated-clean 就没法判断真变化。
-    path.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # 仓库的 .gitattributes 对 assets/**/*.json 定的是 eol=lf: 生成器写 CRLF 就会让每份生成物
+    # 都显示"改过"(索引归一后与工作区不一致)。这里显式写 LF, 与索引同口径。
+    path.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+                    newline="\n")
 
 
 def write_blockstates() -> None:
@@ -334,7 +337,8 @@ def write_blockstates() -> None:
                     variants[f"attach={attach},facing={facing},mode={mode},level={level}"] = variant
     BLOCKSTATES.mkdir(parents=True, exist_ok=True)
     (BLOCKSTATES / "party_lights.json").write_text(
-        json.dumps({"variants": variants}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        json.dumps({"variants": variants}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+        newline="\n")
     print(f"wrote blockstates/party_lights.json ({len(variants)} variants, "
           f"{len(TIERS)} brightness models turned by x/y)")
 
@@ -413,14 +417,15 @@ def write_controller() -> None:
                  "textures": textures,
                  "elements": controller_elements("#face")}
         (MODELS / f"{stem}.json").write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n",
-                                            encoding="utf-8")
+                                            encoding="utf-8", newline="\n")
     items = ASSETS / "items" / f"{CONTROLLER_ITEM}.json"
     if not items.exists():
         # Only the first bootstrap: from then on normalize_item_icons.py owns this definition, because
         # it rewrites it into the display-context select that points the GUI slot at a proxy.
         items.write_text(json.dumps({"model": {"type": "minecraft:model",
                                                "model": f"pastoral_home:block/{CONTROLLER_MODELS[False]}"}},
-                                    ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                                    ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+                         newline="\n")
     variants = {}
     for facing, yaw in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
         for powered in (False, True):
@@ -430,7 +435,8 @@ def write_controller() -> None:
                     variant["y"] = yaw
                 variants[f"facing={facing},powered={'true' if powered else 'false'},priority={priority}"] = variant
     (BLOCKSTATES / f"{CONTROLLER_ITEM}.json").write_text(
-        json.dumps({"variants": variants}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        json.dumps({"variants": variants}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+        newline="\n")
     print(f"wrote controller: 2 models, 3 textures, {len(variants)} blockstate variants")
 
 
