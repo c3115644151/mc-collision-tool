@@ -954,8 +954,14 @@ def player_and_chain_checks():
     kb = rope.find("public void kill(ServerLevel level)")
     check(kb >= 0 and "discard" not in rope[kb:kb + 120] and "spawnAtLocation" not in rope[kb:kb + 120],
           "rope: kill() is a no-op so mob clearing cannot remove a tied cord")
-    check("return !holdsRope(player);" in pick,
-          "rope: the cord is targetable with any item except the rope itself")
+    # 准星给谁，是按"手里的东西在干什么"分档的：拿工具/方块时准星必须留给方块，否则挂在
+    # 栅栏上的绳会让栅栏永远拆不掉（实体命中永远赢过身后的方块）。
+    check("if (player.isSecondaryUseActive()) return true;" in pick
+          and "if (minecraft.options.keyAttack.isDown()) return false;" in pick
+          and "return holdsToolFreeHand(player);" in pick
+          and "player.getMainHandItem().isEmpty() || holdsLamp(player)" in pick,
+          "rope: the crosshair goes to the cord only for sneaking / empty hand / party lights; "
+          "tools and blocks keep the block, and holding the left button always yields")
     lang_text = lang.read_text(encoding="utf-8")
     check("bridge_rope.no_lamp_targeted" in lang_text and "bridge_rope.lamp_removed" in lang_text,
           "rope: interaction feedback strings exist for aiming and removing")
