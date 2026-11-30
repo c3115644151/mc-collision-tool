@@ -48,6 +48,9 @@ COMMANDS: tuple[Command, ...] = (
     # ---------------------------------------------------------------- source
     Command("uv-audit", "source", "audit_model_uv_sources.py",
             "Check every source declares a resolution its uv scaling can be derived from.", ci=True),
+    Command("vanilla-palettes", "source", "vanilla_palettes.py",
+            "Sample the pinned client jar's wood/dye ramps into the recolor palette table.",
+            args=("--jar <path>", "--out <path>"), batch=False),
     Command("contract", "observe", "print_contract.py",
             "Print the implementation contract: what a model must satisfy before it ships.",
             args=("[--section heading]",)),
