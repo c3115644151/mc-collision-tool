@@ -175,7 +175,7 @@ class RequestedModelAssetTests(unittest.TestCase):
         self.assertTrue((ASSETS / "textures/block/spruce_planter.png").is_file())
 
         loot = read(ROOT / "src/generated/resources/data/pastoral_home/loot_table/blocks/spruce_planter.json")
-        self.assertEqual(loot["pools"][0]["conditions"][0]["properties"], {
+        self.assertEqual(loot["pools"][0]["entries"][0]["conditions"][0]["properties"], {
             "column": "0", "layer": "0", "row": "0",
         })
         axe_tag = read(ROOT / "src/generated/resources/data/minecraft/tags/block/mineable/axe.json")

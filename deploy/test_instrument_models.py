@@ -26,6 +26,8 @@ AXE_TAG = GENERATED / "data/minecraft/tags/block/mineable/axe.json"
 PIANO_LAYERS = 2
 PIANO_COLUMNS = 3
 FACE_ANGLES = {"north": 0, "east": 90, "south": 180, "west": 270}
+# The wood axis multiplies the multipart by one entry set per species (prepare_piano_models.py).
+PIANO_WOODS = ("spruce", "oak", "birch", "dark_oak", "acacia", "cherry")
 
 
 def read(path: Path):
@@ -41,16 +43,25 @@ def model_file(ref: str) -> Path:
 
 class InstrumentAssetTests(unittest.TestCase):
     def test_piano_multipart_covers_every_cell_and_facing(self):
-        multipart = read(ASSETS / "blockstates/piano.json")["multipart"]
-        self.assertEqual(len(multipart), len(FACE_ANGLES) * PIANO_LAYERS * PIANO_COLUMNS)
-        for facing in FACE_ANGLES:
-            for layer in range(PIANO_LAYERS):
-                for column in range(PIANO_COLUMNS):
-                    when = {"facing": facing, "layer": str(layer), "column": str(column)}
-                    entry = next((part for part in multipart if part["when"] == when), None)
-                    self.assertIsNotNone(entry, when)
-                    model = read(model_file(entry['apply']['model']))
-                    self.assertTrue(model["elements"], when)
+        # One blockstate per wood: the wood is the block id, so a species never multiplies the parts
+        # inside a state — it replaces the whole state.
+        self.assertFalse((ASSETS / "blockstates/piano.json").is_file(),
+                         "the neutral piano blockstate must not exist any more")
+        for wood in PIANO_WOODS:
+            multipart = read(ASSETS / f"blockstates/{wood}_piano.json")["multipart"]
+            self.assertEqual(len(multipart),
+                             len(FACE_ANGLES) * PIANO_LAYERS * PIANO_COLUMNS, wood)
+            for facing in FACE_ANGLES:
+                for layer in range(PIANO_LAYERS):
+                    for column in range(PIANO_COLUMNS):
+                        when = {"facing": facing, "layer": str(layer), "column": str(column)}
+                        entry = next((part for part in multipart if part["when"] == when), None)
+                        self.assertIsNotNone(entry, (wood, when))
+                        model = read(model_file(entry['apply']['model']))
+                        self.assertTrue(model["elements"], (wood, when))
+                        textures = set(model["textures"].values())
+                        self.assertIn(f"pastoral_home:block/piano_recolor_{wood}", textures,
+                                      (wood, when))
 
     def test_piano_cell_models_carry_their_own_fragments(self):
         models = sorted((ASSETS / "models/block").glob("piano_l*_c*.json"))
@@ -179,7 +190,7 @@ class InstrumentAssetTests(unittest.TestCase):
         self.assertEqual(len(model["elements"]), 9)
 
     def test_item_definitions_pick_a_gui_icon(self):
-        for name in ("piano", "scroll"):
+        for name in (*[f"{wood}_piano" for wood in PIANO_WOODS], "scroll"):
             definition = read(ASSETS / f"items/{name}.json")["model"]
             self.assertEqual(definition["type"], "minecraft:select", name)
             self.assertEqual(definition["property"], "minecraft:display_context")
@@ -264,7 +275,7 @@ class InstrumentAssetTests(unittest.TestCase):
 
     def test_record_player_drops_only_from_the_anchor_cell(self):
         loot = read(LOOT / "record_player.json")["pools"][0]
-        properties = loot["conditions"][0]["properties"]
+        properties = loot["entries"][0]["conditions"][0]["properties"]
         self.assertEqual(properties, {"column": "0", "layer": "0", "row": "0"})
         self.assertEqual(loot["entries"][0]["name"], "pastoral_home:record_player")
 
@@ -279,12 +290,18 @@ class InstrumentAssetTests(unittest.TestCase):
                 self.assertEqual(height % 16, 0, path)
 
     def test_piano_drops_only_from_the_anchor_cell(self):
-        loot = read(LOOT / "piano.json")["pools"][0]
-        properties = loot["conditions"][0]["properties"]
-        # PianoBlock.ANCHOR_COLUMN is 1: the click lands on the middle column and the other two
-        # grow outwards from it, so a condition naming column 0 would never match a real state.
-        self.assertEqual(properties, {"column": "1", "layer": "0", "row": "0"})
-        self.assertEqual(loot["entries"][0]["name"], "pastoral_home:piano")
+        # One loot table per wood: the drop is the block itself, so there is no wood state to copy.
+        for wood in PIANO_WOODS:
+            loot = read(LOOT / f"{wood}_piano.json")["pools"][0]
+            # The pinned toolchain attaches the state condition to the entry, not the pool.
+            properties = loot["entries"][0]["conditions"][0]["properties"]
+            # PianoBlock.ANCHOR_COLUMN is 1: the click lands on the middle column and the other two
+            # grow outwards from it, so a condition naming column 0 would never match a real state.
+            self.assertEqual(properties, {"column": "1", "layer": "0", "row": "0"}, wood)
+            self.assertEqual(loot["entries"][0]["name"], f"pastoral_home:{wood}_piano", wood)
+            self.assertFalse([function for function in loot["entries"][0].get("functions", [])
+                              if function.get("function") == "minecraft:copy_state"],
+                             f"{wood}: the wood is the block id, nothing left to copy")
 
     def test_scroll_drops_itself(self):
         loot = read(LOOT / "scroll.json")["pools"][0]
@@ -293,7 +310,9 @@ class InstrumentAssetTests(unittest.TestCase):
 
     def test_all_three_blocks_are_axe_mineable(self):
         values = set(read(AXE_TAG)["values"])
-        self.assertIn("pastoral_home:piano", values)
+        for wood in PIANO_WOODS:
+            self.assertIn(f"pastoral_home:{wood}_piano", values)
+            self.assertIn(f"pastoral_home:{wood}_seamless_table", values)
         self.assertIn("pastoral_home:scroll", values)
         self.assertIn("pastoral_home:record_player", values)
 
@@ -312,7 +331,9 @@ class InstrumentAssetTests(unittest.TestCase):
     def test_localized_names(self):
         for language in ("en_us", "zh_cn"):
             entries = read(LANG / f"{language}.json")
-            for name in ("piano", "scroll", "record_player"):
+            for name in (*[f"{wood}_piano" for wood in PIANO_WOODS],
+                         *[f"{wood}_seamless_table" for wood in PIANO_WOODS],
+                         "scroll", "record_player"):
                 key = f"block.pastoral_home.{name}"
                 self.assertIn(key, entries, f"{language} {key}")
                 self.assertTrue(entries[key].strip(), f"{language} {key}")

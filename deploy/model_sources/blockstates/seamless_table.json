@@ -1,0 +1,98 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "pastoral_home:block/table_base"
+      },
+      "when": {}
+    },
+    {
+      "when": {
+        "north": false,
+        "east": false
+      },
+      "apply": {
+        "model": "pastoral_home:block/table_leg_ne"
+      }
+    },
+    {
+      "when": {
+        "south": false,
+        "east": false
+      },
+      "apply": {
+        "model": "pastoral_home:block/table_leg_se"
+      }
+    },
+    {
+      "when": {
+        "north": false,
+        "west": false
+      },
+      "apply": {
+        "model": "pastoral_home:block/table_leg_nw"
+      }
+    },
+    {
+      "when": {
+        "south": false,
+        "west": false
+      },
+      "apply": {
+        "model": "pastoral_home:block/table_leg_sw"
+      }
+    },
+    {
+      "when": {
+        "east": false
+      },
+      "apply": {
+        "model": "pastoral_home:block/table_edge_east"
+      }
+    },
+    {
+      "when": {
+        "west": false
+      },
+      "apply": {
+        "model": "pastoral_home:block/table_edge_west"
+      }
+    },
+    {
+      "when": {
+        "north": false,
+        "east": false
+      },
+      "apply": {
+        "model": "pastoral_home:block/table_brace_ne"
+      }
+    },
+    {
+      "when": {
+        "south": false,
+        "east": false
+      },
+      "apply": {
+        "model": "pastoral_home:block/table_brace_se"
+      }
+    },
+    {
+      "when": {
+        "north": false,
+        "west": false
+      },
+      "apply": {
+        "model": "pastoral_home:block/table_brace_nw"
+      }
+    },
+    {
+      "when": {
+        "south": false,
+        "west": false
+      },
+      "apply": {
+        "model": "pastoral_home:block/table_brace_sw"
+      }
+    }
+  ]
+}

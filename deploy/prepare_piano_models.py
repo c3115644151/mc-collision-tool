@@ -38,6 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
 MODELS = ASSETS / "models/block"
+SOURCES = ROOT / "tools/deploy/model_sources"
 TEXTURES = ASSETS / "textures/block"
 PIANO_BLOCK = ROOT / "src/main/java/com/pastoralhome/block/PianoBlock.java"
 SOURCE = ROOT / "tools/deploy/model_sources/instruments/piano_recolor.bbmodel"
@@ -50,13 +51,20 @@ TEX_OUT = ROOT / "build/piano_recolor_cabinet.png"
 GEOMETRY = BUILD / "piano_key_geometry.json"
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import recolor  # noqa: E402
+import recolor_pieces  # noqa: E402
 from block_item_model import block_item_model  # noqa: E402
+from PIL import Image  # noqa: E402
 from prepare_instrument_models import (  # noqa: E402
     cell_bounds, clamp_depth, extents, save, shift, split_model,
 )
 
 PIANO_COLUMNS = 3
 PIANO_LAYERS = 2
+# The cabinet's wood axis: one model per species, one texture per species, one tinted particle each.
+# The mask the artist paints decides which texels move; palettes.json decides what they become.
+WOODS = ("spruce", "oak", "birch", "dark_oak", "acacia", "cherry")
+DEFAULT_WOOD = "spruce"
 FOOTPRINT = PIANO_COLUMNS * 16.0
 DEPTH_EPSILON = 0.05
 SHELL_X_SHIFT = 16.0     # -13.5 source + 2.5 centred margin
@@ -114,26 +122,94 @@ def black_key_boundaries(constants: dict) -> list[int]:
 
 
 def normalise_art() -> None:
-    """Reduce the delivery to the single texture its faces actually paint.
+    """Fold the delivery's two 128 px sheets into the single texture the block model can carry.
 
-    The Blockbench file carries two 128 px sheets but every face samples the second one; the
-    importer names textures by index, so leaving the spare in place would export the unused sheet
-    as the block texture and a stale one as the particle. Remapping the used index to 0 here keeps
-    the importer unchanged and makes the mistake impossible.
+    The Blockbench file paints the *face* sheet: slot red where a wood tone lives, and the art that
+    is not recolourable (keys, ivory and black, music pages, green felt) everywhere else. The colour
+    sheet holds the colourway: the same islands, each wood tone painted flat. Neither sheet alone is
+    the block texture -- the colour sheet has no keys, the face sheet has no wood -- so the atlas is
+    the composite: face sheet everywhere, colour sheet underneath the red.
+
+    Reading only the colour sheet (what this did before) drops every island the artist did not
+    repaint there, and the keyboard disappears from the game with no error anywhere.
     """
     data = json.loads(SOURCE.read_text(encoding="utf-8"))
     used = {face.get("texture") for element in data["elements"]
             for face in element.get("faces", {}).values() if face.get("texture") is not None}
     if len(used) != 1:
         raise SystemExit(f"the piano art must paint exactly one texture, got {sorted(used)}")
-    index = used.pop()
-    if not isinstance(index, int):
-        raise SystemExit(f"unexpected texture reference {index!r}")
+    used_index = used.pop()
+    if not isinstance(used_index, int):
+        raise SystemExit("unexpected non-index texture reference")
+
+    import base64
+    from io import BytesIO
+    from PIL import Image
+
+    def decode(entry: dict) -> Image.Image:
+        return Image.open(BytesIO(base64.b64decode(entry["source"].split(",", 1)[1]))).convert("RGBA")
+
+    face_sheet = decode(data["textures"][used_index])
+    colour_sheet = decode(data["textures"][0]) if used_index != 0 else None
+    atlas = face_sheet.copy()
+    slot = (255, 0, 0)
+    if colour_sheet is not None:
+        if colour_sheet.size != face_sheet.size:
+            raise SystemExit(f"sheets disagree {colour_sheet.size} vs {face_sheet.size}")
+        art, paint = atlas.load(), colour_sheet.load()
+        bleed = []
+        for y in range(atlas.height):
+            for x in range(atlas.width):
+                r, g, b, a = art[x, y]
+                if not a or (r, g, b) != slot:
+                    continue
+                pr, pg, pb, pa = paint[x, y]
+                if pa:
+                    art[x, y] = (pr, pg, pb, a)
+                else:
+                    bleed.append((x, y))
+        # 遮罩在岛边缘比色板多出几个像素，色板那里没上色。用最近的上色档填，不另造颜色。
+        for x, y in bleed:
+            for radius in range(1, 25):
+                found = None
+                for dy in range(-radius, radius + 1):
+                    for dx in range(-radius, radius + 1):
+                        nx, ny = x + dx, y + dy
+                        if not (0 <= nx < atlas.width and 0 <= ny < atlas.height):
+                            continue
+                        pr, pg, pb, pa = paint[nx, ny]
+                        if pa:
+                            found = (pr, pg, pb)
+                            break
+                    if found:
+                        break
+                if found:
+                    art[x, y] = (*found, 255)
+                    break
+            else:
+                raise SystemExit(f"the colour sheet paints nothing near the slot at {(x, y)}")
+        if bleed:
+            print(f"  mask bleeds {len(bleed)} px past the colour sheet; filled from the nearest tone")
+    # The mask is the slot itself, written beside the atlas so recolor_pieces can read it.
+    mask = Image.new("RGBA", atlas.size, (0, 0, 0, 0))
+    mpx = mask.load()
+    apx = face_sheet.load()
+    for y in range(mask.height):
+        for x in range(mask.width):
+            r, g, b, a = apx[x, y]
+            if a and (r, g, b) == slot:
+                mpx[x, y] = (*slot, 255)
+    mask.save(TEXTURES / "piano_recolor_mask.png")
+    print(f"  mask -> {(TEXTURES / 'piano_recolor_mask.png').relative_to(ROOT)}")
+
+    buffer = BytesIO()
+    atlas.save(buffer, format="PNG")
+    data["textures"] = [{"name": "piano_recolor",
+                         "source": "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")}]
     for element in data["elements"]:
         for face in element.get("faces", {}).values():
-            if face.get("texture") == index:
+            if face.get("texture") is not None:
                 face["texture"] = 0
-    data["textures"] = [data["textures"][index]]
     NORMALISED.parent.mkdir(parents=True, exist_ok=True)
     NORMALISED.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8", newline="\n")
 
@@ -332,16 +408,28 @@ def key_model(sample: dict, name: str) -> dict:
     }
 
 
-def item_key_element(sample: dict, centre_x: float, name: str) -> dict:
-    """One sample standing at a keyboard centre in the static item model."""
+def item_key_element(sample: dict, centre_x: float, pivot: tuple[float, float], name: str) -> dict:
+    """One sample standing at a keyboard centre in the static item model.
+
+    The sample is pivot-local (rear-bottom centre on the origin), so the item model must put the
+    pivot back where the art drew it. Placing the sample as-is dropped every key onto the
+    front-bottom edge of the case: the inventory icon then showed the keyboard as a strip floating
+    in front of the cabinet.
+    """
+    pivot_y, pivot_z = pivot
     element = copy.deepcopy(sample)
-    element["from"][0] = round(centre_x + float(sample["from"][0]), 6)
-    element["to"][0] = round(centre_x + float(sample["to"][0]), 6)
+    element["from"] = [round(centre_x + float(sample["from"][0]), 6),
+                       round(pivot_y + float(sample["from"][1]), 6),
+                       round(pivot_z + float(sample["from"][2]), 6)]
+    element["to"] = [round(centre_x + float(sample["to"][0]), 6),
+                     round(pivot_y + float(sample["to"][1]), 6),
+                     round(pivot_z + float(sample["to"][2]), 6)]
     element["name"] = name
     return element
 
 
 def piano_blockstates() -> dict:
+    """Facing/layer/column only. The wood axis is recolor_pieces' to expand, from the same parts."""
     parts = []
     for facing, rotation in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
         for layer in range(PIANO_LAYERS):
@@ -352,6 +440,8 @@ def piano_blockstates() -> dict:
                 parts.append({"when": {"facing": facing, "layer": str(layer), "column": str(column)},
                               "apply": apply})
     return {"multipart": parts}
+
+
 
 
 def mirror_to_build(paths: list[Path]) -> None:
@@ -439,8 +529,10 @@ def main() -> None:
         manifest[f"piano:{layer}:{column}"] = {"elements": len(elements),
                                                "bounds": cell_bounds(elements)}
 
-    white_sample = pivot_local(whites[0], float(whites[0]["from"][1]), float(whites[0]["to"][2]))
-    black_sample = pivot_local(blacks[0], float(blacks[0]["from"][1]), float(blacks[0]["to"][2]))
+    white_pivot = (float(whites[0]["from"][1]), float(whites[0]["to"][2]))
+    black_pivot = (float(blacks[0]["from"][1]), float(blacks[0]["to"][2]))
+    white_sample = pivot_local(whites[0], *white_pivot)
+    black_sample = pivot_local(blacks[0], *black_pivot)
     save(MODELS / "piano_white_key_standalone.json", key_model(white_sample, "piano_white_key"))
     save(MODELS / "piano_black_key_standalone.json", key_model(black_sample, "piano_black_key"))
     written += [MODELS / "piano_white_key_standalone.json", MODELS / "piano_black_key_standalone.json"]
@@ -473,23 +565,23 @@ def main() -> None:
     item_model["elements"].extend(copy.deepcopy(pedals))
     for index in range(int(constants["WHITE_KEYS"])):
         centre = constants["KEY_MIN_X"] + (index + 0.5) * pitch
-        item_model["elements"].append(item_key_element(white_sample, centre, "item_white_key"))
+        item_model["elements"].append(item_key_element(white_sample, centre, white_pivot, "item_white_key"))
     for boundary in black_key_boundaries(constants):
         centre = constants["KEY_MIN_X"] + boundary * pitch
-        item_model["elements"].append(item_key_element(black_sample, centre, "item_black_key"))
-    item_path = MODELS / "piano_item.json"
+        item_model["elements"].append(item_key_element(black_sample, centre, black_pivot, "item_black_key"))
+    # The neutral item model is a build input for the per-wood split, not a shipped asset: recolor_pieces
+    # reads it from model_sources and writes one <wood>_item.json per wood.
+    item_path = SOURCES / "models" / "piano_item.json"
+    item_path.parent.mkdir(parents=True, exist_ok=True)
     save(item_path, block_item_model(item_model, label="piano"))
     written.append(item_path)
     save(ASSETS / "blockstates/piano.json", piano_blockstates())
     written.append(ASSETS / "blockstates/piano.json")
-    save(ASSETS / "items/piano.json", {"model": {"type": "minecraft:select",
-                                                 "property": "minecraft:display_context",
-                                                 "cases": [{"when": "gui",
-                                                            "model": {"type": "minecraft:model",
-                                                                      "model": "pastoral_home:item_icons/piano/variant_0"}}],
-                                                 "fallback": {"type": "minecraft:model",
-                                                              "model": "pastoral_home:block/piano_item"}}})
-    written.append(ASSETS / "items/piano.json")
+    # 木种变体只有一个归属者：recolor_pieces。这里只交出中性格与基色贴图，由它展开六种木。
+    _, variants = recolor_pieces.build_piece("piano", None, WOODS)
+    written += variants
+    # The item definition and the icon proxy belong to recolor_pieces: it writes one per wood
+    # (<wood>_piano), and norm-icons turns each into its GUI proxy.
     save(BUILD / "piano_manifest.json", manifest)
     for key, value in manifest.items():
         print(" ", key, value)

@@ -17,6 +17,7 @@ from prepare_piano_models import block_constants  # noqa: E402
 
 ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
 MODELS = ASSETS / "models/block"
+SOURCES = ROOT / "tools/deploy/model_sources"
 GEOMETRY = ROOT / "build/instrument_models/piano_key_geometry.json"
 TOLERANCE = 1e-6
 
@@ -70,10 +71,27 @@ def main() -> int:
               f"{kind} key thickness is wrong")
         check(abs(element["to"][2]) < TOLERANCE, f"{kind} key pivot is not at its rear edge")
 
-    item = json.loads((MODELS / "piano_item.json").read_text(encoding="utf-8"))
+    # The neutral item model is a build input under model_sources; the shipped per-wood item models
+    # are derived from it by recolor_pieces.
+    item = json.loads((SOURCES / "models/piano_item.json").read_text(encoding="utf-8"))
     names = [str(element.get("name", "")) for element in item["elements"]]
     check(names.count("item_white_key") == int(constants["WHITE_KEYS"]), "item model lost white keys")
     check(names.count("item_black_key") == 10, "item model lost black keys")
+    # The item model has no renderer to place its keys: each sample is pivot-local, so the generator
+    # has to put the pivot back itself. Skipping that leaves the whole keyboard on the front-bottom
+    # edge of the case, which is what the inventory icon showed as a strip floating off the cabinet.
+    shell = [element for element in item["elements"] if not str(element.get("name", "")).startswith("item_")]
+    keys = [element for element in item["elements"] if str(element.get("name", "")).startswith("item_")]
+    shell_front_z = min(float(element["from"][2]) for element in shell)
+    shell_bottom_y = min(float(element["from"][1]) for element in shell)
+    key_bottom_y = min(float(element["from"][1]) for element in keys)
+    key_rear_z = max(float(element["to"][2]) for element in keys)
+    check(key_bottom_y - shell_bottom_y > 1.0,
+          f"item keys rest on the case floor (y gap {key_bottom_y - shell_bottom_y:.3f}); "
+          "they belong at the key-bed pivot")
+    check(key_rear_z - shell_front_z > 0.5,
+          f"item keys stop in front of the case (rear z {key_rear_z:.3f} vs front {shell_front_z:.3f}); "
+          "they belong inside the key well")
 
     for layer in range(2):
         for column in range(3):

@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
-STATE = ASSETS / "blockstates/seamless_table.json"
+STATES = ASSETS / "blockstates"
 MODELS = ASSETS / "models/block"
 
 
@@ -44,8 +44,15 @@ def connections(cells: set[tuple[int, int]], cell: tuple[int, int]) -> dict:
             "east": (x + 1, z) in cells, "west": (x - 1, z) in cells}
 
 
-def matches(when: dict, props: dict) -> bool:
-    return all(props.get(key) == value for key, value in when.items())
+def matches(when: dict, props: dict, wood: str) -> bool:
+    """The blockstate carries a "wood" key on every part; the laying itself does not."""
+    for key, value in when.items():
+        if key == "wood":
+            if value != wood:
+                return False
+        elif props.get(key) != value:
+            return False
+    return True
 
 
 def main() -> None:
@@ -53,18 +60,20 @@ def main() -> None:
     parser.add_argument("--rect", help="WxH rectangle of tables, e.g. 5x1")
     parser.add_argument("--cells", nargs="*", help="explicit cells as x,z")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--wood", default="spruce", help="which wood variant to compose (default spruce)")
     args = parser.parse_args()
 
     cells = parse_rect(args.rect) if args.rect else parse_cells(args.cells or [])
     if not cells:
         raise SystemExit("give --rect WxH or --cells x,z ...")
 
-    state = json.loads(STATE.read_text(encoding="utf-8"))
+    # One blockstate per wood: the wood is the block id, so the file name picks the species.
+    state = json.loads((STATES / f"{args.wood}_seamless_table.json").read_text(encoding="utf-8"))
     merged = None
     for cell in sorted(cells, key=lambda value: (value[1], value[0])):
         props = connections(cells, cell)
         for part in state["multipart"]:
-            if "when" in part and not matches(part["when"], props):
+            if "when" in part and not matches(part["when"], props, args.wood):
                 continue
             name = part["apply"]["model"].split("/")[-1]
             model = json.loads((MODELS / f"{name}.json").read_text(encoding="utf-8"))
