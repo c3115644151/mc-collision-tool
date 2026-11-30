@@ -53,11 +53,21 @@ def overrides_path(base: Path | None = None) -> Path:
     """The override file lives with the project's authoring data, not in the toolkit.
 
     base is the overrides directory; without one the project layout decides (artwork/overrides).
+    A project root is not an overrides directory: every entry would be silently missing and the
+    tuner would show unmodified art while the tree ships modified art. That mistake was real, so
+    it fails here instead of returning an empty table.
     """
     if base is None:
         from project_paths import overrides_root
         base = overrides_root()
-    return Path(base) / OVERRIDE_FILENAME
+    base = Path(base)
+    if (base / "gradle.properties").is_file() or (base / "src" / "main").is_dir():
+        raise SystemExit(
+            f"{base} is the project root, not the overrides directory; "
+            f"pass overrides_root() instead (expected e.g. artwork/overrides)")
+    if base.name == OVERRIDE_FILENAME:
+        return base
+    return base / OVERRIDE_FILENAME
 
 
 def load_overrides(base: Path | None = None) -> dict[str, dict[str, Any]]:

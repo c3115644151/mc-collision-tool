@@ -24,6 +24,14 @@ class IconOverridesTests(unittest.TestCase):
             self.assertEqual(loaded["a"], {"offset_x": 1.5, "note": "too small"})
             self.assertNotIn("b", loaded)  # all values are no-ops
 
+    def test_a_project_root_is_not_an_overrides_directory(self):
+        # 回归：预览测试把项目根当覆盖目录传进来，覆盖表读成空，台面上显示未调过的
+        # 美术而树里发的是调过的——两套图都没有报错。目录形状不对应当当场失败。
+        import project_paths
+        with self.assertRaises(SystemExit) as caught:
+            load_overrides(project_paths.ROOT)
+        self.assertIn("project root", str(caught.exception))
+
     def test_shade_field_roundtrip_and_validation(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
