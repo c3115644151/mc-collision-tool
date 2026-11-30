@@ -23,8 +23,13 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
 ROOT = TOOLS.parent
-SOURCES = Path(__file__).resolve().parent / "model_sources"
-OUT = ROOT / "build" / "collision"
+# Sources live with the project's authoring data (artwork/model_sources), not next to this script:
+# the hardcoded sibling directory went empty when the pipeline moved, and the batch then reported
+# "no sources to solve" while the tuner showed a full list from its own (stale) artifacts.
+from project_paths import ROOT as PROJECT_ROOT, model_sources  # noqa: E402
+
+SOURCES = model_sources()
+OUT = PROJECT_ROOT / "build" / "collision"
 COLLISION = TOOLS / "collision"
 
 
