@@ -25,17 +25,18 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import recolor  # noqa: E402
+from project_paths import assets_root, mod_id  # noqa: E402
+
 MOD = mod_id()
 ASSETS = assets_root()
 TEXTURES = ASSETS / "textures/block"
 MODELS = ASSETS / "models/block"
 BLOCKSTATES = ASSETS / "blockstates"
 BUILD = ROOT / "build/recolor"
-SOURCES = ROOT / "tools/deploy/model_sources"
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import recolor  # noqa: E402
-from project_paths import assets_root, mod_id  # noqa: E402
+SOURCES = ROOT / "artwork" / "model_sources"
 
 WOODS = ("spruce", "oak", "birch", "dark_oak", "acacia", "cherry")
 DEFAULT_WOOD = "spruce"

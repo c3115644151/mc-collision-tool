@@ -28,6 +28,11 @@ SOURCES = model_sources()
 
 
 def main() -> int:
+    if not SOURCES.is_dir():
+        # The toolkit's own checkout ships no art: the sources belong to the project that uses it.
+        # A missing directory here means "nothing to audit in this checkout", not a broken tree.
+        print(f"no authoring sources in this checkout ({SOURCES}), nothing to audit")
+        return 0
     paths = sorted(SOURCES.rglob("*.bbmodel"))
     if not paths:
         print(f"no .bbmodel under {SOURCES}")

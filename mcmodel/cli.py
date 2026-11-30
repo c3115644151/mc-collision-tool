@@ -13,20 +13,57 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-DEPLOY = ROOT / "tools/deploy"
-# The project's own content pipeline, as opposed to the reusable toolkit. Resolved first so that a
-# project-owned script can be handed back to tools/ simply by moving the file.
-PROJECT_PIPELINE = ROOT / "scripts/pipeline"
+
+def _repo_root() -> Path:
+    """The checkout this file belongs to, in either layout.
+
+    Inside a mod checkout the toolkit sits at <mod>/tools/, so the root is two levels up from
+    mcmodel/. In the toolkit's own repository mcmodel/ is at the root. Fixed parents[N] breaks one
+    of the two, and the command table then reports every script as missing.
+    """
+    here = Path(__file__).resolve()
+    for candidate in here.parents:
+        if (candidate / "tools" / "deploy").is_dir():
+            return candidate
+        if (candidate / "deploy").is_dir() and (candidate / "mcmodel").is_dir():
+            return candidate
+    return here.parents[2]
+
+
+ROOT = _repo_root()
+_TOOLKIT = (ROOT / "tools") if (ROOT / "tools" / "deploy").is_dir() else ROOT
+DEPLOY = _TOOLKIT / "deploy"
+
+
+def _mod_root(root: Path) -> Path:
+    """The mod checkout: root itself when it holds src/main, otherwise the parent that does.
+
+    Inside a mod checkout the toolkit is <mod>/tools/, so ROOT is the toolkit and the project is one
+    level up. In the toolkit's own repository there is no project: the path comes back unchanged and
+    project-owned scripts simply are not there.
+    """
+    if (root / "src" / "main").is_dir():
+        return root
+    if (root.parent / "src" / "main").is_dir():
+        return root.parent
+    return root
+
+
+PROJECT_ROOT = _mod_root(ROOT)
+# The project's own content pipeline, as opposed to the reusable toolkit. Project-owned scripts run
+# with the mod checkout as their working directory: tools are not content, and content is not tools.
+PROJECT_PIPELINE = PROJECT_ROOT / "scripts/pipeline"
+
 from .registry import (BY_NAME, ICON_READERS, MODEL_WRITERS, NORMALIZERS, STAGES, gate_commands,
                        owner, stage_commands)
 
 
 def interpreter() -> str:
     """Prefer the project venv: the gates need Pillow, and the system Python may not have it."""
-    venv = ROOT / ".venv/Scripts/python.exe"
-    if venv.exists():
-        return str(venv)
+    for base in (PROJECT_ROOT, ROOT):
+        venv = base / ".venv/Scripts/python.exe"
+        if venv.exists():
+            return str(venv)
     return sys.executable
 
 
@@ -65,7 +102,7 @@ def unpacked_gradle(root: Path, dists: Path | None = None) -> Path | None:
 
 
 def script_path(script: str) -> Path:
-    """Where a command's script lives: the project pipeline, then the toolkit."""
+    """Where a command's script lives: the project pipeline, then the toolkit (either layout)."""
     for base in (PROJECT_PIPELINE, DEPLOY):
         candidate = base / script
         if candidate.exists():
@@ -95,17 +132,17 @@ def run_script(script: str, extra: list[str], verb: tuple[str, ...] = ()) -> int
         # A couple of commands are Gradle tasks, not scripts: the artefact they produce (a jar) is
         # the thing under test, so re-implementing the packaging here would test something else.
         task = script.split(":", 1)[1]
-        launcher = unpacked_gradle(ROOT)
+        launcher = unpacked_gradle(PROJECT_ROOT)
         if launcher is not None:
             # 已解开的分发就在旁边，wrapper 只是多一次锁文件检查；锁文件一旦卡住，wrapper 直接死。
             print(f"gradle: using unpacked {launcher.parent.parent.name} "
                   f"(wrapper lock files are not consulted)", file=sys.stderr)
             command = ["cmd", "/c", str(launcher), "--offline", "--console=plain", task] + extra
         else:
-            wrapper = ROOT / ("gradlew.bat" if sys.platform == "win32" else "gradlew")
+            wrapper = PROJECT_ROOT / ("gradlew.bat" if sys.platform == "win32" else "gradlew")
             # gradlew.bat is a batch file: CreateProcess cannot run it directly, so it needs cmd /c.
             command = ["cmd", "/c", str(wrapper), "--offline", "--console=plain", task] + extra
-        return subprocess.run(command, cwd=ROOT).returncode
+        return subprocess.run(command, cwd=PROJECT_ROOT).returncode
     path = script_path(script)
     if not path.exists():
         print(f"missing script: {path}", file=sys.stderr)
@@ -114,7 +151,9 @@ def run_script(script: str, extra: list[str], verb: tuple[str, ...] = ()) -> int
         command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(path)] + extra
     else:
         command = [interpreter(), str(path)] + extra
-    return subprocess.run(command, cwd=ROOT).returncode
+    # A project-owned script expects the mod checkout as cwd; an engine script works in the toolkit.
+    project_owned = path.parent == PROJECT_PIPELINE
+    return subprocess.run(command, cwd=PROJECT_ROOT if project_owned else ROOT).returncode
 
 
 def expand(commands: list) -> list:
@@ -163,7 +202,8 @@ def describe(universal_only: bool = False) -> None:
 
 def doctor() -> int:
     """Report the facts a run depends on, instead of failing somewhere deep in a gate."""
-    print(f"project      {ROOT}")
+    print(f"toolkit      {ROOT}")
+    print(f"project      {PROJECT_ROOT}")
     checks: list[tuple[str, bool, str]] = []
     python = interpreter()
     checks.append(("python", True, python))
@@ -172,11 +212,11 @@ def doctor() -> int:
     checks.append(("pillow", pillow.returncode == 0, (pillow.stdout or pillow.stderr).strip()))
     node = shutil.which("node")
     checks.append(("node", node is not None, node or "not on PATH (needed for observe)"))
-    bridge = ROOT / "tools/mcpfabric/call-tool.mjs"
+    bridge = PROJECT_ROOT / "tools/mcpfabric/call-tool.mjs"
     checks.append(("bridge script", bridge.exists(), str(bridge)))
-    build = ROOT / "build.gradle"
+    build = PROJECT_ROOT / "build.gradle"
     checks.append(("gradle project", build.exists(), str(build)))
-    models = ROOT / "tools/deploy/model_sources"
+    models = PROJECT_ROOT / "artwork/model_sources"
     count = len(list(models.rglob("*.bbmodel"))) if models.exists() else 0
     checks.append(("source models", count > 0, f"{count} .bbmodel under {models}"))
     bad = 0

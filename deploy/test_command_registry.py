@@ -21,6 +21,11 @@ from mcmodel.registry import (  # noqa: E402
     engine_commands)
 problems: list[str] = []
 
+# In the toolkit's own repository there is no project checkout: project-owned scripts live in the
+# mod repository and are simply absent here. Demanding them would make the toolkit's CI red for a
+# file it is not supposed to ship.
+STANDALONE = not (Path(__file__).resolve().parents[2] / "tools/deploy").is_dir()
+
 names = [command.name for command in COMMANDS]
 duplicates = {name for name in names if names.count(name) > 1}
 for name in sorted(duplicates):
@@ -34,7 +39,9 @@ for command in COMMANDS:
     if not command.script:
         problems.append(f"{command.name}: no script")
     elif not command.script.startswith("gradle:"):
-        if not script_path(command.script).is_file():
+        if STANDALONE and command.name in PROJECT_COMMANDS:
+            pass  # the script belongs to the project; the mod repository's CI checks it there
+        elif not script_path(command.script).is_file():
             problems.append(f"{command.name}: script {command.script} does not exist")
     if command.stage == "gate":
         if not command.requires and not command.notes.strip():

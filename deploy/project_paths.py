@@ -10,7 +10,25 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+def _project_root() -> Path:
+    """The checkout this toolkit is running inside, in either layout.
+
+    A mod checkout keeps the toolkit at <mod>/tools/, the toolkit's own repository keeps deploy/ at
+    the root. parents[2] is only correct for the first, and a wrong root sends the data lookups into
+    a sibling directory that happens to exist.
+    """
+    here = Path(__file__).resolve()
+    for candidate in here.parents:
+        if (candidate / "tools" / "deploy").is_dir() or (
+                (candidate / "deploy").is_dir() and (candidate / "mcmodel").is_dir()):
+            return candidate
+    return here.parents[2]
+
+
+ROOT = _project_root()
+# Inside the toolkit's own directory there is no project yet: the parent that has src/main is it.
+if not (ROOT / "src" / "main").is_dir() and (ROOT.parent / "src" / "main").is_dir():
+    ROOT = ROOT.parent
 COMMON = Path(__file__).resolve().parents[1] / "common"
 if str(COMMON) not in sys.path:
     sys.path.insert(0, str(COMMON))

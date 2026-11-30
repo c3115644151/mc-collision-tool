@@ -9,6 +9,7 @@ gate rather than a shape the game silently disagrees with.
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -67,11 +68,12 @@ class OverrideFileTests(unittest.TestCase):
         self.assertEqual(apply_collision.load_overrides(missing), {})
 
     def test_non_object_file_is_rejected(self):
-        handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
-        with handle:
-            json.dump([1, 2, 3], handle)
+        directory = Path(tempfile.mkdtemp(prefix="collision-overrides-"))
+        self.addCleanup(shutil.rmtree, directory, True)
+        path = directory / "overrides.json"
+        path.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
         with self.assertRaises(SystemExit):
-            apply_collision.load_overrides(Path(handle.name))
+            apply_collision.load_overrides(path)
 
 
 if __name__ == "__main__":

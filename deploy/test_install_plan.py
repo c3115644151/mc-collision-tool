@@ -7,7 +7,9 @@ silently ignored and the author believes a setting took effect. Both are cheap t
 """
 from __future__ import annotations
 
+import atexit
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -23,10 +25,17 @@ ROOT = TOOLS.parent
 
 
 def spec_file(payload: dict) -> Path:
-    handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
-    with handle:
-        json.dump(payload, handle)
-    return Path(handle.name)
+    """A spec on disk, removed when the test ends.
+
+    delete=False used to be the whole story, and a relative temp directory (the sandbox leaves TEMP
+    unset for some children) dropped those files into the checkout: six tmp*.json per run, committed
+    by nobody and noticed by someone. The directory is cleaned up by the caller instead.
+    """
+    directory = tempfile.mkdtemp(prefix="install-plan-")
+    atexit.register(shutil.rmtree, directory, True)
+    path = Path(directory) / "spec.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
 
 
 class InstallPlanTests(unittest.TestCase):
