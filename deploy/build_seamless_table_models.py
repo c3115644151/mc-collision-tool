@@ -49,6 +49,7 @@ BRACES = {
     "south": [6, 7],
 }
 LIFT = 0.005
+INSET = 0.002
 TEX = "pastoral_home:block/table_tex0"
 
 
@@ -70,6 +71,22 @@ def lifted(element: dict, dy: float) -> dict:
     out["from"][1] = round(out["from"][1] + dy, 6)
     out["to"][1] = round(out["to"][1] + dy, 6)
     return out
+
+
+def inset_z(element: dict, dz: float) -> dict:
+    """Pull a strip off the full slab's north/south faces.
+
+    A strip lifted only in y still shares its side faces with the slab underneath, and two coplanar
+    faces flicker; the corner the artist noticed was exactly that shared plane.
+    """
+    out = copy.deepcopy(element)
+    out["from"][2] = round(out["from"][2] + dz, 6)
+    out["to"][2] = round(out["to"][2] - dz, 6)
+    return out
+
+
+def centre(element: dict, axis: int) -> float:
+    return (float(element["from"][axis]) + float(element["to"][axis])) * 0.5
 
 
 def shell(source: dict, elements: list, particle: str) -> dict:
@@ -102,21 +119,35 @@ def main() -> None:
 
     for edge, strip in STRIPS.items():
         write(args.output_dir / f"table_edge_{edge}.json",
-              shell(source, [lifted(retint(elements[strip]), LIFT)],
+              shell(source, [inset_z(lifted(retint(elements[strip]), LIFT), INSET)],
                     f"pastoral_home:block/table_edge_{edge}_particle"))
 
     # Braces are a separate model from the side strip: the strip belongs to the exposed edge, the
     # crossed braces belong to the leg at that side's end, and the two conditions differ once two
     # tables are joined into a run. Each brace group keeps its own particle tile, like every other
     # model in the pack (the particle normaliser derives it from this reference).
-    for side, indices in BRACES.items():
-        write(args.output_dir / f"table_brace_{side}.json",
-              shell(source, [retint(elements[i]) for i in indices],
-                    f"pastoral_home:block/table_brace_{side}_particle"))
+    # One crossed pair per side is a St Andrew's cross between the two legs of that side. In a run
+    # only the outer corners keep legs, so drawing the whole cross leaves half of it hanging under a
+    # corner with nothing to hold it. Split each cross into its two halves: every half is a knee
+    # brace from one corner, and a corner draws exactly the halves that point at it - two, one from
+    # each of its sides, which is the same corner the leg itself uses.
+    corners: dict[str, list[int]] = {"ne": [], "nw": [], "se": [], "sw": []}
+    for index in BRACES["north"]:
+        corners["ne" if centre(elements[index], 0) > 8.0 else "nw"].append(index)
+    for index in BRACES["south"]:
+        corners["se" if centre(elements[index], 0) > 8.0 else "sw"].append(index)
+    for index in BRACES["east"]:
+        corners["se" if centre(elements[index], 2) > 8.0 else "ne"].append(index)
+    for index in BRACES["west"]:
+        corners["sw" if centre(elements[index], 2) > 8.0 else "nw"].append(index)
+    for corner, indices in corners.items():
+        write(args.output_dir / f"table_brace_{corner}.json",
+              shell(source, [retint(elements[i]) for i in sorted(indices)],
+                    f"pastoral_home:block/table_brace_{corner}_particle"))
 
     # Inventory / legacy full model: everything drawn, strips lifted to avoid z-fighting.
     item_elements = [retint(elements[FULL_TOP])]
-    item_elements += [lifted(retint(elements[i]), LIFT) for i in [12, 13]]
+    item_elements += [inset_z(lifted(retint(elements[i]), LIFT), INSET) for i in [12, 13]]
     item_elements += [retint(elements[i]) for i in [0, 1, 2, 3]]
     item_elements += [retint(elements[i]) for indices in BRACES.values() for i in indices]
     write(args.output_dir / "table_item.json",
@@ -124,7 +155,7 @@ def main() -> None:
     write(args.output_dir / "table.json",
           shell(source, item_elements, "pastoral_home:block/table_particle"))
 
-    print("Built tabletop, 4 legs, 2 side strips, 4 brace groups, item and legacy models.")
+    print("Built tabletop, 4 legs, 2 side strips, 4 corner brace groups, item and legacy models.")
 
 
 if __name__ == "__main__":
