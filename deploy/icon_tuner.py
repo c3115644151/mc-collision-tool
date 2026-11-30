@@ -29,6 +29,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
+from project_paths import assets_root, mod_id as detect_mod_id
 from item_ids import official_items, tab_sections
 from icon_overrides import (FIELDS, apply_screen_offset, yaw_gui_rotation,
                              effective_params, load_overrides, save_overrides)
@@ -45,8 +46,10 @@ from normalize_item_icons import (collect_model_sources, resolve_model,
 # System32，按 cwd 解析会把 assets 指到不存在的地方，服务起来但每个接口都 500。
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = resolve({"root": str(ROOT)})
-MOD_ID = CONFIG.get("mod_id", "pastoral_home")
-ASSETS = ROOT / "src/main/resources/assets" / MOD_ID
+# 项目名不在这里默认：config 没给就问 project_paths（读 gradle.properties / MC_MOD_ID），
+# 找不到时它直接报错，比一个猜出来的默认值把 assets 指到空目录要好。
+MOD_ID = CONFIG.get("mod_id") or detect_mod_id()
+ASSETS = assets_root(MOD_ID)
 ITEMS_DIR = ASSETS / "items"
 ZOOM = 8
 ICON_SIZE = 64  # render resolution; editor displays 1x (16px) and zoomed
@@ -206,7 +209,7 @@ def item_ids() -> list[str]:
 
 def item_shade_strength(item_id: str, overrides: dict[str, Any] | None = None) -> float:
     """Shading strength for an item: its override, else the game-matching default (1.0)."""
-    table = overrides if overrides is not None else load_overrides(ROOT)
+    table = overrides if overrides is not None else load_overrides()
     auto = {"target_px": 15.7, "floor_anchor": False}
     return float(effective_params(item_id, auto, table)["shade_strength"])
 
@@ -426,7 +429,7 @@ def render_preview(item_id: str, candidate: dict[str, Any] | None = None):
     早先前端把全局 15.7px 当默认值回传，茶杯这类小物件在预览里被撑成一整格。
     """
     if candidate is None:
-        candidate = load_overrides(ROOT).get(item_id, {})
+        candidate = load_overrides().get(item_id, {})
     return render_icon(item_id, candidate)
 
 
@@ -468,7 +471,7 @@ class Handler(BaseHTTPRequestHandler):
                 html = (Path(__file__).resolve().parent / "icon_tuner.html").read_text(encoding="utf-8")
                 self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
             elif path == "/api/items":
-                overrides = load_overrides(ROOT)
+                overrides = load_overrides()
                 ids = item_ids()
                 sections = tab_sections(ROOT)
                 group_of = {item_id: title for title, members in sections for item_id in members}
@@ -490,7 +493,7 @@ class Handler(BaseHTTPRequestHandler):
                         options.append(f"{MOD_ID}:block/{model_path.stem}")
                 self._json({"options": options})
             elif path == "/api/overrides":
-                self._json({"version": 1, "items": load_overrides(ROOT)})
+                self._json({"version": 1, "items": load_overrides()})
             elif path == "/api/panel":
                 rows = int((qs.get("rows") or ["1"])[0])
                 cols = int((qs.get("cols") or ["6"])[0])
@@ -528,17 +531,17 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "not found"}, 404); return
         length = int(self.headers.get("Content-Length", 0))
         payload = json.loads(self.rfile.read(length).decode("utf-8"))
-        previous = load_overrides(ROOT)
+        previous = load_overrides()
         # 默认按"逐项增量"写：前端只提交自己动过的那几项（set），重置走 remove。
         # 整份覆盖（items）仍然支持，但只给快照还原这类工具用——页面里那份内存副本
         # 可能是几小时前加载的，整份回写会把这期间别人存的调参抹掉。
         merged, mode, error = apply_override_payload(previous, payload)
         if error:
             self._json({"error": error}, 400); return
-        path = save_overrides(ROOT, merged)
+        path = save_overrides(merged)
         stale, removed = geometry_changes(merged, previous)
         regenerated = [i for i in stale + removed if regenerate_item(i)]
-        self._json({"saved": str(path), "mode": mode, "count": len(load_overrides(ROOT)),
+        self._json({"saved": str(path), "mode": mode, "count": len(load_overrides()),
                     "regenerated": regenerated,
                     "reverted": [i for i in removed if i in regenerated]})
 

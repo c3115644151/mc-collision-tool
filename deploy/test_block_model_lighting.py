@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-MODEL_ROOT = ROOT / "src/main/resources/assets/pastoral_home/models/block"
+from project_paths import ROOT, block_models
+
+MODEL_ROOT = block_models()
 EXCEPTIONS = ROOT / "tools/deploy/model_lighting_exceptions.json"
 models = sorted(MODEL_ROOT.rglob("*.json"))
 assert models, f"No block models found at {MODEL_ROOT}"

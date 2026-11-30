@@ -32,8 +32,9 @@ from pathlib import Path
 
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
+from project_paths import ROOT, assets_root, mod_id
+
+ASSETS = assets_root()
 BLOCK_MODELS = ASSETS / "models/block"
 EPSILON = 0.01
 # Elements narrower than this in any axis are decals and slices; they cannot hide anything.
@@ -42,13 +43,13 @@ MIN_SOLID = 0.5
 
 def texture_path(reference: str, assets: Path = ASSETS) -> Path | None:
     """Resolve a texture name to a file. Model textures live under namespaced ids
-    ("pastoral_home:block/x") or bare stems ("x"); anything else is a vanilla texture this audit has
+    ("<mod_id>:block/x") or bare stems ("x"); anything else is a vanilla texture this audit has
     no business reading."""
     if not isinstance(reference, str) or not reference or reference.startswith("#"):
         return None
     if ":" in reference:
         namespace, _, relative = reference.partition(":")
-        if namespace != "pastoral_home":
+        if namespace != mod_id():
             return None
         return assets / "textures" / (relative + ".png")
     return assets / "textures" / (reference + ".png")

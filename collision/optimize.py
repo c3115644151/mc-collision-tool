@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""
-参数优化器 - 根据用户需求(最大box数/最大空气率)自动计算碰撞箱参数。
+"""碰撞求解的库：把模型体素化，按纹理覆盖判定实心/镂空，再压成盒。
 
-职责:
-- 扫描不同的斜面分段数(1-8), 计算每个方案的 (box数, 空气率)
-- 按用户约束选择最优: --max-boxes N 或 --max-air P%
-- 返回满足需求的 box 列表 + 实际 box 数 + 空气率
+这里曾经有两个 CLI 参数（--max-boxes / --max-air），实现方式是"扫 8 个分段挑一个"。
+2026-11-30 实测否掉了它：一次 solve_zero_exposure 约 450 秒；同一模型在 seg=1/2/4/6 下输出
+完全相同（7 box / 12.76%）。花一小时得到与默认相同的答案，不是一个旋钮，是假旋钮，已删除。
 
-用法:
-    python optimize.py <模型文件> --max-boxes 20
-    python optimize.py <模型文件> --max-air 15
+要改 box 数与空气率，走"求解一次 + 改结果"：
+    python run.py <model> --json boxes.json
+    python -m mcmodel run collision-apply --artifact boxes.json --block-id <id>
 """
-import argparse
-import sys
-import os
+import math
+
+import numpy as np
+
 from parse_model import load_cubes, merge_overlapping_hollow_cubes, all_bounds, cube_aabb
 from generate import VoxelGrid, compress_voxels, compress_adaptive
 
@@ -29,22 +28,27 @@ def calc_air(grid, origin, w, h, d, res, boxes):
 
     air > 0: 碰撞箱盖多了(空气暴露); air = 0: 完全贴合; 若有漏(<0)另计。
     """
-    render_vol = 0
-    coll_vol = 0
-    for x in range(w):
-        for y in range(h):
-            for z in range(d):
-                mx = (x + origin[0]) / res
-                my = (y + origin[1]) / res
-                mz = (z + origin[2]) / res
-                in_geom = grid[x][y][z]
-                in_box = any(b[0] <= mx < b[3] and b[1] <= my < b[4] and b[2] <= mz < b[5] for b in boxes)
-                if in_geom:
-                    render_vol += 1
-                if in_box:
-                    coll_vol += 1
+    # 逐体素 × 逐盒子的 Python 循环在 10 格模型上要 11 分钟（bulletin_board 实测 ≈683 s）：
+    # 体素数 ~1e5、盒数几十，内层是解释器比较。同样的判定写成"每个盒子对覆盖数组做一次切片赋值"
+    # 就够——盒内的体素集合本来就是轴对齐区间，不需要逐点测试。
+    geom = np.asarray(grid, dtype=bool)
+    if geom.shape != (w, h, d):
+        geom = geom.reshape(w, h, d)
+    render_vol = int(geom.sum())
     if render_vol == 0:
         return 0.0
+    covered = np.zeros((w, h, d), dtype=bool)
+    dims = (w, h, d)
+    for box in boxes:
+        low = [box[axis] * res - origin[axis] for axis in range(3)]
+        high = [box[axis + 3] * res - origin[axis] for axis in range(3)]
+        # 整数体素 x 满足 low <= x < high  ⇔  ceil(low) <= x <= ceil(high)-1
+        start = [max(0, math.ceil(low[axis] - 1e-9)) for axis in range(3)]
+        stop = [min(dims[axis], math.ceil(high[axis] - 1e-9)) for axis in range(3)]
+        if any(stop[axis] <= start[axis] for axis in range(3)):
+            continue
+        covered[start[0]:stop[0], start[1]:stop[1], start[2]:stop[2]] = True
+    coll_vol = int(covered.sum())
     return (coll_vol - render_vol) / render_vol * 100
 
 
@@ -89,24 +93,10 @@ def solve_zero_exposure(cubes, res=16, seg_count=6, source=None):
     boxes = dedupe_boxes(boxes, res)
     # 空气暴露率: 用体素化真几何 vs box 覆盖
     vg = VoxelGrid(res, tex_img=tex_img, tex_size=(tex_w, tex_h))
-    grid, origin, (w, h, d) = vg.build_grid(cubes)
+    grid, origin, (w, h, d) = vg.build_grid_np(cubes)
     air = calc_air(grid, origin, w, h, d, res, boxes)
     return boxes, air, len(boxes)
 
-
-    """扫描不同分段数, 返回 [(seg_count, boxes, box_count, air_rate), ...]
-    用 res=8 扫描(快), 真实体积只算一次。"""
-    # 预计算真实占据体积(一次)
-    vg = VoxelGrid(res)
-    grid, origin, (w, h, d) = vg.build_grid(cubes)
-    true_vol = sum(1 for x in range(w) for y in range(h) for z in range(d) if grid[x][y][z])
-    options = []
-    for seg in range(1, 9):
-        # skip_rotated_decor=False: 需求模式要评估分段拟合空气率 (旋转元素也分段)
-        main, rotated = compress_adaptive(cubes, res=res, seg_count=seg, skip_rotated_decor=False)
-        air = calc_air(grid, origin, w, h, d, res, main)
-        options.append((seg, main, len(main), air))
-    return options
 
 
 def _box_vol(boxes, res, origin):
@@ -119,53 +109,3 @@ def _box_vol(boxes, res, origin):
     return total
 
 
-def choose_option(options, max_boxes=None, max_air=None):
-    """按约束选最优方案。约束二选一, 都给了则同时满足。"""
-    if max_boxes and max_air:
-        cand = [o for o in options if o[2] <= max_boxes and o[3] <= max_air]
-    elif max_boxes:
-        cand = [o for o in options if o[2] <= max_boxes]
-    elif max_air:
-        cand = [o for o in options if o[3] <= max_air]
-    else:
-        cand = options
-    if not cand:
-        # 无满足项: 返回最接近的(空气率最低的, 若 max_boxes 则 box 最少的)
-        if max_boxes:
-            return min(options, key=lambda o: abs(o[2] - max_boxes))
-        return min(options, key=lambda o: o[3])
-    # 选 box 最少(满足约束下)
-    return min(cand, key=lambda o: o[2])
-
-
-def main():
-    ap = argparse.ArgumentParser(description='碰撞箱参数优化器')
-    ap.add_argument('model', help='bbmodel 或 model JSON 路径')
-    ap.add_argument('--max-boxes', type=int, default=None, help='最大 box 数')
-    ap.add_argument('--max-air', type=float, default=None, help='最大空气率(%)')
-    ap.add_argument('--res', type=int, default=16, help='体素分辨率')
-    args = ap.parse_args()
-
-    cubes = load_cubes(args.model)
-    cubes = merge_overlapping_hollow_cubes(cubes)
-    # 扫描用 res=8(快), 精确输出用 args.res
-    options = scan_options(cubes, 8)
-    seg, boxes, nb, air = choose_option(options, args.max_boxes, args.max_air)
-
-    print(f"=== 参数优化结果 ===")
-    print(f"斜面分段数: {seg}")
-    print(f"box 数: {nb} (约束: max_boxes={args.max_boxes}, max_air={args.max_air})")
-    print(f"空气率: {air:.1f}%")
-    print(f"\n可用方案扫描:")
-    for s, b, n, a in options:
-        mark = ' ← 选中' if s == seg else ''
-        print(f"  分段{s}: {n} box, 空气 {a:.1f}%{mark}")
-    from generate import to_java, format_boxlist
-    print(f"\n=== box 列表 ===")
-    print(format_boxlist(boxes))
-    print(f"\n=== Java 代码 ===")
-    print(to_java(boxes))
-
-
-if __name__ == '__main__':
-    main()

@@ -10,8 +10,9 @@ import json
 import math
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-RES = ROOT / "build/resources/main/assets/pastoral_home"
+from project_paths import ROOT, mod_id
+
+RES = ROOT / "build/resources/main/assets" / mod_id()
 FOV_Y = 70.0
 
 

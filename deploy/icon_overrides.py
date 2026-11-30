@@ -49,13 +49,20 @@ SHADE_STRENGTH_RANGE = (0.0, 1.5)
 DEFAULT_SHADE_STRENGTH = 1.0
 
 
-def overrides_path(root: Path) -> Path:
-    return Path(root) / OVERRIDE_FILENAME
+def overrides_path(base: Path | None = None) -> Path:
+    """The override file lives with the project's authoring data, not in the toolkit.
+
+    base is the overrides directory; without one the project layout decides (artwork/overrides).
+    """
+    if base is None:
+        from project_paths import overrides_root
+        base = overrides_root()
+    return Path(base) / OVERRIDE_FILENAME
 
 
-def load_overrides(root: Path) -> dict[str, dict[str, Any]]:
+def load_overrides(base: Path | None = None) -> dict[str, dict[str, Any]]:
     """Read the override file. Missing/empty => {}. Malformed => clear error."""
-    path = overrides_path(root)
+    path = overrides_path(base)
     if not path.is_file():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -91,9 +98,9 @@ def load_overrides(root: Path) -> dict[str, dict[str, Any]]:
 _NOOP_VALUES = {"shade_strength": DEFAULT_SHADE_STRENGTH}
 
 
-def save_overrides(root: Path, overrides: dict[str, dict[str, Any]]) -> Path:
+def save_overrides(overrides: dict[str, dict[str, Any]], base: Path | None = None) -> Path:
     """Write the override file atomically-ish (temp then replace), dropping no-op entries."""
-    path = overrides_path(root)
+    path = overrides_path(base)
     clean: dict[str, dict[str, Any]] = {}
     for item_id, raw in sorted(overrides.items()):
         entry: dict[str, Any] = {}
@@ -112,6 +119,9 @@ def save_overrides(root: Path, overrides: dict[str, dict[str, Any]]) -> Path:
         if entry:
             clean[item_id] = entry
     payload = {"version": OVERRIDE_VERSION, "items": clean}
+    # The overrides live under the project's authoring data, which may not exist yet: the first
+    # save has to create it instead of failing on a missing directory.
+    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
     # 显式 newline="\n"：仓库存 LF（core.autocrlf=false + assets 的 eol=lf 规则），
     # Windows 的 text 模式会把 \n 翻成 \r\n，于是每次在微调台保存都产生一份"只差行尾"的改动。

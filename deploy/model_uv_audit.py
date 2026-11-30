@@ -13,7 +13,7 @@ window that lands on the sheet, and how much of that window is transparent. It e
 face would be mangled: uv outside the model's grid, an empty window, or a window that is entirely
 transparent (the client's alpha test would punch the whole face away).
 
-    .venv/Scripts/python.exe tools/deploy/model_uv_audit.py tools/deploy/model_sources/party_lights/party_lights.bbmodel
+    .venv/Scripts/python.exe tools/deploy/model_uv_audit.py artwork/model_sources/party_lights/party_lights.bbmodel
 """
 from __future__ import annotations
 
@@ -25,7 +25,9 @@ from pathlib import Path
 
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
+from project_paths import model_sources
+from project_paths import ROOT, assets_root
+
 MODEL_SPACE = 16.0
 
 
@@ -35,8 +37,8 @@ def load_sheet(project: dict, texture: dict) -> Image.Image | None:
         payload = source.split(",", 1)[1]
         return Image.open(io.BytesIO(base64.b64decode(payload))).convert("RGBA")
     name = texture.get("relative_path") or texture.get("name") or ""
-    for candidate in (ROOT / "src/main/resources/assets/pastoral_home/textures" / name,
-                      ROOT / "tools/deploy/model_sources" / name):
+    for candidate in (assets_root() / "textures" / name,
+                      model_sources() / name):
         if candidate.exists():
             return Image.open(candidate).convert("RGBA")
     return None

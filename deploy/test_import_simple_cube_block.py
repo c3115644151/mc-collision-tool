@@ -63,12 +63,12 @@ class ImportSimpleCubeBlockTests(unittest.TestCase):
             bad = self._source((0, 0, 0, 0, 0, 1))
             source.write_text(json.dumps(bad), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "one source texture"):
-                import_simple_cube(source, root / "assets", "invalid")
+                import_simple_cube(source, root / "assets", "invalid", namespace="test")
             bad = self._source()
             bad["elements"][0]["from"][1] = 1
             source.write_text(json.dumps(bad), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "span exactly"):
-                import_simple_cube(source, root / "assets", "invalid")
+                import_simple_cube(source, root / "assets", "invalid", namespace="test")
 
 
 if __name__ == "__main__":

@@ -28,6 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
+from project_paths import overrides_root
 from icon_overrides import (apply_screen_offset, effective_params, yaw_gui_rotation,
                              load_overrides)
 from gui_shade import bake_proxy_textures, prune_unreferenced
@@ -329,7 +330,7 @@ def main() -> int:
     assets_root = root / "src/main/resources/assets" / mod_id
     items_dir = assets_root / "items"
     requested = {part.strip() for part in args.items.split(",") if part.strip()}
-    overrides = load_overrides(root)
+    overrides = load_overrides(overrides_root(root=root))
     if not items_dir.is_dir():
         parser.error(f"item definition directory not found: {items_dir}")
 

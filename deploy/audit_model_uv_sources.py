@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the uv audit over every authoring source in tools/deploy/model_sources.
+"""Run the uv audit over every authoring source in the project's model_sources.
 
 A block model reads uv on a 0..16 grid; the artist authored uv on the project's 16x16 resolution, so
 for most sources the numbers pass through unchanged and this pass is silent. It is not decoration: a
@@ -20,13 +20,19 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import model_uv_audit
+from project_paths import model_sources
 
-# Relative to this file, so the audit works both inside a mod checkout (<mod>/tools/deploy/)
-# and in the standalone tool repository (<repo>/deploy/).
-SOURCES = Path(__file__).resolve().parent / "model_sources"
+# The authoring sources are the project's, wherever its artwork_dir points; the audit works both
+# inside a mod checkout and in the standalone tool repository.
+SOURCES = model_sources()
 
 
 def main() -> int:
+    if not SOURCES.is_dir():
+        # The toolkit's own checkout ships no art: the sources belong to the project that uses it.
+        # A missing directory here means "nothing to audit in this checkout", not a broken tree.
+        print(f"no authoring sources in this checkout ({SOURCES}), nothing to audit")
+        return 0
     paths = sorted(SOURCES.rglob("*.bbmodel"))
     if not paths:
         print(f"no .bbmodel under {SOURCES}")

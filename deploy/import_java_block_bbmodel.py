@@ -58,13 +58,17 @@ def main() -> None:
     parser.add_argument("--texture-out", type=Path, required=True)
     parser.add_argument("--parts-out", type=Path,
                         help="Optional grouped-part manifest output (bridge-specific; omit for ordinary models)")
-    parser.add_argument("--mod-id", default="pastoral_home")
+    parser.add_argument("--mod-id", default=None,
+                        help="target namespace; defaults to the project's mod_id")
     parser.add_argument("--texture-name", default="bridge_deck")
     parser.add_argument("--texture-dir", type=Path,
                         help="Directory for additional embedded textures; enables safe multi-texture import")
     parser.add_argument("--texture-prefix", default=None,
                         help="Filename prefix for additional textures; defaults to --texture-name")
     args = parser.parse_args()
+    if not args.mod_id:
+        from project_paths import mod_id
+        args.mod_id = mod_id()
 
     data = json.loads(args.source.read_text(encoding="utf-8"))
     if data.get("meta", {}).get("model_format") != "java_block":

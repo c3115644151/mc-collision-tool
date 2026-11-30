@@ -6,8 +6,11 @@ import json
 from pathlib import Path
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
-MODEL_ROOT = ROOT / "src/main/resources/assets/pastoral_home/models/block"
+from project_paths import ROOT, block_textures, block_models, mod_id
+
+MOD_ID = mod_id()
+MODEL_ROOT = block_models()
+TEXTURE_ROOT = block_textures()
 REPORT = ROOT / "build/model_particle_audit.json"
 
 
@@ -20,7 +23,7 @@ def main() -> None:
         particle = textures.get("particle")
         regular_values = [value for key, value in textures.items()
                           if key != "particle" and isinstance(value, str)
-                          and value.startswith("pastoral_home:block/")]
+                          and value.startswith(f"{MOD_ID}:block/")]
         regular_refs = set(regular_values)
         if not regular_refs:
             continue
@@ -37,6 +40,19 @@ def main() -> None:
         # the artist chose is left alone, which is what used to make an improved rule a no-op.
         particle_is_derived = bool(particle) and (particle.rsplit("/", 1)[-1] == path.stem + "_particle")
         particle_matches_atlas = particle in regular_refs
+        # A part split out of a sheet inherits that sheet's particle: the globe stand and sphere both
+        # pointed at globe_particle although each has its own tile on disk. Sharing one tile makes two
+        # parts break into identical fragments, so a part that owns a tile points at it, and only an
+        # absent tile leaves the inherited name alone (that name is then the artist's only signal).
+        own_tile = f"{path.stem}_particle"
+        if (particle_is_dedicated and not particle_is_derived
+                and particle.rsplit("/", 1)[-1] != own_tile
+                and (TEXTURE_ROOT / f"{own_tile}.png").is_file()):
+            textures["particle"] = f"{MOD_ID}:block/{own_tile}"
+            path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+            changed.append({"model": path.relative_to(MODEL_ROOT).as_posix(),
+                            "particle": textures["particle"], "uv": None, "tile": "own-tile", "crop": None})
+            continue
         needs_tile = (particle == "minecraft:block/oak_planks" or particle_is_derived
                       or particle_is_dedicated is False and (particle_matches_atlas or particle is None))
         if not needs_tile:
@@ -61,7 +77,7 @@ def main() -> None:
             continue
         tile, how = _tile(crop)
         target_name = f"{path.stem}_particle.png"
-        target_file = ROOT / "src/main/resources/assets/pastoral_home/textures/block" / target_name
+        target_file = TEXTURE_ROOT / target_name
         target_file.parent.mkdir(parents=True, exist_ok=True)
         if not target_file.is_file() or Image.open(target_file).convert("RGBA").tobytes() != tile.tobytes():
             tile.save(target_file)
@@ -74,7 +90,7 @@ def main() -> None:
                 suffix = sibling.stem.rsplit("_gui_s", 1)[1]
                 if suffix.isdigit():
                     write_shaded_png(target_file, sibling, int(suffix))
-        textures["particle"] = f"pastoral_home:block/{target_name.rsplit('.', 1)[0]}"
+        textures["particle"] = f"{MOD_ID}:block/{target_name.rsplit('.', 1)[0]}"
         # 仓库对 assets/**/*.json 定的是 eol=lf: 这里也写 LF, 否则生成器写 LF、归一化写 CRLF,
         # 工作区口径由最后一个写者决定, 每次构建都留一个行尾 diff。
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
@@ -88,13 +104,13 @@ def main() -> None:
         textures = data.get("textures", {})
         particle = textures.get("particle")
         if particle == "minecraft:block/oak_planks" and any(
-                key != "particle" and isinstance(value, str) and value.startswith("pastoral_home:block/")
+                key != "particle" and isinstance(value, str) and value.startswith(f"{MOD_ID}:block/")
                 for key, value in textures.items()):
             remaining.append(path.relative_to(MODEL_ROOT).as_posix())
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(json.dumps({"models_scanned": len(models), "models_changed": changed,
                                   "remaining_custom_models_with_oak_particle": remaining},
-                                 ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                                 ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     if remaining:
         raise SystemExit("Custom block models still use oak-plank particles: " + ", ".join(remaining))
     print(f"Block particles normalized: {len(models)} models scanned, {len(changed)} atlas-backed particle tiles generated.")
@@ -104,9 +120,9 @@ def _texture_path(resource: str | None) -> Path | None:
     if not resource or ":" not in resource:
         return None
     namespace, location = resource.split(":", 1)
-    if namespace != "pastoral_home" or not location.startswith("block/"):
+    if namespace != MOD_ID or not location.startswith("block/"):
         return None
-    return ROOT / "src/main/resources/assets/pastoral_home/textures" / f"{location}.png"
+    return block_textures().parent / f"{location}.png"
 
 
 def _largest_face(model: dict, textures: dict, texture_resource: str):

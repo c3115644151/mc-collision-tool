@@ -15,13 +15,15 @@ import json
 from pathlib import Path
 from typing import Iterable
 
+from project_paths import mod_id
+
 # item id -> 追加到图标里的 block 模型（按顺序叠加）
 EXTRA_ICON_MODELS: dict[str, list[str]] = {
     "candle_holder": ["block/candle_holder_flame"],
     "stone_fire_pit": ["block/stone_fire_pit_fire"],
 }
 
-CHANDELIER_FLAME_TEXTURE = "pastoral_home:block/candle_flame"
+CHANDELIER_FLAME_TEXTURE = f"{mod_id()}:block/candle_flame"
 
 # 火焰贴图是为世界里的发光渲染画的，颜色偏暗（实测 candle_flame 主色约 (96,64,0)），
 # 直接拿来画 16px 图标会读成"熄灭了"。图标层单独烘一份提亮的副本（只影响图标，

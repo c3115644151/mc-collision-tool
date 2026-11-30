@@ -2,6 +2,26 @@
 
 按仓库版本记录；mod 工程侧的改动记在 mod 仓库。
 
+## 未发布 — 求解器热循环改为数组（输出逐位不变）
+
+`collision/` 的求解路径从"逐体素 Python 循环"改成数组切片，盒坐标与 metrics 由金标准验证未变：
+
+| 场景 | 改前 | 改后 |
+|---|---|---|
+| coat_rack exact | 146.4 s | 0.56 s |
+| wardrobe_closed exact | 106.0 s | 0.70 s |
+| bulletin_board exact（10 格） | 337.2 s | 7.1 s |
+| bulletin_board fast（10 个斜体） | 210.6 s | 10.0 s |
+
+- `optimize.calc_air`：每体素遍历全部盒子 → 每盒一次覆盖切片求和。
+- `generate.VoxelGrid`：α 通道预摊平；`build_grid` 内部改用 `build_grid_np`，实体/薄壳/局部镂空/旋转四路都按掩膜写数组，出口再转 list。
+- `generate.compress_voxels`：消费式数组切片替代 `visited` 逐格标记；整块实心走单盒短路。
+- `generate.segment_rotated`：命中体素用向量化逆旋转，分段取 `argwhere` 结果。
+- `run._shared_grids` / `_limit_to_cell` / `measure_collision`：数组标记、按掩膜裁格、三个计数字段直接求和；删掉 `_grid_columns` 等三个列跨度辅助。
+- 新增门 `gate-collision-air`、`gate-collision-compress`，随机用例对逐体素定义。
+- 金标准：`build/collision_ref`（改动前的副本）× 3 模型 × 2 模式，盒数与全部 metrics 逐位一致。
+
+
 ## v1.0.1 — 2026-11-25
 
 **补回被误删的碰撞层**

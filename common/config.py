@@ -84,6 +84,31 @@ def get_mod_id(override=None):
     return detect_mod_id()
 
 
+def detect_artwork_dir(root=None):
+    """从 gradle.properties 侦测美术源目录名 (artwork_dir=xxx)"""
+    root = root or find_project_root()
+    if not root:
+        return None
+    gp = os.path.join(root, 'gradle.properties')
+    if os.path.exists(gp):
+        with open(gp, encoding='utf-8') as f:
+            for line in f:
+                m = re.match(r'\s*artwork_dir\s*=\s*(\S+)', line)
+                if m:
+                    return m.group(1).strip()
+    return None
+
+
+def get_artwork_dir(override=None):
+    """美术源与人工判定（overrides）的目录名: 参数 > 环境变量 > 侦测 > artwork"""
+    if override:
+        return override
+    env = os.environ.get('MC_ARTWORK_DIR')
+    if env:
+        return env
+    return detect_artwork_dir() or 'artwork'
+
+
 def get_package(override=None):
     """获取主包名: 参数 > 环境变量 > 侦测"""
     if override:

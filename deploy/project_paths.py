@@ -1,0 +1,93 @@
+"""Paths and identity the engine may rely on, resolved instead of hardcoded.
+
+An engine command must work for any mod project. Anything that needs to know *which* project it is
+running in asks this module: mod_id comes from gradle.properties (or MC_MOD_ID), and the resource
+roots are derived from it. When detection fails the answer is a message naming what to set, not a
+silent guess of some other project's id.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+def _project_root() -> Path:
+    """The checkout this toolkit is running inside, in either layout.
+
+    A mod checkout keeps the toolkit at <mod>/tools/, the toolkit's own repository keeps deploy/ at
+    the root. parents[2] is only correct for the first, and a wrong root sends the data lookups into
+    a sibling directory that happens to exist.
+    """
+    here = Path(__file__).resolve()
+    for candidate in here.parents:
+        if (candidate / "tools" / "deploy").is_dir() or (
+                (candidate / "deploy").is_dir() and (candidate / "mcmodel").is_dir()):
+            return candidate
+    return here.parents[2]
+
+
+ROOT = _project_root()
+# Inside the toolkit's own directory there is no project yet: the parent that has src/main is it.
+if not (ROOT / "src" / "main").is_dir() and (ROOT.parent / "src" / "main").is_dir():
+    ROOT = ROOT.parent
+COMMON = Path(__file__).resolve().parents[1] / "common"
+if str(COMMON) not in sys.path:
+    sys.path.insert(0, str(COMMON))
+
+from config import get_artwork_dir, get_mod_id  # noqa: E402  (path bootstrap must run first)
+
+
+def mod_id(override: str | None = None) -> str:
+    detected = override or get_mod_id()
+    if not detected:
+        raise SystemExit(
+            "cannot resolve mod_id: run from the mod project root (gradle.properties), "
+            "or pass --mod-id / set MC_MOD_ID"
+        )
+    return detected
+
+
+def assets_root(override: str | None = None) -> Path:
+    return ROOT / "src" / "main" / "resources" / "assets" / mod_id(override)
+
+
+def block_models(override: str | None = None) -> Path:
+    return assets_root(override) / "models" / "block"
+
+
+def block_textures(override: str | None = None) -> Path:
+    return assets_root(override) / "textures" / "block"
+
+
+def artwork_root(override: str | None = None, root: Path | None = None) -> Path:
+    """Where this project keeps its authoring sources and human decisions.
+
+    The toolkit reads them but never owns them: an engine command must still work for a project
+    that names the directory something else (gradle.properties artwork_dir, or MC_ARTWORK_DIR).
+    root is the project root when a command resolved one from its own arguments.
+    """
+    base = Path(root) if root is not None else ROOT
+    return base / get_artwork_dir(override)
+
+
+def model_sources(override: str | None = None, root: Path | None = None) -> Path:
+    return artwork_root(override, root) / "model_sources"
+
+
+def collision_profiles(override: str | None = None, root: Path | None = None) -> Path:
+    return artwork_root(override, root) / "collision_profiles"
+
+
+def overrides_root(override: str | None = None, root: Path | None = None) -> Path:
+    return artwork_root(override, root) / "overrides"
+
+
+def collision_overrides(override: str | None = None, root: Path | None = None) -> Path:
+    return overrides_root(override, root) / "collision_overrides.json"
+
+
+def icon_overrides(override: str | None = None, root: Path | None = None) -> Path:
+    return overrides_root(override, root) / "item_icon_overrides.json"
+
+
+def piano_keys(override: str | None = None, root: Path | None = None) -> Path:
+    return artwork_root(override, root) / "piano_keys.json"

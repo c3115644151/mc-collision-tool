@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Collision tuner: the pieces that decide what a click writes, without a browser.
+
+The page is exercised by deploy/test_collision_tuner_ui.mjs, which needs Edge and a live server.
+This runs on a plain runner and covers the contract instead: which artifacts the list shows, how a
+multi-cell artifact is lifted into one projection, what an edit is allowed to contain, and that a
+reset removes the entry rather than leaving an empty one behind.
+
+    python deploy/test_collision_tuner.py
+"""
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+import collision_tuner as tuner
+
+FACES = {face: {"uv": [0, 0, 16, 16], "texture": 0}
+         for face in ("up", "down", "north", "south", "east", "west")}
+
+
+def model_json(path: Path, elements) -> Path:
+    path.write_text(json.dumps({
+        "meta": {"format_version": "4.9", "model_format": "java_block"},
+        "elements": [{"name": name, "from": frm, "to": to, "faces": FACES}
+                     for name, frm, to in elements],
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def artifact_json(path: Path, model: Path, cells) -> Path:
+    path.write_text(json.dumps({"model": str(model), "res": 16, "cells": cells},
+                               ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+class TunerTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.artifacts = root / "collision"
+        self.artifacts.mkdir()
+        self.overrides = root / "collision_overrides.json"
+        self.sources = root / "sources"
+        self.sources.mkdir()
+        self.model = model_json(root / "probe.bbmodel",
+                                [("seat", [2, 8, 2], [14, 10, 14]), ("body", [4, 0, 4], [12, 8, 12])])
+        artifact_json(self.artifacts / "probe.json", self.model,
+                      {"0,0,0": [[2, 8, 2, 14, 10, 14], [4, 0, 4, 12, 8, 12]]})
+        self._saved = (tuner.ARTIFACTS, tuner.OVERRIDES, tuner.SOURCES, dict(tuner._CUBES))
+        tuner.ARTIFACTS = self.artifacts
+        tuner.OVERRIDES = self.overrides
+        tuner.SOURCES = self.sources
+        tuner._CUBES.clear()
+
+    def tearDown(self):
+        tuner.ARTIFACTS, tuner.OVERRIDES, tuner.SOURCES, cubes = self._saved
+        tuner._CUBES.update(cubes)
+        self.tmp.cleanup()
+
+    def overrides_data(self):
+        if not self.overrides.is_file():
+            return {}
+        return json.loads(self.overrides.read_text(encoding="utf-8"))
+
+    def test_lists_artifacts_in_name_order(self):
+        artifact_json(self.artifacts / "alpha.json", self.model, {"0,0,0": []})
+        self.assertEqual(tuner.artifact_names(), ["alpha", "probe"])
+
+    def test_missing_artifact_is_a_clear_error(self):
+        with self.assertRaises(FileNotFoundError) as caught:
+            tuner.load_artifact("nope")
+        self.assertIn("nope", str(caught.exception))
+
+    def test_payload_carries_cells_views_and_java(self):
+        payload = tuner.block_payload("probe")
+        self.assertEqual(sorted(payload["cells"]), ["0,0,0"])
+        self.assertEqual([view["key"] for view in payload["views"]], ["front", "side", "top"])
+        for view in payload["views"]:
+            self.assertTrue(view["label"])
+            self.assertIn("name=probe", view["url"])
+            self.assertIn("v=", view["url"], "没有缓存令牌，浏览器会拿旧图当新图")
+        self.assertIn("Shapes.box", payload["java"]["0,0,0"])
+        self.assertEqual(payload["overridden"], [])
+        self.assertEqual(payload["problems"], [])
+
+    def red_pixels(self, png: bytes) -> int:
+        with Image.open(io.BytesIO(png)) as view:
+            return sum(1 for r, g, _b in view.convert("RGB").get_flattened_data() if r > 200 and g < 150)
+
+    def test_view_png_is_a_readable_picture_of_model_and_boxes(self):
+        artifact = tuner.load_artifact("probe")
+        cells = artifact["cells"]
+        bare = tuner.view_png(artifact, {}, "front")
+        self.assertTrue(bare.startswith(b"\x89PNG"), "不是 PNG")
+        with Image.open(io.BytesIO(bare)) as view:
+            grey = [pixel for pixel in view.convert("RGB").get_flattened_data()
+                    if abs(pixel[0] - pixel[1]) < 8 and 60 <= pixel[0] <= 130]
+        self.assertTrue(grey, "没有模型灰")
+        self.assertEqual(self.red_pixels(bare), 0, "没有碰撞箱时不该有红色")
+
+        with_boxes = tuner.view_png(artifact, cells, "front")
+        self.assertGreater(self.red_pixels(with_boxes), 0, "没有碰撞箱的红")
+        # 去掉一个盒子，红色必须变少：叠加层来自编辑后的 cells，不是模型底图。
+        self.assertLess(self.red_pixels(tuner.view_png(artifact, {"0,0,0": [cells["0,0,0"][0]]}, "front")),
+                        self.red_pixels(with_boxes))
+
+    def test_view_respects_viewer_side(self):
+        artifact = tuner.load_artifact("probe")
+        # 侧视图的横轴是 z，而且从东看时 z 向左：z 小的盒子应该落在画面右侧，
+        # 所以它的最左红色像素列号更大。
+        wide = {"0,0,0": [[0, 0, 0, 16, 16, 2]]}
+        narrow = {"0,0,0": [[0, 0, 14, 16, 16, 16]]}
+        def first_red_column(cells):
+            with Image.open(io.BytesIO(tuner.view_png(artifact, cells, "side"))) as view:
+                rgb = view.convert("RGB")
+                for x in range(rgb.width):
+                    for y in range(rgb.height):
+                        r, g, _b = rgb.getpixel((x, y))
+                        if r > 200 and g < 150:
+                            return x
+        self.assertGreater(first_red_column(wide), first_red_column(narrow),
+                           "从东看时 z 小的盒子应该出现在画面右侧")
+
+    def test_multicell_boxes_lift_by_cell_origin(self):
+        artifact_json(self.artifacts / "tall.json", self.model,
+                      {"0,0,0": [[0, 0, 0, 1, 1, 1]], "0,1,0": [[0, 0, 0, 1, 1, 1]]})
+        lifted = tuner.global_boxes(tuner.load_artifact("tall")["cells"])
+        self.assertIn([0.0, 0.0, 0.0, 1.0, 1.0, 1.0], lifted)
+        self.assertIn([0.0, 16.0, 0.0, 1.0, 17.0, 1.0], lifted)
+
+    def test_bad_box_is_refused_and_nothing_is_written(self):
+        result = tuner.save_cell("probe", "0,0,0", [[2, 8, 2, 14, 20, 14]])
+        self.assertIn("error", result)
+        self.assertFalse(self.overrides.is_file())
+
+    def test_unknown_cell_names_the_ones_that_exist(self):
+        result = tuner.save_cell("probe", "1,0,0", [[0, 0, 0, 1, 1, 1]])
+        self.assertIn("error", result)
+        self.assertIn("0,0,0", result["error"])
+
+    def test_save_replaces_the_cell_and_java_follows(self):
+        tuner.save_cell("probe", "0,0,0", [[2, 8, 2, 14, 10, 14]])
+        self.assertEqual(self.overrides_data()["probe"]["cells"]["0,0,0"], [[2, 8, 2, 14, 10, 14]])
+        payload = tuner.block_payload("probe")
+        self.assertEqual(payload["overridden"], ["0,0,0"])
+        self.assertEqual(payload["cells"]["0,0,0"], [[2, 8, 2, 14, 10, 14]])
+        self.assertEqual(payload["java"]["0,0,0"].count("Shapes.box"), 1)
+
+    def test_reset_cell_then_block(self):
+        tuner.save_cell("probe", "0,0,0", [[2, 8, 2, 14, 10, 14]])
+        tuner.reset_cell("probe", "0,0,0")
+        self.assertEqual(self.overrides_data(), {})
+        tuner.save_cell("probe", "0,0,0", [[2, 8, 2, 14, 10, 14]])
+        tuner.reset_cell("probe", None)
+        self.assertEqual(self.overrides_data(), {})
+
+    def test_blocks_payload_survives_a_broken_artifact(self):
+        (self.artifacts / "broken.json").write_text("{", encoding="utf-8")
+        rows = {row["name"]: row for row in tuner.blocks_payload()["blocks"]}
+        self.assertIn("error", rows["broken"])
+        self.assertEqual(rows["probe"]["boxes"], 2)
+
+    def test_solve_command_carries_the_chosen_mode(self):
+        fast = tuner.solve_command(Path("m.bbmodel"), Path("out.json"), 16, "fast")
+        exact = tuner.solve_command(Path("m.bbmodel"), Path("out.json"), 16, "exact")
+        self.assertIn("--allow-exposure", fast)
+        self.assertNotIn("--allow-exposure", exact)
+        self.assertIn("out.json", exact)
+        with self.assertRaises(ValueError):
+            tuner.solve_command(Path("m.bbmodel"), Path("out.json"), 16, "medium")
+
+    def test_note_is_kept_when_editing_a_cell(self):
+        tuner.save_cell("probe", "0,0,0", [[2, 8, 2, 14, 10, 14]], note="slats must not block")
+        tuner.save_cell("probe", "0,0,0", [[2, 8, 2, 14, 9, 14]])
+        self.assertEqual(self.overrides_data()["probe"]["note"], "slats must not block")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

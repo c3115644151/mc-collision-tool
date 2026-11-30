@@ -10,13 +10,27 @@
 手动覆盖: --grid x:0 可手动指定切割边界。
 """
 import argparse
+import json
 import sys
 import os
+
+import numpy as np
+from pathlib import Path
 from generate import (load_cubes, VoxelGrid, compress_voxels, compress_adaptive,
                       dedupe_boxes, merge_exact_union_boxes, to_java, format_boxlist)
 from optimize import solve_zero_exposure
 from parse_model import all_bounds, cube_aabb, filter_collision_cubes
 from visualize import render_plane, print_plane
+
+
+def _write_artifact(path, model, res, cells):
+    """Persist the solved boxes so a later step can edit them without re-solving."""
+    payload = {'model': str(model), 'res': res,
+               'cells': {','.join(str(v) for v in key): [list(b) for b in boxes]
+                         for key, boxes in cells.items()}}
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + '\n',
+                          encoding='utf-8', newline='\n')
 
 
 def to_java_facing(boxes):
@@ -126,12 +140,13 @@ def _shared_grids(cube_sets, res):
     w = max(1, int(max(aabb[3] for aabb in aabbs) * res) - ox)
     h = max(1, int(max(aabb[4] for aabb in aabbs) * res) - oy)
     d = max(1, int(max(aabb[5] for aabb in aabbs) * res) - oz)
+    # 逐体素标记在共享帧上是最慢的一步（512×768×256 的帧要 20 s）——改用同一套数组切片。
     grids = []
     for cubes in cube_sets:
-        grid = [[[False] * d for _ in range(h)] for _ in range(w)]
+        grid = np.zeros((w, h, d), dtype=bool)
         voxels = VoxelGrid(res)
         for cube in cubes:
-            voxels.mark_cube(cube, grid, ox, oy, oz, w, h, d)
+            voxels.mark_cube_np(cube, grid, ox, oy, oz)
         grids.append(grid)
     return grids, (ox, oy, oz), (w, h, d)
 
@@ -151,56 +166,11 @@ def _limit_to_cell(grids, origin, dims, res):
         ranges.append((low, high))
     (ix, jx), (iy, jy), (iz, jz) = ranges
     for grid in grids:
-        for x in range(dims[0]):
-            inside_x = ix <= x < jx
-            for y in range(dims[1]):
-                line = grid[x][y]
-                if not inside_x or not (iy <= y < jy):
-                    line[:] = [False] * dims[2]
-                    continue
-                for z in range(dims[2]):
-                    if not (iz <= z < jz):
-                        line[z] = False
-
-
-def _grid_columns(grid, dims):
-    """Map each (x, y) column to its filled z spans, so volume work stays cheap."""
-    w, h, d = dims
-    columns = {}
-    for x in range(w):
-        for y in range(h):
-            line = grid[x][y]
-            spans = []
-            z = 0
-            while z < d:
-                if not line[z]:
-                    z += 1
-                    continue
-                start = z
-                while z < d and line[z]:
-                    z += 1
-                spans.append((start, z))
-            if spans:
-                columns[(x, y)] = spans
-    return columns
-
-
-def _column_volume(columns):
-    return sum(high - low for spans in columns.values() for low, high in spans)
-
-
-def _column_overlap(left, right):
-    total = 0
-    for key, spans in left.items():
-        other = right.get(key)
-        if not other:
-            continue
-        for low, high in spans:
-            for other_low, other_high in other:
-                shared = min(high, other_high) - max(low, other_low)
-                if shared > 0:
-                    total += shared
-    return total
+        if ix == 0 and iy == 0 and iz == 0 and jx == dims[0] and jy == dims[1] and jz == dims[2]:
+            continue                     # 整块都在格内：没有要清掉的体素
+        keep = np.zeros(dims, dtype=bool)
+        keep[ix:jx, iy:jy, iz:jz] = True
+        grid &= keep
 
 
 def measure_collision(cubes, boxes, resolution):
@@ -222,11 +192,10 @@ def measure_collision(cubes, boxes, resolution):
                 'miss_percent': 0.0, 'coverage_percent': 0.0,
                 'precision_percent': 0.0, 'resolution': resolution}
     _limit_to_cell(grids, origin, dims, resolution)
-    rendered = _grid_columns(grids[0], dims)
-    collided = _grid_columns(grids[1], dims)
-    render_voxels = _column_volume(rendered)
-    collision_voxels = _column_volume(collided)
-    overlap = _column_overlap(rendered, collided)
+    # 三个数都是体素计数，数组求和就是定义本身；逐列求 z 跨度是当年为了避开 Python 逐体素循环。
+    render_voxels = int(grids[0].sum())
+    collision_voxels = int(grids[1].sum())
+    overlap = int(np.logical_and(grids[0], grids[1]).sum())
     air_voxels = collision_voxels - overlap
     miss_voxels = render_voxels - overlap
     return {
@@ -300,9 +269,8 @@ def main():
     ap.add_argument('model', help='bbmodel 或 model JSON 路径')
     ap.add_argument('--res', type=int, default=16, help='体素分辨率 (每单位体素数, 默认16)')
     ap.add_argument('--seg-count', type=int, default=6, help='斜面元素分段数 (默认6, 追0暴露兼顾box数)')
-    ap.add_argument('--max-boxes', type=int, default=None, help='需求: 最大 box 数, 工具自动算分段数')
-    # 帮助串里不要写 %：Python 3.14 的 argparse 会把它当格式符，直接把 add_argument 打崩。
-    ap.add_argument('--max-air', type=float, default=None, help='需求: 最大空气率百分比, 工具自动算分段数')
+    # --max-boxes/--max-air 已删除：实测一次求解约 450s，且 seg=1/2/4/6 的输出完全相同，
+    # 这两个旋钮花一小时只给出默认答案。改 box 数/空气率走 --json 工件 + apply_collision。
     ap.add_argument('--exclude', default='', help='排除的 cube 名称, 逗号分隔 (如握把,装饰)')
     ap.add_argument('--prefix', default='', help='排除名称前缀 (如 noCollision_)')
     ap.add_argument('--zero-exposure', action='store_true',
@@ -316,6 +284,8 @@ def main():
     ap.add_argument('--vres', type=int, default=2, help='可视化分辨率')
     ap.add_argument('--no-validate', action='store_true', help='跳过模型实装验证(UV越界/粒子/图标等)')
     ap.add_argument('--fix', action='store_true', help='验证器自动修复可修复的模型问题')
+    ap.add_argument('--json', default=None,
+                    help='把求解结果写成一格一盒的 JSON 工件，供覆盖层与门读取')
     ap.add_argument('--facing', action='store_true',
                     help='输出带 FACING 四朝向的完整 Java 模板(属性+rotationFor+getShape旋转)')
     args = ap.parse_args()
@@ -379,18 +349,7 @@ def main():
     # 自适应合并: 支持需求模式(max-boxes/max-air) 或 指定分段数
     from generate import compress_adaptive
     rotated_boxes = []
-    if args.max_boxes or args.max_air:
-        # 需求模式: 扫描分段, 按约束选最优
-        from optimize import scan_options, choose_option
-        options = scan_options(cubes, 8)
-        seg, boxes, nb, air = choose_option(options, args.max_boxes, args.max_air)
-        rotated_boxes = []
-        print(f"[需求] max_boxes={args.max_boxes}, max_air={args.max_air} → 分段{seg}, {nb} box, 空气{air:.1f}%")
-        print("  可选方案:")
-        for s, b, n, a in options:
-            mark = ' ← 选中' if s == seg else ''
-            print(f"    分段{s}: {n} box, 空气 {a:.1f}%{mark}")
-    elif args.allow_exposure:
+    if args.allow_exposure:
         # 可选: 允许暴露 (斜体不碰/分离, box 少贴轮廓, 但有暴露)
         seg_count = args.seg_count
         boxes, rotated_boxes = compress_adaptive(cubes, res=args.res, seg_count=seg_count, skip_rotated_decor=True)
@@ -422,6 +381,9 @@ def main():
             print("Java:")
             print(to_java(local))
 
+        if args.json:
+            _write_artifact(args.json, args.model, args.res, local_by_cell)
+
         # 属性映射：调用方此前只能手推 gx/gy -> PART/LAYER，壁炉就是这样错位的
         anchor = tuple(int(v) for v in args.anchor.split(','))
         property_map = cell_property_map(grid, anchor)
@@ -438,6 +400,8 @@ def main():
         else:
             print("\n=== Java 代码 (粘贴到 Block 类) ===")
             print(to_java(boxes))
+        if args.json:
+            _write_artifact(args.json, args.model, args.res, {(0, 0, 0): boxes})
 
         # ROTATED_EXTRA: 斜角碰撞箱代码单独提供 (AI 决定是否并入, 如 cargo 必要碰撞)
         if rotated_boxes:

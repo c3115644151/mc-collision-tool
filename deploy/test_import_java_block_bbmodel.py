@@ -40,12 +40,13 @@ class ImportJavaBlockDisplayTests(unittest.TestCase):
             texture_out = root / "texture.png"
             source.write_text(json.dumps(source_model), encoding="utf-8")
             argv = ["import_java_block_bbmodel.py", str(source), "--model-out", str(model_out),
-                    "--texture-out", str(texture_out), "--texture-name", "test"]
+                    "--texture-out", str(texture_out), "--texture-name", "test",
+                    "--mod-id", "testmod"]
             with patch.object(sys, "argv", argv):
                 main()
             imported = json.loads(model_out.read_text(encoding="utf-8"))
             self.assertIs(imported["ambientocclusion"], True)
-            self.assertEqual(imported["textures"]["particle"], "pastoral_home:block/test_particle")
+            self.assertEqual(imported["textures"]["particle"], "testmod:block/test_particle")
             self.assertNotIn("shade", imported["elements"][0])
             self.assertEqual(imported["display"], display)
             self.assertEqual(imported["elements"][0]["faces"]["north"]["texture"], "#bb_texture_0")
@@ -71,7 +72,8 @@ class ImportJavaBlockDisplayTests(unittest.TestCase):
             source, model_out, texture_out = root / "source.bbmodel", root / "model.json", root / "texture.png"
             source.write_text(json.dumps(source_model), encoding="utf-8")
             argv = ["import_java_block_bbmodel.py", str(source), "--model-out", str(model_out),
-                    "--texture-out", str(texture_out), "--texture-name", "test"]
+                    "--texture-out", str(texture_out), "--texture-name", "test",
+                    "--mod-id", "testmod"]
             with patch.object(sys, "argv", argv):
                 main()
             elements = json.loads(model_out.read_text(encoding="utf-8"))["elements"]
