@@ -302,7 +302,9 @@ def write_model(path: Path, elements: list[dict], state: str,
     # 0 档必须把字段删除, 而不是跳过赋值: lamp_elements() 的母版元素本来就带着 15,
     # 只"不覆盖"的话暗档照样满亮渲染。
     if state == "unlit":
-        # shade:false 是给恒亮态的: 关着的那一档必须吃世界光照, 否则白天它和点亮态一样亮。
+        # 暗档不吃升亮渲染: shade:false 会让一盏"关掉"的灯在任何光照下都和点亮态一样亮。
+        # 不能指望管线替我们删 —— normalizeBlockModelParticles 的 stamp 认为没变化就不再跑,
+        # 生成器每 tick 写回的 shade:false 会一直留在文件里, 每构建一个假 diff。
         for element in elements:
             element.pop("shade", None)
     if light_emission is None or light_emission <= 0:
