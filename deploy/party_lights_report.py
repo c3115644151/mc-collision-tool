@@ -789,8 +789,8 @@ def rope_network_checks():
     # A cord under a controller must run the same program as the block lamps, through the same call.
     check("PartyLightsProgram.lit(" in drive,
           "rope drive: a cord lamp asks the same program table a block lamp asks")
-    check("case REMOTE -> drive.lit(" in lamps,
-          "rope layout: REMOTE answers with the network drive, not with a hard-coded dark")
+    check("case REMOTE -> drive.brightness() > 0" in lamps,
+          "rope layout: REMOTE answers with the network drive, and brightness 0 stays dark")
     check("BridgeRopeDrive.NONE" in lamps,
           "rope layout: a cord that lost its controller falls back to dark")
     check("DRIVE" in entity and "setDrive" in entity and "drive()" in entity,
@@ -804,7 +804,7 @@ def rope_network_checks():
           and "BridgeRopeLamps.layout(start, end, ts, this.lampMode()" in entity,
           "rope light: the lit set comes from the same layout the client renderer draws")
     check("if (!slot.lit() || emitted <= 0) continue;" in entity
-          and "PartyLightsBlock.lightOf(drive.brightness())" in entity
+          and "PartyLightsBlock.lightOf(this.effectiveLampLevel())" in entity
           and "Blocks.LIGHT.defaultBlockState()" in entity and "LightBlock.LEVEL" in entity,
           "rope light: only bright lamps place a vanilla light block, at the brightness the axis gives")
     check("existing.isAir() || existing.getBlock() == Blocks.LIGHT" in entity,
@@ -945,16 +945,17 @@ def player_and_chain_checks():
           "rope: sneak-right-click ray-tests the aimed lamp body, not the whole cord")
     check("if (sneaking) {" in rope
           and "return this.removeLampUnderCrosshair(serverLevel, player);" in rope
-          and "return this.cycleLampMode(serverLevel, player);" in rope,
-          "rope: sneak-right-click takes one lamp with any held item; empty right-click cycles")
-    check("player.isSecondaryUseActive()" in pick
-          and "|| player.isSecondaryUseActive()" in pick,
-          "rope: sneak makes the cord pickable even while holding a tool or the rope item")
+          and "public PartyLightsBlock.Mode nextLampMode()" in rope
+          and "public void applyLamp(PartyLightsBlock.Mode mode, int level)" in rope,
+          "rope: sneak-right-click takes one lamp with any held item; the short click writes applyLamp")
+    check("if (holdingRope) return InteractionResult.PASS;" in rope
+          and "boolean handled = holdingLamp || sneaking || !holdingRope;" in rope,
+          "rope: any held item interacts with the cord except the two rope items")
     kb = rope.find("public void kill(ServerLevel level)")
     check(kb >= 0 and "discard" not in rope[kb:kb + 120] and "spawnAtLocation" not in rope[kb:kb + 120],
           "rope: kill() is a no-op so mob clearing cannot remove a tied cord")
-    check("player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()" in pick,
-          "rope: empty hands pick the cord without holding a lamp or sneaking")
+    check("return !holdsRope(player);" in pick,
+          "rope: the cord is targetable with any item except the rope itself")
     lang_text = lang.read_text(encoding="utf-8")
     check("bridge_rope.no_lamp_targeted" in lang_text and "bridge_rope.lamp_removed" in lang_text,
           "rope: interaction feedback strings exist for aiming and removing")
