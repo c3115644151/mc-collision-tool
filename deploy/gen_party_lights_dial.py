@@ -304,16 +304,38 @@ def build_inner(count: int) -> Image.Image:
     return downsample(canvas)
 
 
+GLYPH_TILE = 48
+
+
+def build_glyph_tile(index: int) -> Image.Image:
+    """One program glyph on its own transparent tile, for the single-lamp card.
+
+    <p>The card used to print the mode as text; the wheel drew the same four ideas as line art.
+    Two vocabularies for one concept. The tiles come from the very same {@code glyph()} the wheel
+    uses, scaled so a 14-unit glyph fills the tile, so a player who learned the wheel reads the
+    card without a legend — and a new program only needs one drawing.
+    """
+    canvas = Image.new("RGBA", (GLYPH_TILE * SS, GLYPH_TILE * SS), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    # 字形按 28 个单位宽画（±14），所以一个 tile 就是一个字形的"画框"，边距随尺寸等比。
+    unit = GLYPH_TILE * SS / (28.0 / 0.66)
+    glyph(draw, index, GLYPH_TILE * SS / 2, GLYPH_TILE * SS / 2, unit)
+    # downsample() 是给整张轮盘的（固定缩到 SIZE），单字 tile 要缩到自己的尺寸。
+    return canvas.resize((GLYPH_TILE, GLYPH_TILE), Image.LANCZOS)
+
+
 def main() -> None:
     root = Path(__file__).resolve().parents[2]
     out = root / "src" / "main" / "resources" / "assets" / "pastoral_home" / "textures" / "gui" / "party_lights_dial"
     out.mkdir(parents=True, exist_ok=True)
     build_base().save(out / "wheel.png")
     for index in range(PROGRAMS):
+        build_glyph_tile(index).save(out / f"glyph_{index:02d}.png")
+    for index in range(PROGRAMS):
         build_outer(index).save(out / f"highlight_outer_{index:02d}.png")
     for level in range(DOTS + 1):
         build_inner(level).save(out / f"highlight_inner_{level:02d}.png")
-    print(f"wrote {1 + PROGRAMS + LEVELS} textures to {out}")
+    print(f"wrote {1 + 2 * PROGRAMS + LEVELS} textures to {out}")
 
 
 if __name__ == "__main__":
