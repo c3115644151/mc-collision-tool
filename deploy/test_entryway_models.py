@@ -386,7 +386,7 @@ def main():
         assert gui_ids and all(model_id.startswith(f"pastoral_home:item_icons/{item_id}/") for model_id in gui_ids)
         assert fallback_ids and all(not model_id.startswith("pastoral_home:item_icons/") for model_id in fallback_ids)
     bulletin_loot = read(GENERATED / "data/pastoral_home/loot_table/blocks/bulletin_board.json")
-    assert bulletin_loot["pools"][0]["conditions"][0]["properties"] == {
+    assert bulletin_loot["pools"][0]["entries"][0]["conditions"][0]["properties"] == {
         "column": "1", "layer": "0", "row": "1"}
     rug_state = read(ASSETS / "blockstates/rug.json")
     assert len(rug_state["variants"]) == 16
@@ -454,12 +454,12 @@ def main():
         assert zh_lang[f"block.pastoral_home.{item_name}"] == chinese
         assert en_lang[f"block.pastoral_home.{item_name}"] == english
     coat_loot = read(GENERATED / "data/pastoral_home/loot_table/blocks/coat_rack.json")
-    assert coat_loot["pools"][0]["conditions"][0]["properties"] == {
+    assert coat_loot["pools"][0]["entries"][0]["conditions"][0]["properties"] == {
         "layer": "0", "column": "0", "row": "0"}
     parasol_loot = read(GENERATED / "data/pastoral_home/loot_table/blocks/parasol.json")
     # ParasolBlock anchors on row 1 (the middle of its -1..1 footprint), so the loot condition has
     # to name that row or the umbrella never matches its own state and drops nothing.
-    assert parasol_loot["pools"][0]["conditions"][0]["properties"] == {
+    assert parasol_loot["pools"][0]["entries"][0]["conditions"][0]["properties"] == {
         "column": "1", "layer": "0", "row": "1"}
     board_renderer = (ROOT / "src/main/java/com/pastoralhome/client/BulletinBoardBlockEntityRenderer.java").read_text(encoding="utf-8")
     board_layout = (ROOT / "src/main/java/com/pastoralhome/block/BulletinBoardLayout.java").read_text(encoding="utf-8")
