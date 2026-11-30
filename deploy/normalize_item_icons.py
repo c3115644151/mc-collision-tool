@@ -603,6 +603,12 @@ def main() -> int:
                 merged = {}
         for item_id in dropped_items:
             merged.pop(item_id, None)
+        # dropped_items only sees items this run still knows about; an id whose definition and
+        # proxy were both deleted earlier (a piece that became one block per wood) would otherwise
+        # keep a manifest entry forever and fail validateItemIconProxies.
+        definitions_dir = assets_root / "items"
+        for item_id in [key for key in merged if not (definitions_dir / f"{key}.json").is_file()]:
+            merged.pop(item_id, None)
         merged.update(manifest)
         write_json_atomic(
             manifest_path,

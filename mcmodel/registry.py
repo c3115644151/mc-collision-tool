@@ -85,6 +85,9 @@ COMMANDS: tuple[Command, ...] = (
             "Rebuild glow berry basket variants."),
     Command("prepare-wardrobe", "build", "prepare_wardrobe_models.py",
             "Rebuild wardrobe halves and doors."),
+    Command("recolor", "build", "recolor_pieces.py",
+            "Rebuild every wood variant of a recolourable piece from the artist's delivery and the "
+            "pinned palette.", batch=False, args=("<piano|table> <bbmodel> [--woods <list>]",)),
     Command("prepare-instruments", "build", "prepare_instrument_models.py",
             "Rebuild the scroll model and the gramophone's OBJ export."),
     Command("collision-solve-all", "build", "solve_all_collisions.py",
@@ -225,6 +228,12 @@ COMMANDS: tuple[Command, ...] = (
     Command("gate-party-lights", "gate", "party_lights_report.py",
             "The light still matches its source sheet: geometry, uv, alpha, draw order, states.", ci=True,
             requires=("prepare-party-lights",)),
+    Command("gate-recolor", "gate", "test_recolor_variants.py",
+            "Shipped colour variants are the artist's atlas with only the mask repainted: chroma from "
+            "the pinned palette, luminance untouched, geometry and blockstate wired for every wood.",
+            ci=True,
+            notes="Reads src/ and deploy/palettes.json, so it follows the recolor build; it does not run "
+                  "it because the build needs a bbmodel path."),
     Command("gate-piano-keys", "gate", "piano_key_report.py",
             "The keyboard's key widths, gaps, black-key ratio and texture seams.", ci=True,
             requires=("prepare-piano",)),

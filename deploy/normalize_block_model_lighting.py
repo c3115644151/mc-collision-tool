@@ -72,7 +72,10 @@ def main() -> int:
                     changed = True
 
         if changed:
-            path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+            # 仓库对 assets/**/*.json 定的是 eol=lf: 这里也写 LF, 否则生成器写 LF、归一化写 CRLF,
+            # 工作区口径由最后一个写者决定, 每次构建都留一个行尾 diff。
+            path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+                            newline="\n")
             changes.append(relative)
 
     REPORT.parent.mkdir(parents=True, exist_ok=True)
