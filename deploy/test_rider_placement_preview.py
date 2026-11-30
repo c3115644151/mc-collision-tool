@@ -5,9 +5,11 @@ import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import project_paths  # noqa: E402  (path bootstrap must run first)
 import preview_rider_placement as preview
+
+ROOT = project_paths.ROOT
 
 
 def profile(name):
@@ -126,7 +128,11 @@ class RiderPlacementPreviewTests(unittest.TestCase):
         self.assertEqual(preview.VANILLA_PLAYER["player_model_parts_px"]["arm_classic_skin"], [4, 12, 4])
         self.assertEqual(preview.VANILLA_PLAYER["player_model_parts_px"]["arm_slim_skin"], [3, 12, 4])
         self.assertAlmostEqual(preview.VANILLA_PLAYER["avatar_render_scale"], 0.9375)
-        client_jar = ROOT / ".gradle/caches/minecraft/versions/26.1.2/client.jar"
+        client_jar = project_paths.ROOT / ".gradle/caches/minecraft/versions/26.1.2/client.jar"
+        # 这些常量是从定版客户端反汇编读出来的，JAR 只在跑过 Gradle sync 的机器上有；
+        # CI 没有它，缺 JAR 时跳过而不是把"没有证据"当成"证据通过"。
+        if not client_jar.is_file():
+            self.skipTest(f"needs the locked client jar at {client_jar}: run a Gradle sync first")
 
         def disassemble(class_name):
             return subprocess.run(["javap", "-classpath", str(client_jar), "-c", "-p", class_name],
@@ -148,25 +154,6 @@ class RiderPlacementPreviewTests(unittest.TestCase):
         for literal in ("float -1.4137167f", "float -0.62831855f", "float 0.31415927f"):
             self.assertIn(literal, humanoid)
         self.assertIn("float 3.0f", player_model)  # slim skin arm width
-
-        client_jar = ROOT / ".gradle/caches/minecraft/versions/26.1.2/client.jar"
-        def disassemble(class_name):
-            return subprocess.run(["javap", "-classpath", str(client_jar), "-c", "-p", class_name],
-                                  check=True, capture_output=True, text=True).stdout
-
-        player_type = disassemble("net.minecraft.world.entity.EntityType")
-        avatar = disassemble("net.minecraft.world.entity.Avatar")
-        living = disassemble("net.minecraft.world.entity.LivingEntity")
-        renderer = disassemble("net.minecraft.client.renderer.entity.player.AvatarRenderer")
-        humanoid = disassemble("net.minecraft.client.model.HumanoidModel")
-        self.assertIn("float 0.6f", player_type)
-        self.assertIn("float 1.8f", player_type)
-        self.assertIn("float 1.62f", player_type)
-        self.assertIn("double 0.6d", avatar)
-        self.assertIn("float 0.2f", living)
-        self.assertIn("float 0.9375f", renderer)
-        self.assertIn("float -1.4137167f", humanoid)
-        self.assertIn("float -0.62831855f", humanoid)
 
 
 if __name__ == "__main__":
