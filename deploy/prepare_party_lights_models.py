@@ -316,6 +316,8 @@ def write_model(path: Path, elements: list[dict], state: str,
                 element["light_emission"] = light_emission
     if display:
         model["display"] = json.loads(json.dumps(display))
+    # 换行必须留成 Windows 文本模式的 CRLF: 这个仓库的生成物是按 CRLF 存的(core.autocrlf=false),
+    # 写 LF 会让每份生成物都显示"整文件改过", gate-generated-clean 就没法判断真变化。
     path.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
