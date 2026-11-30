@@ -420,7 +420,7 @@ PROJECT_COMMANDS: frozenset[str] = frozenset({
     "preview-basket-icon",
     "gate-assets", "gate-bounds", "gate-slices", "gate-particles", "gate-lang", "gate-tab", "gate-jar",
     "gate-party-lights", "gate-piano-keys", "gate-instruments", "gate-entryway", "gate-currency",
-    "gate-wardrobe", "gate-rope", "gate-basket", "gate-outdoor", "gate-collision", "gate-references",
+    "gate-wardrobe", "gate-rope", "gate-basket", "gate-outdoor", "gate-collision", "gate-references", "gate-recolor",
     "ship", "shot", "sweep", "compare", "preview-model", "preview-collision",
     "preview-multiblock-collision",
     "build-book-stage-models", "build-seamless-table-models", "build-bulletin-paper-assets",

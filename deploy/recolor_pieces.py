@@ -25,7 +25,8 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
+MOD = mod_id()
+ASSETS = assets_root()
 TEXTURES = ASSETS / "textures/block"
 MODELS = ASSETS / "models/block"
 BLOCKSTATES = ASSETS / "blockstates"
@@ -34,6 +35,7 @@ SOURCES = ROOT / "tools/deploy/model_sources"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import recolor  # noqa: E402
+from project_paths import assets_root, mod_id  # noqa: E402
 
 WOODS = ("spruce", "oak", "birch", "dark_oak", "acacia", "cherry")
 DEFAULT_WOOD = "spruce"
@@ -105,11 +107,11 @@ def variant_models(source: Path, target: Path, atlas: str, wood: str, woods: tup
     for key, value in out.get("textures", {}).items():
         kind, stem = classify(value.split(":")[-1], atlas, woods)
         if kind == "atlas":
-            out["textures"][key] = f"pastoral_home:block/{atlas}_{wood}"
+            out["textures"][key] = f"{MOD}:block/{atlas}_{wood}"
         elif kind == "particle":
             if not (TEXTURES / f"{stem}_particle.png").is_file():
                 raise SystemExit(f"{source.name}: missing particle {stem}_particle.png")
-            out["textures"][key] = f"pastoral_home:block/{stem}_particle_{wood}"
+            out["textures"][key] = f"{MOD}:block/{stem}_particle_{wood}"
     if data.get("elements") != out.get("elements"):
         raise SystemExit(f"{source.name}: variant changed geometry")
     if out.get("textures") == data.get("textures"):
@@ -128,7 +130,7 @@ def strip_wood(entry: dict, prefix: str, woods: tuple[str, ...]) -> dict:
         del clone["when"]
     apply = clone["apply"]
     for item in (apply if isinstance(apply, list) else [apply]):
-        item["model"] = "pastoral_home:block/" + base_stem(prefix, woods, item["model"].split("/")[-1])
+        item["model"] = f"{MOD}:block/" + base_stem(prefix, woods, item["model"].split("/")[-1])
     return clone
 
 
@@ -165,7 +167,7 @@ def write_wood_blockstates(piece: dict, woods: tuple[str, ...]) -> list[Path]:
             apply = clone["apply"]
             for entry in (apply if isinstance(apply, list) else [apply]):
                 stem = base_stem(prefix, woods, entry["model"].split("/")[-1])
-                entry["model"] = "pastoral_home:block/" + prefix + wood + "_" + stem[len(prefix):]
+                entry["model"] = f"{MOD}:block/" + prefix + wood + "_" + stem[len(prefix):]
             parts.append(clone)
         path = BLOCKSTATES / (piece["block"].format(wood=wood) + ".json")
         path.write_text(json.dumps({"multipart": parts}, ensure_ascii=False, indent=2) + "\n",
@@ -197,14 +199,14 @@ def write_wood_items(piece: dict, woods: tuple[str, ...]) -> list[Path]:
         for key, value in out.get("textures", {}).items():
             kind, stem = classify(value.split(":")[-1], atlas, woods)
             if kind == "atlas":
-                out["textures"][key] = "pastoral_home:block/" + atlas + "_" + wood
+                out["textures"][key] = f"{MOD}:block/" + atlas + "_" + wood
                 swapped += 1
             elif kind == "particle":
                 # The item's own break particle is not part of a piece's recolour set; keep the
                 # neutral one rather than point at a file no generator writes.
                 candidate = TEXTURES / (stem + "_particle_" + wood + ".png")
                 if candidate.is_file():
-                    out["textures"][key] = "pastoral_home:block/" + stem + "_particle_" + wood
+                    out["textures"][key] = f"{MOD}:block/" + stem + "_particle_" + wood
                     swapped += 1
         if not swapped:
             raise SystemExit(template.name + ": nothing referenced the atlas " + atlas)
@@ -217,7 +219,7 @@ def write_wood_items(piece: dict, woods: tuple[str, ...]) -> list[Path]:
         item_path = ASSETS / ("items/" + item_id + ".json")
         item_path.parent.mkdir(parents=True, exist_ok=True)
         item_path.write_text(json.dumps({"model": {"type": "minecraft:model",
-                                                   "model": "pastoral_home:block/" + model_name}},
+                                                   "model": f"{MOD}:block/" + model_name}},
                                          ensure_ascii=False, indent=2) + "\n",
                              encoding="utf-8", newline="\n")
         written.append(item_path)
