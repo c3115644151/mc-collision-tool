@@ -102,4 +102,4 @@ python tools/collision/validate_model.py <model_0.json> --variants 6
 | 2026-08-23 | 信箱 | scheduleTick 清晨窗口内排1tick → 每清晨必触发 | 是(教训) | 窗口内反复掷骰(2000次)≈必中；应**始终排"下个清晨0点"**每个清晨只掷骰一次 |
 | 2026-08-23 | 信箱 | getDefaultClockTime 与 /time set 同轴 | 是(参考) | MC 26.1 时间 API: `getDefaultClockTime%24000`，0=上午6点(清晨)，10000=下午；GameTest `helper.setTime()` 验证 |
 | 2026-08-23 | 信箱 | Jade @WailaPlugin 注解注册 | 是(工具) | `@WailaPlugin(modid)` + `IBlockComponentProvider` + `getUid()`；编译需 `compileOnly ":Jade:"` |
-
+| 2026-11-30 | 工具链 | `--max-boxes/--max-air` 是假旋钮 | 是(工具) | 实测 solve_zero_exposure 约 450s/次，且 seg=1/2/4/6 输出完全相同（7 box/12.76%）→ 扫描 8 段=1 小时得同一答案；改为 `--json` 工件 + `apply_collision` 整格覆盖 |

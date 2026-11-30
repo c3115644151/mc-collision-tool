@@ -19,7 +19,7 @@ class IconOverridesTests(unittest.TestCase):
             root = Path(temp)
             data = {"a": {"offset_x": 1.5, "note": "too small"},
                     "b": {"offset_x": 0, "target_px": 0}}
-            save_overrides(root, data)
+            save_overrides(data, root)
             loaded = load_overrides(root)
             self.assertEqual(loaded["a"], {"offset_x": 1.5, "note": "too small"})
             self.assertNotIn("b", loaded)  # all values are no-ops
@@ -27,7 +27,7 @@ class IconOverridesTests(unittest.TestCase):
     def test_shade_field_roundtrip_and_validation(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            save_overrides(root, {"a": {"shade": "flat"}, "b": {"shade": "game"}})
+            save_overrides({"a": {"shade": "flat"}, "b": {"shade": "game"}}, root)
             loaded = load_overrides(root)
             self.assertEqual(loaded["a"]["shade"], "flat")
             self.assertEqual(loaded["b"]["shade"], "game")
@@ -55,9 +55,9 @@ class IconOverridesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             # 0 是有效值（等于关阴影），不能被当成"没改"丢掉；默认 1.0 与旧档 game 要丢。
-            save_overrides(root, {"a": {"shade_strength": 0.0},
+            save_overrides({"a": {"shade_strength": 0.0},
                                   "b": {"shade_strength": 1.0, "target_px": 9},
-                                  "c": {"shade": "game"}})
+                                  "c": {"shade": "game"}}, root)
             loaded = load_overrides(root)
             self.assertEqual(loaded["a"], {"shade_strength": 0.0})
             self.assertEqual(loaded["b"], {"target_px": 9})
@@ -74,12 +74,12 @@ class IconOverridesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             payload = {"beer_mug": {"target_px": 8.4, "note": "两行\n注释"}}
-            path = save_overrides(root, payload)
+            path = save_overrides(payload, root)
             first = path.read_bytes()
             self.assertNotIn(b"\r", first, "override 写成 CRLF 了")
             self.assertEqual(first.count(b"\n"), first.count(b"\n"))
             # 再存一次必须字节相同：写入是幂等的，否则每次保存都产生一份 diff。
-            save_overrides(root, load_overrides(root))
+            save_overrides(load_overrides(root), root)
             self.assertEqual(path.read_bytes(), first)
 
     def test_effective_params_merge(self):

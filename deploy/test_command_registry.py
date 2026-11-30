@@ -15,9 +15,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from mcmodel.registry import BY_NAME, COMMANDS, STAGES  # noqa: E402
-
-DEPLOY = Path(__file__).resolve().parent
+from mcmodel.cli import script_path  # noqa: E402
+from mcmodel.registry import (  # noqa: E402
+    BY_NAME, COMMANDS, ICON_READERS, MODEL_WRITERS, NORMALIZERS, PROJECT_COMMANDS, STAGES,
+    engine_commands)
 problems: list[str] = []
 
 names = [command.name for command in COMMANDS]
@@ -33,7 +34,7 @@ for command in COMMANDS:
     if not command.script:
         problems.append(f"{command.name}: no script")
     elif not command.script.startswith("gradle:"):
-        if not (DEPLOY / command.script).is_file():
+        if not script_path(command.script).is_file():
             problems.append(f"{command.name}: script {command.script} does not exist")
     if command.stage == "gate":
         if not command.requires and not command.notes.strip():
@@ -49,6 +50,31 @@ for command in COMMANDS:
         problems.append(
             f"{command.name}: batch=False but args is empty; describe the required arguments so "
             "the command is not run bare")
+
+# The ownership split is what makes "give this table to another mod" a real offer. Two ways it
+# rots silently: a command is renamed and its name stays behind as a ghost in PROJECT_COMMANDS, or
+# the engine set shrinks to nothing while every content command keeps the table looking full.
+# normalisers rewrite generator output in place, so the batch order has to put them last; a name
+# that left the table would silently drop that guarantee instead of failing.
+for name in sorted(NORMALIZERS - set(names)):
+    problems.append(f"{name}: listed as a normaliser but not in the table")
+for name in sorted(MODEL_WRITERS):
+    if name not in BY_NAME:
+        problems.append(f"{name}: listed as a model writer but not in the table")
+    elif BY_NAME[name].stage != "build":
+        problems.append(f"{name}: a model writer must be a build command, not {BY_NAME[name].stage}")
+
+for name in sorted(NORMALIZERS | ICON_READERS):
+    if name in BY_NAME and BY_NAME[name].stage != "build":
+        problems.append(f"{name}: a batch phase must be a build command, not {BY_NAME[name].stage}")
+    if name in BY_NAME and not BY_NAME[name].batch:
+        problems.append(f"{name}: a batch phase has to run without arguments")
+
+ghosts = sorted(PROJECT_COMMANDS - set(names))
+for name in ghosts:
+    problems.append(f"{name}: listed as a project command but not in the table")
+if not engine_commands():
+    problems.append("no engine command left: the table no longer describes generic capability")
 
 if problems:
     print(f"{len(problems)} problem(s) in the command table:", file=sys.stderr)

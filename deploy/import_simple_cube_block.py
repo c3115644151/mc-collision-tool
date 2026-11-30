@@ -26,7 +26,9 @@ CAP_FACES = ("up", "down")
 
 
 def import_simple_cube(source_path: Path, assets_root: Path, block_id: str,
-                       pillar_axis: bool = False, namespace: str = "pastoral_home") -> dict:
+                       pillar_axis: bool = False, namespace: str = "") -> dict:
+    if not namespace:
+        raise ValueError("namespace is required; the caller resolves it from the project")
     source = json.loads(source_path.read_text(encoding="utf-8"))
     elements = source.get("elements", [])
     if len(elements) != 1:

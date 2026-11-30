@@ -14,6 +14,10 @@
     python generate.py <模型文件> [--resolution 16] [--exclude 名称1,名称2] [--prefix 前缀]
 """
 import argparse
+import math
+
+import numpy as np
+
 from parse_model import load_cubes, cube_aabb
 
 
@@ -26,6 +30,10 @@ class VoxelGrid:
         self.shell_thickness = 1.0 / resolution  # 面壳厚度(默认1/16格)
         self.tex_img = tex_img        # 纹理图 (RGBA), 用于面覆盖率检测
         self.tex_w, self.tex_h = tex_size
+        # alpha 通道预先摊平成数组：逐体素重建时每点一次 getpixel 的代价是 0.1 ms 级，
+        # 十格模型 10 万体素就是几分钟（bulletin_board 的 build_grid 实测 60.2 s）。
+        self.tex_alpha = (np.asarray(tex_img.convert("RGBA"), dtype=np.uint8)[:, :, 3]
+                          if tex_img is not None else None)
 
     def _face_solid(self, cube, face):
         """该面实心占比 (读纹理). 无纹理图则退回 tex 引用判断."""
@@ -134,80 +142,204 @@ class VoxelGrid:
                         grid[x][y][z] = True
 
     def build_grid(self, cubes):
-        """返回 (grid, origin) origin 是模型坐标到体素数组的偏移"""
+        """返回 (grid, origin, dims)。grid 是 list-of-lists：下游按 grid[x][y][z] 读写。"""
+        grid, origin, dims = self.build_grid_np(cubes)
+        return grid.tolist(), origin, dims
+
+    # ------------------------------------------------------------------ 数组路径
+    # 逐体素 Python 循环是本模块唯一的性能瓶颈：十格模型 10 万体素，一次 build_grid 要 60 s
+    # （bulletin_board 实测）。同样的判定按"每个 cube 一次数组切片"写，结果不变、时间降两个量级。
+    FACES = ("up", "down", "north", "south", "east", "west")
+
+    def build_grid_np(self, cubes):
         bx0, by0, bz0 = 1e9, 1e9, 1e9
         bx1, by1, bz1 = -1e9, -1e9, -1e9
-        for c in cubes:
-            x0, y0, z0, x1, y1, z1 = cube_aabb(c)
+        for cube in cubes:
+            x0, y0, z0, x1, y1, z1 = cube_aabb(cube)
             bx0 = min(bx0, x0); by0 = min(by0, y0); bz0 = min(bz0, z0)
             bx1 = max(bx1, x1); by1 = max(by1, y1); bz1 = max(bz1, z1)
         ox = int(bx0 * self.res)
         oy = int(by0 * self.res)
         oz = int(bz0 * self.res)
-        w = int(bx1 * self.res) - ox
-        h = int(by1 * self.res) - oy
-        d = int(bz1 * self.res) - oz
         # 容忍零宽薄元素 (如 z1==z0 的平面装饰): clamp 到最小 1
-        if w <= 0:
-            w = 1
-        if h <= 0:
-            h = 1
-        if d <= 0:
-            d = 1
-        grid = [[[False] * d for _ in range(h)] for __ in range(w)]
-        for c in cubes:
-            self.mark_cube(c, grid, ox, oy, oz, w, h, d)
+        w = max(1, int(bx1 * self.res) - ox)
+        h = max(1, int(by1 * self.res) - oy)
+        d = max(1, int(bz1 * self.res) - oz)
+        grid = np.zeros((w, h, d), dtype=bool)
+        for cube in cubes:
+            self.mark_cube_np(cube, grid, ox, oy, oz)
         return grid, (ox, oy, oz), (w, h, d)
+
+    def mark_cube_np(self, cube, grid, ox, oy, oz):
+        from parse_model import is_hollow_cube
+
+        x0, y0, z0, x1, y1, z1 = cube_aabb(cube)
+        vx0 = max(0, int(round(x0 * self.res)) - ox)
+        vy0 = max(0, int(round(y0 * self.res)) - oy)
+        vz0 = max(0, int(round(z0 * self.res)) - oz)
+        vx1 = min(grid.shape[0], int(round(x1 * self.res)) - ox)
+        vy1 = min(grid.shape[1], int(round(y1 * self.res)) - oy)
+        vz1 = min(grid.shape[2], int(round(z1 * self.res)) - oz)
+        if vx1 <= vx0 or vy1 <= vy0 or vz1 <= vz0:
+            return
+
+        ratios = {face: self._face_solid(cube, face) for face in self.FACES}
+        hollow = is_hollow_cube(cube) or len([f for f in self.FACES if ratios[f] < 0.5]) >= 2
+        partial = any(0.0 < ratios[face] < 1.0 for face in self.FACES)
+        rot = cube.get("rotation")
+
+        if hollow and rot is None:
+            self._mark_hollow_np(cube, grid, ox, oy, oz, ratios)
+        elif rot is None and self.tex_alpha is not None and partial:
+            grid[vx0:vx1, vy0:vy1, vz0:vz1] |= self._partial_mask(
+                cube, vx0, vx1, vy0, vy1, vz0, vz1, ox, oy, oz)
+        elif rot is None:
+            grid[vx0:vx1, vy0:vy1, vz0:vz1] = True
+        else:
+            grid[vx0:vx1, vy0:vy1, vz0:vz1] |= self._rotated_mask(
+                cube, vx0, vx1, vy0, vy1, vz0, vz1, ox, oy, oz)
+
+    def _fill(self, grid, ox, oy, oz, x0, y0, z0, x1, y1, z1):
+        vx0 = max(0, int(round(x0 * self.res)) - ox)
+        vy0 = max(0, int(round(y0 * self.res)) - oy)
+        vz0 = max(0, int(round(z0 * self.res)) - oz)
+        vx1 = min(grid.shape[0], int(round(x1 * self.res)) - ox)
+        vy1 = min(grid.shape[1], int(round(y1 * self.res)) - oy)
+        vz1 = min(grid.shape[2], int(round(z1 * self.res)) - oz)
+        if vx1 > vx0 and vy1 > vy0 and vz1 > vz0:
+            grid[vx0:vx1, vy0:vy1, vz0:vz1] = True
+
+    def _mark_hollow_np(self, cube, grid, ox, oy, oz, ratios):
+        """面壳 cube：只在实心面方向建薄壳，其余镂空（与逐体素版同一组薄壳）。"""
+        x0, y0, z0, x1, y1, z1 = cube_aabb(cube)
+        thick = self.shell_thickness
+        shells = []
+        if ratios["up"] >= 0.5:
+            shells.append((x0, y1 - thick, z0, x1, y1, z1))
+        if ratios["down"] >= 0.5:
+            shells.append((x0, y0, z0, x1, y0 + thick, z1))
+        if ratios["north"] >= 0.5:
+            shells.append((x0, y0, z0, x1, y1, z0 + thick))
+        if ratios["south"] >= 0.5:
+            shells.append((x0, y0, z1 - thick, x1, y1, z1))
+        if ratios["east"] >= 0.5:
+            shells.append((x1 - thick, y0, z0, x1, y1, z1))
+        if ratios["west"] >= 0.5:
+            shells.append((x0, y0, z0, x0 + thick, y1, z1))
+        for shell in shells:
+            self._fill(grid, ox, oy, oz, *shell)
+
+    def _partial_mask(self, cube, vx0, vx1, vy0, vy1, vz0, vz1, ox, oy, oz):
+        """对面相交 + MC 标准 UV 映射：与 rebuild_voxels_from_texture 同一条公式，按面取数组。"""
+        x0, y0, z0, x1, y1, z1 = cube_aabb(cube)
+        mx = (np.arange(vx0, vx1) + ox + 0.5) / self.res
+        my = (np.arange(vy0, vy1) + oy + 0.5) / self.res
+        mz = (np.arange(vz0, vz1) + oz + 0.5) / self.res
+
+        # 逐体素版对每个面都把 mx 当 u、my 当 v（east/west 的 u 轴其实是 z，这里照旧），
+        # 于是"该体素是否实心"只随 (mx, my) 变化——这一点必须原样保留：改了它就是换输出。
+        mx2 = mx[:, None]
+        my2 = my[None, :]
+
+        def sample(face):
+            fd = (cube.get("faces") or {}).get(face)
+            uv = fd.get("uv") if fd else None
+            if not uv or len(uv) != 4:
+                return None
+            umin, umax = min(uv[0], uv[2]), max(uv[0], uv[2])
+            vmin, vmax = min(uv[1], uv[3]), max(uv[1], uv[3])
+            if face in ("up", "down"):
+                au, av = (x0, x1), (z0, z1)
+            elif face in ("north", "south"):
+                au, av = (x0, x1), (y0, y1)
+            else:
+                au, av = (z0, z1), (y0, y1)
+            pu = (mx2 - au[0]) / (au[1] - au[0]) if au[1] > au[0] else np.zeros_like(mx2)
+            pv = (my2 - av[0]) / (av[1] - av[0]) if av[1] > av[0] else np.zeros_like(my2)
+            pu, pv = np.broadcast_arrays(pu, pv)
+            px = np.trunc(umin + pu * (umax - umin)).astype(int)
+            py = np.trunc(vmin + pv * (vmax - vmin)).astype(int)
+            np.clip(px, 0, self.tex_w - 1, out=px)
+            np.clip(py, 0, self.tex_h - 1, out=py)
+            return self.tex_alpha[py, px] >= 25
+
+        def either(one, other):
+            if one is None:
+                return other
+            if other is None:
+                return one
+            return one | other
+
+        along_x = either(sample("east"), sample("west"))
+        along_y = either(sample("up"), sample("down"))
+        along_z = either(sample("north"), sample("south"))
+        if along_x is None or along_y is None or along_z is None:
+            return np.zeros((len(mx), len(my), len(mz)), dtype=bool)
+        # 三个方向的判定都只是 (mx, my) 的函数，沿 z 展开即可。
+        return np.repeat((along_x & along_y & along_z)[:, :, None], len(mz), axis=2)
+
+    def _rotated_mask(self, cube, vx0, vx1, vy0, vy1, vz0, vz1, ox, oy, oz):
+        """旋转 cube：体素中心逆旋转后判断是否落在 from/to 内（与逐体素版同一组运算）。"""
+        rot = cube["rotation"]
+        angles = rot["angles"]
+        origin = rot["origin"]
+        frm, to = cube["from"], cube["to"]
+        low = (min(frm[0], to[0]), min(frm[1], to[1]), min(frm[2], to[2]))
+        high = (max(frm[0], to[0]), max(frm[1], to[1]), max(frm[2], to[2]))
+
+        x = ((np.arange(vx0, vx1) + ox + 0.5) / self.res - origin[0])[:, None, None]
+        y = ((np.arange(vy0, vy1) + oy + 0.5) / self.res - origin[1])[None, :, None]
+        z = ((np.arange(vz0, vz1) + oz + 0.5) / self.res - origin[2])[None, None, :]
+        x, y, z = (np.broadcast_arrays(x, y, z))
+
+        rx, ry, rz = (math.radians(value) for value in angles)
+        # 逆旋转与 inverse_rotate_point 同序：先 -Z，再 -Y，最后 -X。
+        x, y = x * math.cos(-rz) - y * math.sin(-rz), x * math.sin(-rz) + y * math.cos(-rz)
+        x, z = x * math.cos(-ry) + z * math.sin(-ry), -x * math.sin(-ry) + z * math.cos(-ry)
+        y, z = y * math.cos(-rx) - z * math.sin(-rx), y * math.sin(-rx) + z * math.cos(-rx)
+        x = x + origin[0]; y = y + origin[1]; z = z + origin[2]
+        return ((low[0] <= x) & (x <= high[0]) & (low[1] <= y) & (y <= high[1])
+                & (low[2] <= z) & (z <= high[2]))
 
 
 def compress_voxels(grid, origin, w, h, d, res):
     """把占据体素合并成 axis-aligned box 列表，返回 [(x0,y0,z0,x1,y1,z1)] 模型坐标"""
-    visited = [[[False] * d for _ in range(h)] for __ in range(w)]
+    # 同样的贪婪顺序，但"这一格还空着吗"和"下一片能扩吗"交给数组切片判断：
+    # 逐体素 push 在十格模型上是几十秒（wardrobe 的 fast 路径实测 38.5 s）。
+    occ = np.asarray(grid, dtype=bool)
+    if occ.shape != (w, h, d):
+        occ = occ.reshape(w, h, d)
+    occ = occ.copy()          # 就地消费，等价于原来的 visited 标记
+
+    # 整块实心是常见情况（箱体、门板），而贪婪遍历是 O(w·h) 次列扫描：
+    # 家具在 res 16、跨格 30 单位时单块能有 480×512 列，光扫一遍就 7 s。
+    # 全真时贪婪答案唯一（一个盒子），直接给出来，结果与遍历一致。
+    if occ.all():
+        return [((origin[0]) / res, (origin[1]) / res, (origin[2]) / res,
+                 (w + origin[0]) / res, (h + origin[1]) / res, (d + origin[2]) / res)]
     boxes = []
 
     for x in range(w):
         for y in range(h):
             z = 0
             while z < d:
-                if not grid[x][y][z] or visited[x][y][z]:
+                if not occ[x, y, z]:
                     z += 1
                     continue
                 # 找连续 z 段
                 z2 = z
-                while z2 < d and grid[x][y][z2] and not visited[x][y][z2]:
+                while z2 < d and occ[x, y, z2]:
                     z2 += 1
                 # 尝试沿 x 扩展 (贪婪)
                 x_ext = 0
-                while x + x_ext + 1 < w:
-                    nx = x + x_ext + 1
-                    ok = True
-                    for zz in range(z, z2):
-                        if not grid[nx][y][zz] or visited[nx][y][zz]:
-                            ok = False
-                            break
-                    if not ok:
-                        break
+                while x + x_ext + 1 < w and occ[x + x_ext + 1, y, z:z2].all():
                     x_ext += 1
                 # 尝试沿 y 扩展
                 y_ext = 0
-                while y + y_ext + 1 < h:
-                    ny = y + y_ext + 1
-                    ok = True
-                    for xx in range(x, x + x_ext + 1):
-                        for zz in range(z, z2):
-                            if not grid[xx][ny][zz] or visited[xx][ny][zz]:
-                                ok = False
-                                break
-                        if not ok:
-                            break
-                    if not ok:
-                        break
+                while y + y_ext + 1 < h and occ[x:x + x_ext + 1, y + y_ext + 1, z:z2].all():
                     y_ext += 1
-                # 标记 visited
-                for xx in range(x, x + x_ext + 1):
-                    for yy in range(y, y + y_ext + 1):
-                        for zz in range(z, z2):
-                            visited[xx][yy][zz] = True
+                # 消费这一块 (原实现逐个标 visited)
+                occ[x:x + x_ext + 1, y:y + y_ext + 1, z:z2] = False
                 # 转回模型坐标
                 bx0 = (x + origin[0]) / res
                 by0 = (y + origin[1]) / res
@@ -310,46 +442,60 @@ def segment_rotated(cube, seg_count=3, res=16):
     to = cube['to']
     f_min = (min(frm[0], to[0]), min(frm[1], to[1]), min(frm[2], to[2]))
     f_max = (max(frm[0], to[0]), max(frm[1], to[1]), max(frm[2], to[2]))
-    # 体素命中标记: 对 AABB 内所有体素中心先采样一次 (逆旋转判定)
-    hits = {}
-    for xi in range(int(round(x0 * res)), int(round(x1 * res))):
-        for yi in range(int(round(y0 * res)), int(round(y1 * res))):
-            for zi in range(int(round(z0 * res)), int(round(z1 * res))):
-                mx = (xi + 0.5) / res
-                my = (yi + 0.5) / res
-                mz = (zi + 0.5) / res
-                lp = inverse_rotate_point([mx, my, mz], rot['angles'], origin)
-                if (f_min[0] <= lp[0] <= f_max[0] and
-                        f_min[1] <= lp[1] <= f_max[1] and
-                        f_min[2] <= lp[2] <= f_max[2]):
-                    hits[(xi, yi, zi)] = True
-    if not hits:
+    rot = cube['rotation']
+    origin = rot['origin']
+    frm = cube['from']
+    to = cube['to']
+    f_min = (min(frm[0], to[0]), min(frm[1], to[1]), min(frm[2], to[2]))
+    f_max = (max(frm[0], to[0]), max(frm[1], to[1]), max(frm[2], to[2]))
+    # 体素命中：对 AABB 内所有体素中心做一次逆旋转判定。逐点 Python 循环在 30 单位的
+    # 元素上要几秒（bulletin_board 的 fast 路径实测 57 s），这里同一组运算按数组做一遍。
+    starts = (int(round(x0 * res)), int(round(y0 * res)), int(round(z0 * res)))
+    stops = (int(round(x1 * res)), int(round(y1 * res)), int(round(z1 * res)))
+    if any(stop <= start for start, stop in zip(starts, stops)):
         return [aabb]
-    # 逐轴试分段, 选总空气率最小的轴
+    arrays = [(np.arange(start, stop) + 0.5) / res for start, stop in zip(starts, stops)]
+    x = arrays[0][:, None, None] - origin[0]
+    y = arrays[1][None, :, None] - origin[1]
+    z = arrays[2][None, None, :] - origin[2]
+    x, y, z = np.broadcast_arrays(x, y, z)
+    rx, ry, rz = (math.radians(value) for value in rot['angles'])
+    x, y = x * math.cos(-rz) - y * math.sin(-rz), x * math.sin(-rz) + y * math.cos(-rz)
+    x, z = x * math.cos(-ry) + z * math.sin(-ry), -x * math.sin(-ry) + z * math.cos(-ry)
+    y, z = y * math.cos(-rx) - z * math.sin(-rx), y * math.sin(-rx) + z * math.cos(-rx)
+    x += origin[0]; y += origin[1]; z += origin[2]
+    inside = ((f_min[0] <= x) & (x <= f_max[0]) & (f_min[1] <= y) & (y <= f_max[1])
+              & (f_min[2] <= z) & (z <= f_max[2]))
+    if not inside.any():
+        return [aabb]
+    local = np.argwhere(inside)                      # (n, 3) 局部体素下标
+    absolute = local + np.asarray(starts)            # 模型体素坐标
+
     def segs_for_axis(axis):
-        """沿 axis 切 seg_count 段, 每段取命中体素紧凑 AABB(对体素边界对齐)"""
-        lo = aabb[axis]
-        hi = aabb[axis + 3]
+        """沿 axis 切 seg_count 段, 每段取命中体素的紧凑 AABB（对体素边界对齐）。"""
+        lo, hi = aabb[axis], aabb[axis + 3]
         step = (hi - lo) / seg_count
+        positions = absolute[:, axis] / res
         out = []
-        for s in range(seg_count):
-            s_lo = lo + s * step
-            s_hi = lo + (s + 1) * step
-            seg_hits = [k for k in hits if s_lo <= k[axis] / res < s_hi]
-            if not seg_hits:
+        for index in range(seg_count):
+            s_lo = lo + index * step
+            s_hi = lo + (index + 1) * step
+            picked = (s_lo <= positions) & (positions < s_hi)
+            if not picked.any():
                 continue
-            sxs = [k[0] for k in seg_hits]; sys_ = [k[1] for k in seg_hits]; szs = [k[2] for k in seg_hits]
-            # +1 是右端开 (体素单元右边界)
-            out.append((min(sxs) / res, min(sys_) / res, min(szs) / res,
-                        (max(sxs) + 1) / res, (max(sys_) + 1) / res, (max(szs) + 1) / res))
+            chunk = absolute[picked]
+            low = chunk.min(axis=0) / res
+            high = (chunk.max(axis=0) + 1) / res
+            out.append((low[0], low[1], low[2], high[0], high[1], high[2]))
         return out
+
     best = None
     for axis in range(3):
         segs = segs_for_axis(axis)
         if not segs:
             continue
         box_vol = sum((b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]) for b in segs)
-        true_vol = len(hits) / (res * res * res)
+        true_vol = len(local) / (res * res * res)
         air = (box_vol - true_vol) / box_vol if box_vol else 1.0
         if best is None or air < best[0]:
             best = (air, segs)
@@ -447,8 +593,8 @@ def compress_adaptive(cubes, res=16, seg_count=3, skip_rotated_decor=True):
                 # 评估分段空气率
                 seg_vol = sum((s[3]-s[0])*(s[4]-s[1])*(s[5]-s[2]) for s in segs)
                 if segs:
-                    vg = VoxelGrid(res); g,o,dims = vg.build_grid([cube])
-                    tv = sum(1 for x in range(dims[0]) for y in range(dims[1]) for z in range(dims[2]) if g[x][y][z])
+                    vg = VoxelGrid(res); g, o, dims = vg.build_grid_np([cube])
+                    tv = int(g.sum())
                     seg_air = (seg_vol - tv/(res*res*res)) / seg_vol if seg_vol else 1.0
                 else:
                     seg_air = 1.0
@@ -462,6 +608,6 @@ def compress_adaptive(cubes, res=16, seg_count=3, skip_rotated_decor=True):
             main.append(cube_aabb(cube))
         else:
             vg = VoxelGrid(res)
-            g, o, dims = vg.build_grid([cube])
+            g, o, dims = vg.build_grid_np([cube])
             main.extend(compress_voxels(g, o, dims[0], dims[1], dims[2], res))
     return dedupe_boxes(main, res), dedupe_boxes(rotated, res)

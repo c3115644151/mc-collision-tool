@@ -58,15 +58,23 @@ def main() -> None:
             for face_name, face in connector["faces"].items():
                 assert_opaque_uv(texture, face["uv"], f"lane {lane} {side} {face_name}")
 
+    # 图标现在由图标管线拟合出来（parent = block/bridge_deck_inventory），坐标是拟合后的帧，
+    # 不是手写的 0..16；所以这里断言的是结构：三段首尾相接、中间那段是踏板、两侧等宽。
     icon = read_json(ASSETS / "models/item_icons/bridge_deck/variant_0.json")
     elements = icon["elements"]
     if len(elements) != 3:
         raise AssertionError(f"The item icon must show one slat plus two edges, got {len(elements)} cubes")
     bounds = sorted((e["from"][0], e["to"][0]) for e in elements)
-    if bounds != [(0, 3), (3, 13), (13, 16)]:
-        raise AssertionError(f"Center slat icon has overlapping or missing edge sections: {bounds}")
-    if any(e["from"][1] < 0 or e["to"][1] > 3 for e in elements):
-        raise AssertionError("The item icon base must be raised to the block floor and remain 3px thick")
+    for index in range(1, len(bounds)):
+        if abs(bounds[index][0] - bounds[index - 1][1]) > 1e-3:
+            raise AssertionError(f"Edge sections are not contiguous: {bounds}")
+    widths = [round(high - low, 3) for low, high in bounds]
+    middle = widths.index(max(widths))
+    if middle != 1 or abs(widths[0] - widths[2]) > 1e-3 or min(widths) <= 0:
+        raise AssertionError(f"Expected one wide slat between two equal edges, got widths {widths}")
+    spans = {(round(e["from"][1], 3), round(e["to"][1], 3)) for e in elements}
+    if len(spans) != 1:
+        raise AssertionError(f"The three icon sections must share one plank cross-section, got {spans}")
 
     post = read_json(ASSETS / "models/block/bridge_post.json")
     collar = read_json(ASSETS / "models/block/bridge_post_collar.json")

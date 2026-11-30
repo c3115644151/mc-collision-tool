@@ -30,6 +30,7 @@ CELL_PAD = 4                            # 格子外的留白，不属于格子�
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
+from project_paths import overrides_root
 from item_icon_proxy import VANILLA_BLOCK_GUI, collect_model_ids
 from icon_overrides import effective_params, load_overrides
 from item_icon_preview import (clamp_shade_strength, project_gui_translation,
@@ -109,7 +110,7 @@ def main() -> int:
     # 明暗强度已经从"渲染参数"变成"烘进贴图"（见 gui_shade.py）：落盘 proxy 的贴图自带
     # 亮度，再乘一遍就是双重压暗。所以默认按 1.0 渲染，只有显式给 --shade-strength 时才在
     # 上面再乘一次（用来做 A/B 对照）。
-    overrides = {} if args.ignore_overrides else load_overrides(root)
+    overrides = {} if args.ignore_overrides else load_overrides(overrides_root(root=root))
     cli_strength = 1.0 if args.shade == "game" else 0.0
     if args.shade_strength is not None:
         cli_strength = clamp_shade_strength(args.shade_strength)

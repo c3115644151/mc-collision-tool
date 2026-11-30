@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>碰撞箱微调台</title>
+<style>
+  :root { --bg:#151515; --panel:#1e1e1e; --line:#333; --text:#ddd; --dim:#8a8a8a; --acc:#7ab0ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:12px/1.5 "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text);
+         display:grid; grid-template-columns: 260px 1fr; height:100vh; }
+  aside { border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+  aside h1 { font-size:12px; font-weight:600; margin:0; padding:8px 10px; border-bottom:1px solid var(--line); color:#fff; }
+  .list { overflow:auto; flex:1; }
+  .row { padding:5px 10px; cursor:pointer; border-bottom:1px solid #232323; display:flex; gap:6px; align-items:center; }
+  .row:hover { background:#242424; }
+  .row.sel { background:#2d3a4d; }
+  .row .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .meta { color:var(--dim); font-size:11px; }
+  .dot { width:6px; height:6px; border-radius:50%; background:#5a5a5a; }
+  .dot.on { background:#f0b429; }
+  main { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  .bar { display:flex; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .bar .name { font-weight:600; color:#fff; }
+  button { background:#2a2a2a; color:var(--text); border:1px solid var(--line); border-radius:3px; padding:3px 8px; cursor:pointer; font:inherit; }
+  button:hover { background:#353535; }
+  button.primary { background:#274b7a; border-color:#3a6ea8; }
+  .planes { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; padding:8px 10px; border-bottom:1px solid var(--line);
+            max-height:42vh; overflow:auto; }
+  .plane h2 { font-size:11px; margin:0 0 4px; color:var(--dim); font-weight:500; }
+  pre { margin:0; padding:6px; background:#101010; border:1px solid var(--line); overflow:auto; max-height:16vh;
+        font:11px/1.0 Consolas, monospace; white-space:pre; }
+  .plane img { display:block; max-width:100%; max-height:38vh; width:auto; height:auto; margin:0 auto;
+        background:#121212; border:1px solid var(--line); image-rendering:pixelated; }
+  .legend { display:flex; gap:14px; align-items:center; padding:0 10px 6px; color:var(--dim); font-size:11px; }
+  .legend i { display:inline-block; width:10px; height:10px; margin-right:4px; vertical-align:-1px; border-radius:2px; }
+  .cells { overflow:auto; flex:1; padding:8px 10px; min-height:0; }
+  .cell { margin-bottom:14px; border:1px solid var(--line); border-radius:4px; }
+  .cell header { display:flex; gap:8px; align-items:center; padding:5px 8px; background:#232323; border-bottom:1px solid var(--line); }
+  .cell header .key { font-weight:600; color:#fff; }
+  .cell header .tag { color:var(--dim); }
+  table { border-collapse:collapse; }
+  th { padding:1px 4px; color:var(--dim); font:10px Consolas, monospace; font-weight:400; text-align:left; }
+  td { padding:1px 3px; }
+  input { width:74px; background:#111; border:1px solid var(--line); color:var(--text); font:11px Consolas, monospace; padding:2px 4px; border-radius:2px; }
+  .axes { display:flex; gap:6px; align-items:center; color:var(--dim); font-size:11px; padding:2px 8px 6px; }
+  input.bad { border-color:#c0392b; background:#2b1414; }
+  .java { padding:0 8px 8px; }
+  .java pre { max-height:16vh; }
+  .err { color:#ff8a80; padding:4px 10px; }
+  .solver { padding:8px 10px; border-top:1px solid var(--line); }
+  .solver select, .solver input { width:100%; background:#111; color:var(--text); border:1px solid var(--line);
+        font:11px inherit; padding:3px 4px; margin:3px 0; border-radius:2px; }
+  .log { font:10px/1.35 Consolas, monospace; color:var(--dim); white-space:pre-wrap; max-height:110px; overflow:auto; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>碰撞工件 (build/collision)</h1>
+  <div class="list" id="list"></div>
+  <div class="solver">
+    <div style="color:var(--dim);margin-bottom:4px">求解一个模型（后台跑，可继续用页面）</div>
+    <select id="src"></select>
+    <select id="mode">
+      <option value="fast" selected>贴合轮廓（秒级，斜体下方可能透气）</option>
+      <option value="exact">零空气暴露（分钟级，盒子更多）</option>
+    </select>
+    <input id="outname" placeholder="工件名，默认取源文件名">
+    <button class="primary" id="solve">开始求解</button>
+    <div class="log" id="log"></div>
+  </div>
+</aside>
+<main>
+  <div class="bar">
+    <span class="name" id="title">未选择</span>
+    <span class="meta" id="sub"></span>
+    <span style="flex:1"></span>
+    <button id="resetBlock">整块恢复默认</button>
+    <button id="refresh">重读</button>
+  </div>
+  <div id="problems" class="err"></div>
+  <div class="planes" id="planes"></div>
+  <div class="legend">
+    <span><i style="background:#5a606a"></i>模型元素（按深度排）</span>
+    <span><i style="background:rgba(255,64,64,.45);border:1px solid #ff6060"></i>碰撞箱</span>
+    <span><i style="background:#262626"></i>每格 16 px 网格</span>
+    <span style="margin-left:auto">红框左侧数字是模型坐标（1 格 = 16）</span>
+  </div>
+  <div class="cells" id="cells"></div>
+</main>
+<script>
+const PLANE_ORDER = [0, 1, 2];
+let state = { blocks: [], current: null, data: null, jobsTimer: null };
+
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+async function getJSON(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  const d = await r.json();
+  if (d.error) throw new Error(d.error);
+  return d;
+}
+async function postJSON(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok || d.error) throw new Error(d.error || ("HTTP " + r.status));
+  return d;
+}
+
+async function loadBlocks() {
+  const d = await getJSON("/api/blocks");
+  state.blocks = d.blocks;
+  const list = document.getElementById("list");
+  list.replaceChildren();
+  if (!d.blocks.length) list.append(el("div", "row", "还没有工件：右下角求解，或先跑 run.py --json"));
+  for (const b of d.blocks) {
+    const row = el("div", "row" + (state.current === b.name ? " sel" : ""));
+    row.append(el("span", "dot" + (b.overridden ? " on" : "")));
+    row.append(el("span", "nm", b.name));
+    row.append(el("span", "meta", b.error ? "坏工件" : (b.cells + "格 / " + b.boxes + "盒")));
+    row.onclick = () => selectBlock(b.name);
+    list.append(row);
+  }
+  const src = document.getElementById("src");
+  if (!src.options.length) for (const s of d.sources) src.append(new Option(s, s));
+}
+
+function cellOf(boxes) {
+  const rows = [];
+  for (const box of boxes) {
+    const tr = el("tr");
+    for (let i = 0; i < 6; i++) {
+      const td = el("td");
+      const inp = el("input");
+      inp.type = "number"; inp.step = "0.0625"; inp.value = box[i];
+      inp.dataset.axis = String(i);
+      inp.oninput = () => inp.classList.toggle("bad", !isSaneRow(inp.parentElement.parentElement));
+      td.append(inp); tr.append(td);
+    }
+    const td = el("td"); const del = el("button", null, "删"); del.onclick = () => tr.remove(); td.append(del); tr.append(td);
+    rows.push(tr);
+  }
+  return rows;
+}
+function isSaneRow(tr) {
+  const v = [...tr.querySelectorAll("input")].map(i => Number(i.value));
+  if (v.some(x => !Number.isFinite(x))) return false;
+  for (let a = 0; a < 3; a++) if (!(0 <= v[a] && v[a] < v[a + 3] && v[a + 3] <= 16)) return false;
+  return true;
+}
+
+function renderCell(cellKey, boxes, isOverride, java) {
+  const box = el("div", "cell");
+  const head = el("header");
+  head.append(el("span", "key", "cell " + cellKey));
+  head.append(el("span", "tag", boxes.length + " 盒" + (isOverride ? " · 已覆盖" : " · 求解默认")));
+  head.append(el("span", "", ""));
+  head.style.setProperty("gap", "8px");
+  const spacer = el("span"); spacer.style.flex = "1"; head.append(spacer);
+  const add = el("button", null, "加一行");
+  const save = el("button", "primary", "保存本格");
+  const reset = el("button", null, "恢复本格默认");
+  head.append(add, save, reset);
+  // 表头单独放 thead：tbody 里只有数据行，测试和键盘操作都按"一行=一盒"数。
+  const table = el("table");
+  const thead = el("thead");
+  const headRow = el("tr");
+  for (const label of ["x0", "y0", "z0", "x1", "y1", "z1"]) headRow.append(el("th", null, label));
+  headRow.append(el("th", null, ""));
+  thead.append(headRow);
+  const tbody = el("tbody");
+  for (const tr of cellOf(boxes)) tbody.append(tr);
+  table.append(thead, tbody);
+  add.onclick = () => { const tr = cellOf([[0, 0, 0, 1, 1, 1]])[0]; tbody.append(tr); };
+  save.onclick = async () => {
+    const out = [];
+    for (const tr of tbody.querySelectorAll("tr")) {
+      if (!isSaneRow(tr)) { tr.querySelectorAll("input").forEach(i => i.classList.add("bad")); return; }
+      out.push([...tr.querySelectorAll("input")].map(i => Number(i.value)));
+    }
+    try {
+      await postJSON("/api/cell", { block: state.current, cell: cellKey, boxes: out });
+      await selectBlock(state.current);
+    } catch (e) { showProblems([e.message]); }
+  };
+  reset.onclick = async () => {
+    try { await postJSON("/api/reset", { block: state.current, cell: cellKey }); await selectBlock(state.current); }
+    catch (e) { showProblems([e.message]); }
+  };
+  const cells9 = el("div"); cells9.append(table);
+  box.append(head, cells9);
+  if (java) {
+    const wrap = el("div", "java"); const pre = el("pre", null, java); wrap.append(pre); box.append(wrap);
+  }
+  return box;
+}
+
+function showProblems(list) {
+  const node = document.getElementById("problems");
+  node.textContent = list && list.length ? list.join("；") : "";
+}
+
+function render(data) {
+  document.getElementById("title").textContent = data.name;
+  document.getElementById("sub").textContent = data.model + " · res " + data.res + " · 覆盖格 " + (data.overridden.length || 0);
+  const planes = document.getElementById("planes"); planes.replaceChildren();
+  for (const view of data.views) {
+    const wrap = el("div", "plane"); wrap.append(el("h2", null, view.label));
+    const img = el("img"); img.src = view.url; img.alt = view.label;
+    img.onerror = () => { wrap.append(el("div", "err", "视图渲染失败")); };
+    wrap.append(img); planes.append(wrap);
+  }
+  const cells = document.getElementById("cells"); cells.replaceChildren();
+  const keys = Object.keys(data.cells).sort();
+  for (const key of keys) cells.append(renderCell(key, data.cells[key], data.overridden.includes(key), data.java[key]));
+  showProblems(data.problems);
+}
+
+async function selectBlock(name) {
+  state.current = name;
+  await loadBlocks();
+  try { state.data = await getJSON("/api/block?name=" + encodeURIComponent(name)); render(state.data); }
+  catch (e) { showProblems([e.message]); }
+}
+
+async function pollJobs() {
+  let d;
+  try { d = await getJSON("/api/jobs"); } catch (e) { return; }
+  const log = document.getElementById("log");
+  const running = d.jobs.find(j => !j.done);
+  if (running) {
+    log.textContent = running.name + " · " + running.mode + " · " + running.elapsed + "s 求解中\n" + (running.tail || "");
+  } else if (d.jobs.length) {
+    const j = d.jobs[0];
+    log.textContent = j.name + " · " + j.mode + " · " + j.status + " (" + j.elapsed + "s)\n" + (j.tail || "");
+  }
+  if (running) { clearTimeout(state.jobsTimer); state.jobsTimer = setTimeout(pollJobs, 2000); }
+  else if (d.jobs.length) await loadBlocks();
+}
+
+document.getElementById("solve").onclick = async () => {
+  const src = document.getElementById("src").value;
+  const name = document.getElementById("outname").value.trim() || src.split(/[\\/]/).pop().replace(/\.bbmodel$/, "");
+  const mode = document.getElementById("mode").value;
+  try {
+    await postJSON("/api/solve", { source: src, name: name, res: 16, mode: mode });
+    pollJobs();
+  } catch (e) { document.getElementById("log").textContent = e.message; }
+};
+document.getElementById("refresh").onclick = () => { if (state.current) selectBlock(state.current); else loadBlocks(); };
+document.getElementById("resetBlock").onclick = async () => {
+  if (!state.current) return;
+  try { await postJSON("/api/reset", { block: state.current }); await selectBlock(state.current); }
+  catch (e) { showProblems([e.message]); }
+};
+
+// ?name=<工件> 直接打开某一件：截图、给别人发链接、以及回到刚改过的那件都要用。
+loadBlocks().then(() => {
+  const wanted = new URLSearchParams(location.search).get("name");
+  const exists = state.blocks.some((b) => b.name === wanted);
+  if (state.blocks.length) selectBlock(exists ? wanted : state.blocks[0].name);
+  pollJobs();
+});
+</script>
+</body>
+</html>

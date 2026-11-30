@@ -6,8 +6,9 @@ import argparse
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-MODEL_ROOT = ROOT / "src/main/resources/assets/pastoral_home/models/block"
+from project_paths import ROOT, block_models
+
+MODEL_ROOT = block_models()
 REPORT = ROOT / "build/model_lighting_audit.json"
 EXCEPTIONS = ROOT / "tools/deploy/model_lighting_exceptions.json"
 
@@ -71,7 +72,7 @@ def main() -> int:
                     changed = True
 
         if changed:
-            path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
             changes.append(relative)
 
     REPORT.parent.mkdir(parents=True, exist_ok=True)
@@ -82,7 +83,7 @@ def main() -> int:
         "remaining_shading_issues": remaining,
         "policy": {"vanilla_ambientocclusion": True, "vanilla_element_shade": True},
         "mask_exceptions": overrides,
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     if remaining:
         print("Block-model shading differs from vanilla without a matching mask exception:")

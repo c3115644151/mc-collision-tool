@@ -24,10 +24,9 @@ from PIL import Image, ImageChops, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from item_icon_preview import _coefficients, project_iso  # noqa: E402
-
-ROOT = Path(__file__).resolve().parents[2]
-MODEL_DIR = ROOT / "src/main/resources/assets/pastoral_home/models/block"
-TEXTURE_DIR = ROOT / "src/main/resources/assets/pastoral_home/textures/block"
+from project_paths import ROOT, block_models, block_textures  # noqa: E402
+MODEL_DIR = block_models()
+TEXTURE_DIR = block_textures()
 SHOT_DIR = ROOT / "build/shots"
 
 FACE_SHADE = {"up": 1.0, "down": 0.55, "north": 0.78, "south": 0.88, "west": 0.68, "east": 0.92}

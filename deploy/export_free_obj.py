@@ -18,9 +18,12 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from project_paths import model_sources, assets_root  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
-SOURCE = ROOT / "tools/deploy/model_sources/instruments/record_player.bbmodel"
+ASSETS = assets_root()
+SOURCE = model_sources() / "instruments/record_player.bbmodel"
 MODEL_DIR = ASSETS / "models/block"
 TEXTURE = "pastoral_home:block/record_player"
 

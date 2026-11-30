@@ -7,6 +7,7 @@ that has Pillow installed. Duplicating logic here would create a second source o
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -14,7 +15,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEPLOY = ROOT / "tools/deploy"
-from .registry import BY_NAME, STAGES, gate_commands, stage_commands
+# The project's own content pipeline, as opposed to the reusable toolkit. Resolved first so that a
+# project-owned script can be handed back to tools/ simply by moving the file.
+PROJECT_PIPELINE = ROOT / "scripts/pipeline"
+from .registry import (BY_NAME, ICON_READERS, MODEL_WRITERS, NORMALIZERS, STAGES, gate_commands,
+                       owner, stage_commands)
 
 
 def interpreter() -> str:
@@ -25,19 +30,83 @@ def interpreter() -> str:
     return sys.executable
 
 
+def gradle_version(root: Path) -> str | None:
+    """The version the wrapper would download, read from its own properties file."""
+    properties = root / "gradle" / "wrapper" / "gradle-wrapper.properties"
+    if not properties.is_file():
+        return None
+    for line in properties.read_text(encoding="utf-8").splitlines():
+        if "distributionUrl" in line and "gradle-" in line:
+            tail = line.split("gradle-", 1)[1]
+            return tail.split("-", 1)[0].strip()
+    return None
+
+
+def unpacked_gradle(root: Path, dists: Path | None = None) -> Path | None:
+    """The wrapper's own distribution, when it is already unpacked.
+
+    A leftover `gradle-<v>-bin.zip.lck` makes `gradlew.bat` die before it starts (Windows reports
+    "access denied" on a file whose delete is pending), yet the unpacked distribution next to it
+    works. Preferring it when it is present removes a failure mode that looks like a broken
+    Gradle install and blocks every Gradle-backed gate on the machine.
+    """
+    version = gradle_version(root)
+    if not version:
+        return None
+    if dists is None:
+        home = Path(os.environ.get("GRADLE_USER_HOME") or (Path.home() / ".gradle"))
+        dists = home / "wrapper" / "dists"
+    binary = "gradle.bat" if sys.platform == "win32" else "gradle"
+    # 真实布局是 dists/gradle-<v>-bin/<hash>/gradle-<v>/bin/gradle(.bat)，多一层版本目录。
+    for candidate in sorted(dists.glob(f"gradle-{version}-*/**/bin/{binary}")):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def script_path(script: str) -> Path:
+    """Where a command's script lives: the project pipeline, then the toolkit."""
+    for base in (PROJECT_PIPELINE, DEPLOY):
+        candidate = base / script
+        if candidate.exists():
+            return candidate
+    return DEPLOY / script
+
+
+def normalise_after(name: str) -> int:
+    """A generator run on its own has to leave the tree the way the batch would.
+
+    The batch runs the normalisers as a phase, so a generator that is part of a full build does not
+    need this. A single run does: without it the models it just rewrote keep the artist's atlas
+    reference and the next gate reports a content bug that is really a missing pipeline step.
+    """
+    if name not in MODEL_WRITERS:
+        return 0
+    follow = BY_NAME.get("norm-particles")
+    if follow is None:
+        return 0
+    print("\n=== norm-particles (after a single generator run) ===")
+    return run_script(follow.script, list(follow.default_args), follow.verb)
+
+
 def run_script(script: str, extra: list[str], verb: tuple[str, ...] = ()) -> int:
     extra = list(verb) + list(extra)
     if script.startswith("gradle:"):
         # A couple of commands are Gradle tasks, not scripts: the artefact they produce (a jar) is
         # the thing under test, so re-implementing the packaging here would test something else.
         task = script.split(":", 1)[1]
-        wrapper = ROOT / ("gradlew.bat" if sys.platform == "win32" else "gradlew")
-        # gradlew.bat is a batch file: CreateProcess cannot run it directly, so it needs cmd /c.
-        # Calling it bare fails inside the wrapper's own file locking, which reads like a broken
-        # Gradle install instead of a broken invocation.
-        gradle = ["cmd", "/c", str(wrapper), "--offline", "--console=plain", task] + extra
-        return subprocess.run(gradle, cwd=ROOT).returncode
-    path = DEPLOY / script
+        launcher = unpacked_gradle(ROOT)
+        if launcher is not None:
+            # 已解开的分发就在旁边，wrapper 只是多一次锁文件检查；锁文件一旦卡住，wrapper 直接死。
+            print(f"gradle: using unpacked {launcher.parent.parent.name} "
+                  f"(wrapper lock files are not consulted)", file=sys.stderr)
+            command = ["cmd", "/c", str(launcher), "--offline", "--console=plain", task] + extra
+        else:
+            wrapper = ROOT / ("gradlew.bat" if sys.platform == "win32" else "gradlew")
+            # gradlew.bat is a batch file: CreateProcess cannot run it directly, so it needs cmd /c.
+            command = ["cmd", "/c", str(wrapper), "--offline", "--console=plain", task] + extra
+        return subprocess.run(command, cwd=ROOT).returncode
+    path = script_path(script)
     if not path.exists():
         print(f"missing script: {path}", file=sys.stderr)
         return 2
@@ -66,9 +135,15 @@ def expand(commands: list) -> list:
     return ordered
 
 
-def describe() -> None:
+def describe(universal_only: bool = False) -> None:
+    """Print the command table; --universal hides the commands that encode this mod's content."""
     for stage in STAGES:
-        commands = stage_commands(stage)
+        commands = tuple(
+            command for command in stage_commands(stage)
+            if not universal_only or owner(command) == "engine"
+        )
+        if not commands:
+            continue
         print(f"\n{stage}  ({len(commands)})")
         for command in commands:
             marks = []
@@ -78,6 +153,8 @@ def describe() -> None:
                 marks.append("needs game")
             if not command.batch and command.args:
                 marks.append("needs args")
+            if not universal_only:
+                marks.append(owner(command))
             suffix = f"  [{', '.join(marks)}]" if marks else ""
             print(f"  {command.name:22} {command.summary}{suffix}")
             if command.args:
@@ -119,7 +196,11 @@ def main(argv: list[str] | None = None) -> int:
     head, rest = argv[0], argv[1:]
 
     if head == "list":
-        describe()
+        unknown = [item for item in rest if item != "--universal"]
+        if unknown:
+            print(f"list: unknown argument {unknown[0]!r}; the only flag is --universal")
+            return 2
+        describe(universal_only="--universal" in rest)
         return 0
     if head == "doctor":
         return doctor()
@@ -133,6 +214,10 @@ def main(argv: list[str] | None = None) -> int:
             # build first is what build.gradle gets from the processResources chain. A single gate
             # does not, so it declares its own requires instead of rebuilding the world.
             batch = [command for command in stage_commands("build") if command.batch]
+            # Generators, then normalisers, then the icon previews that read normalised icons: a phase
+            # that runs early reads output the next phase is about to replace.
+            batch.sort(key=lambda command: 1 if command.name in NORMALIZERS
+                       else 2 if command.name in ICON_READERS else 0)
             ordered = list({command.name: command for command in batch + expand(targets)}.values())
             print(f"rebuilding {len(batch)} build commands before {len(targets)} gates")
         else:
@@ -166,14 +251,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"unknown command: {name}\n", file=sys.stderr)
             describe()
             return 2
-        return run_script(command.script, extra or list(command.default_args), command.verb)
+        code = run_script(command.script, extra or list(command.default_args), command.verb)
+        return code if code else normalise_after(name)
 
     command = BY_NAME.get(head)
     if command is None:
         print(f"unknown command: {head}\n", file=sys.stderr)
         describe()
         return 2
-    return run_script(command.script, rest or list(command.default_args), command.verb)
+    code = run_script(command.script, rest or list(command.default_args), command.verb)
+    return code if code else normalise_after(command.name)
 
 
 if __name__ == "__main__":

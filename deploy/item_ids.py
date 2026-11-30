@@ -22,14 +22,29 @@ TAB_ENTRY = re.compile(r"ModItems\.(\w+)")
 SECTION = re.compile(r"//\s*==\s*(\d{2})\s+(.+?)\s*$", re.M)
 
 
+def _java_source(root: Path, filename: str) -> Path:
+    """Find one registration file without assuming the project's package name.
+
+    The path used to be hardcoded to this project's package. Any mod that keeps the conventional
+    file name under src/main/java works instead, and an ambiguous or missing file fails with the
+    file name in the message rather than a bare FileNotFoundError.
+    """
+    matches = sorted((root / "src" / "main" / "java").rglob(filename))
+    if not matches:
+        raise SystemExit(f"{filename} not found under src/main/java: the item order has no source")
+    if len(matches) > 1:
+        raise SystemExit(f"{filename} found {len(matches)} times under src/main/java; keep one")
+    return matches[0]
+
+
 def registered_items(root: Path) -> dict[str, str]:
     """constant name -> item id, for every ITEMS.register* call in ModItems.java."""
-    source = (root / "src/main/java/com/pastoralhome/registry/ModItems.java").read_text(encoding="utf-8")
+    source = _java_source(root, "ModItems.java").read_text(encoding="utf-8")
     return {name: item_id for name, item_id in REGISTRATION.findall(source)}
 
 
 def _tab_source(root: Path) -> str:
-    return (root / "src/main/java/com/pastoralhome/registry/ModCreativeTabs.java").read_text(encoding="utf-8")
+    return _java_source(root, "ModCreativeTabs.java").read_text(encoding="utf-8")
 
 
 def tab_items(root: Path) -> set[str]:

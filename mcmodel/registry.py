@@ -48,6 +48,9 @@ COMMANDS: tuple[Command, ...] = (
     # ---------------------------------------------------------------- source
     Command("uv-audit", "source", "audit_model_uv_sources.py",
             "Check every source declares a resolution its uv scaling can be derived from.", ci=True),
+    Command("contract", "observe", "print_contract.py",
+            "Print the implementation contract: what a model must satisfy before it ships.",
+            args=("[--section heading]",)),
     Command("source-view", "source", "model.py",
             "Capture Blockbench's own viewport of a source: the only reference image that counts.",
             verb=("viewport",), args=("--source <bbmodel>", "[--reuse]"), batch=False),
@@ -84,6 +87,17 @@ COMMANDS: tuple[Command, ...] = (
             "Rebuild wardrobe halves and doors."),
     Command("prepare-instruments", "build", "prepare_instrument_models.py",
             "Rebuild the scroll model and the gramophone's OBJ export."),
+    Command("collision-solve-all", "build", "solve_all_collisions.py",
+            "Solve every authored model's collision boxes into build/collision/ for the tuner.",
+            args=("[--mode fast|exact]", "[--only a,b]"), batch=False,
+            notes="Seconds per model now; the artifacts are what collision-tuner and "
+                  "collision-apply read. Overrides are never written here."),
+    Command("collision-apply", "build", "apply_collision.py",
+            "Apply per-cell collision overrides to a solved artifact and print the shape code.",
+            batch=False, args=("--artifact <boxes.json> --block-id <id> [--check]",),
+            notes="Reads the artifact run.py --json wrote; the solver stays out of the edit loop."),
+    # Normalisers rewrite what the generators just wrote, so they have to run last: a fresh model
+    # keeps its packed atlas (or its unfitted icon) until the next build if a normaliser ran first.
     Command("norm-light", "build", "normalize_block_model_lighting.py",
             "Remove double darkening where paint and ambient occlusion disagree."),
     Command("norm-particles", "build", "normalize_block_model_particles.py",
@@ -128,7 +142,14 @@ COMMANDS: tuple[Command, ...] = (
             notes="No arguments: it packages whatever src/ currently holds."),
     Command("import-bbmodel", "build", "import_java_block_bbmodel.py",
             "Convert a java_block .bbmodel into a block model on the 0..16 uv grid.", batch=False,
-            args=("<source.bbmodel> --block-id <id> --model-out <json>",)),
+            args=("<source.bbmodel> --model-out <json> --texture-out <png> [--mod-id <id>]",),
+            notes="The source is positional; multi-texture sources also take --texture-dir and "
+                  "--texture-prefix."),
+    Command("install", "build", "install_piece.py",
+            "Run the engine half of installing one model from a small spec.", batch=False,
+            args=("<spec.json> [--dry-run]",),
+            notes="Orchestrates existing commands in pipeline order; it writes no content itself, "
+                  "so any step can be rerun with `mcmodel run <name>`."),
     Command("import-cube", "build", "import_simple_cube_block.py",
             "Convert a single full-cube .bbmodel into plain block + item assets.", batch=False,
             args=("<source.bbmodel> <block_id>",)),
@@ -146,6 +167,36 @@ COMMANDS: tuple[Command, ...] = (
     Command("gate-registry", "gate", "test_command_registry.py",
             "The command table still matches the disk, and every gate declares what it needs.",
             ci=True, notes="Reads registry.py and the deploy directory; needs no generated file."),
+    Command("gate-portable", "gate", "test_portable_core.py",
+            "Fail if anything the engine imports mentions this project's id.",
+            ci=True,
+            notes="Reads source only: it walks the import graph from the engine commands, "
+                  "so it needs no built artefact first."),
+    Command("gate-collision-overrides", "gate", "test_collision_overrides.py",
+            "A collision override replaces its cell wholesale, and a bad box fails here.",
+            ci=True,
+            notes="Unit tests over in-memory artifacts; nothing on disk to wait for."),
+    Command("gate-gradle-launcher", "gate", "test_gradle_launcher.py",
+            "Gradle still runs when the wrapper's lock file is stuck: use the unpacked dist.",
+            ci=True,
+            notes="Pure path logic against temp dirs; no Gradle, no build."),
+    Command("gate-collision-air", "gate", "test_collision_air.py",
+            "The vectorised air count equals the per-voxel definition, voxel for voxel.",
+            ci=True,
+            notes="Random grids, fractional boxes and boxes leaving the grid; no artefacts needed."),
+    Command("gate-collision-compress", "gate", "test_collision_compress.py",
+            "The vectorised greedy merge yields the same boxes as the walk it replaced.",
+            ci=True,
+            notes="Random occupancy grids compared box by box; the merge order is the contract."),
+    Command("gate-collision-tuner", "gate", "test_collision_tuner.py",
+            "The tuner writes only sane boxes, and a reset leaves no empty entry behind.",
+            ci=True,
+            notes="Pure functions against a temporary artifact: the browser half is "
+                  "deploy/test_collision_tuner_ui.mjs, which needs Edge and stays out of CI."),
+    Command("gate-install-plan", "gate", "test_install_plan.py",
+            "The install facade keeps pipeline order, and a bad spec fails at the door.",
+            ci=True,
+            notes="Reads no artefacts: it calls the plan function directly and checks the order."),
     Command("gate-imports", "gate", "test_python_imports.py",
             "Every tool script's imports resolve, including the ones that arrive through sys.path.",
             ci=True, notes="Reads the .py files themselves, so it needs nothing built."),
@@ -207,6 +258,10 @@ COMMANDS: tuple[Command, ...] = (
     Command("gate-collision", "gate", "audit_recent_outdoor_collisions.py",
             "Declared collision shapes still cover the models they belong to.", ci=True,
             notes="Reads every model in src/, so it is only meaningful after the batch build."),
+    Command("gate-references", "gate", "test_model_references.py",
+            "Every model, texture and parent a resource file names exists on disk.", ci=True,
+            notes="Reads only committed resource files, so it needs no build; it is the one gate that "
+                  "looks at references in the direction the per-feature gates never check."),
     Command("gate-cell-map", "gate", "test_collision_cell_map.py",
             "Multi-cell boxes map to layer/column/row and stay inside their own cell.", ci=True,
             notes="Pure arithmetic on synthetic cubes: no model, texture or game involved."),
@@ -236,10 +291,70 @@ COMMANDS: tuple[Command, ...] = (
             "Offline render for geometry only: no mip, no back-face culling, not a visual verdict.",
             verb=("preview",), args=("<models>", "[--raw <bbmodel>]", "[--views front,quarter]"),
             batch=False),
+    # ---- 逐个定性的历史脚本：能跑、能再生已发布资源的，收进表里；不能跑的已删。
+    Command("build-book-stage-models", "build", "build_book_stage_models.py",
+            "Build the 1..4 book-count stack models and the camp-book blockstate from the art source.",
+            args=("<ground_model>", "<wall_model>", "<output_dir>", "<blockstate>"), batch=False),
+    Command("build-seamless-table-models", "build", "build_seamless_table_models.py",
+            "Build the seamless table multipart models from the artist's modified export.",
+            args=("<model>", "<output_dir>"), batch=False),
+    Command("build-bulletin-paper-assets", "build", "build_bulletin_paper_assets.py",
+            "Build the notebook editor background; notice paper geometry comes from its BBModel."),
+    Command("prepare-globe-render-parts", "build", "prepare_globe_render_parts.py",
+            "Split the globe sphere from its fixed stand for block-entity rendering."),
+    Command("prepare-mirror-models", "build", "prepare_mirror_models.py",
+            "Import the cheval mirror: moving panel, static strut and the cells that hold them.",
+            args=("--drop-elements I[,I...] --drop-reason TEXT",), batch=False,
+            notes="Element 5 sits outside the 1x2x1 footprint; design/mirror.md §9 leaves drop/keep to the "
+                  "author, so this runs only with a recorded reason."),
+    Command("prepare-one-cell-canopy-parts", "build", "prepare_one_cell_canopy_parts.py",
+            "Split canopy side sheets so adjacent canopies hide only their shared skins."),
+    Command("prepare-shallow-bridge", "build", "prepare_shallow_bridge.py",
+            "Stage the artist's grouped bridge deck source for runtime assembly."),
+    Command("gen-party-lights-dial", "build", "gen_party_lights_dial.py",
+            "Generate the party-lights dial wheel: base rings, sector highlights, brightness gauge."),
+    Command("build-game-icon-sheet", "observe", "build_game_icon_sheet.py",
+            "Assemble in-game container screenshots into one labelled icon sheet.",
+            args=("[--plan PLAN]", "[--out OUT]"), batch=False),
+    Command("compose-table-state", "observe", "compose_table_state.py",
+            "Resolve a seamless-table laying into one block model, straight from the shipped blockstate.",
+            args=("--out OUT", "[--rect RECT]"), batch=False),
+    Command("gui-shade-diagnose", "observe", "diag_gui_shading.py",
+            "Fit Minecraft's effective GUI face shading from a real in-game capture.",
+            args=("[--plan PLAN]", "[--report REPORT]"), batch=False),
+    Command("vanilla-shade-probe", "observe", "probe_vanilla_shade.py",
+            "Compare vanilla GUI item shading with the offline renderer.",
+            args=("--plan PLAN", "[--report REPORT]"), batch=False),
+    Command("find-icon", "observe", "find_icon.py",
+            "Locate an icon in a screenshot, crop it and print a colour census.",
+            args=("--image IMAGE", "--out OUT"), batch=False),
+    Command("shot-audit", "observe", "shot_audit.py",
+            "Judge a scene_probe screenshot on its own pixels, using the probe's recorded crop.",
+            args=("build/probes/<name>.json",), batch=False),
+    Command("preview-bulletin-notice-screen", "observe", "preview_bulletin_notice_screen.py",
+            "Compose a local screen preview with the same TTF providers as the in-game editor."),
+    Command("preview-bulletin-pages", "observe", "preview_bulletin_posted_pages.py",
+            "Render a local 3D check of the board surface with dynamically placed sample sheets."),
+    Command("preview-bulletin-page-variants", "observe", "preview_bulletin_page_variants.py",
+            "Contact sheet of the recentered, original BBModel paper-plane variants."),
+    Command("piano-art-brief", "source", "piano_art_brief.py",
+            "Derive the piano keyboard's per-key geometry for the art brief from PianoBlock.java."),
     Command("preview-icons", "observe", "preview_item_icons.py",
             "Render GUI icons and their measured silhouettes."),
     Command("preview-collision", "observe", "preview_collision_profiles.py",
             "Draw each collision profile against its model."),
+    Command("preview-multiblock-collision", "observe", "preview_multiblock_collision.py",
+            "Render one preview per multiblock cell so a split hit box can be eyeballed.",
+            args=("--model FILE", "--report FILE", "--output FILE"), batch=False,
+            notes="prepare-entryway renders its own previews; this is the same tool for one board."),
+    Command("collision-tuner", "observe", "collision_tuner.py",
+            "Solve in the background, then edit boxes on the projection and save the override.",
+            args=("[--port N]",), batch=False,
+            notes="Writes tools/deploy/collision_overrides.json; gate-collision-overrides reads it."),
+    Command("icon-tuner", "observe", "icon_tuner.py",
+            "Tune GUI icons against the game's own values, with the vanilla slot as the ruler.",
+            args=("[--port N]",), batch=False,
+            notes="Writes item_icon_overrides.json; norm-icons turns it into the shipped proxies."),
     Command("reload", "observe", "reload_client_f3t.ps1",
             "Ask the preview client to reload resources; screenshots need ~25 s after this.",
             needs_game=True),
@@ -247,6 +362,25 @@ COMMANDS: tuple[Command, ...] = (
 
 BY_NAME = {command.name: command for command in COMMANDS}
 STAGES = ("source", "build", "gate", "observe")
+# Declared, not inferred from a name prefix. A full build runs generators, then these two phases in
+# order: normalisers rewrite what the generators wrote, and the icon previews read the icons the
+# normalisers just produced (their reports are asserted by the gates).
+NORMALIZERS: frozenset[str] = frozenset({"norm-light", "norm-particles", "norm-icons"})
+ICON_READERS: frozenset[str] = frozenset({"preview-basket-icon", "preview-wardrobe-icon",
+                                          "preview-currency-icons"})
+# Generators that write models/block/*.json. Run on its own, such a command must leave the tree the
+# way a full batch would: it rewrites models from the artist's source, so the particle tile the last
+# normalisation produced is gone until the normaliser runs again. A gate that follows then reads a
+# bare atlas reference and reports it as a content bug. Declared as a set instead of one field per
+# command because the rule is "writes models", not a per-command decision to remember.
+MODEL_WRITERS: frozenset[str] = frozenset({
+    "prepare-brewing", "prepare-entryway", "prepare-paintings", "prepare-planter", "prepare-piano",
+    "prepare-party-lights", "prepare-currency", "prepare-rope", "prepare-basket", "prepare-wardrobe",
+    "prepare-instruments", "prepare-wardrobe-gui", "prepare-globe-render-parts",
+    "prepare-mirror-models", "prepare-one-cell-canopy-parts", "prepare-shallow-bridge",
+    "gen-party-lights-dial", "build-book-stage-models", "build-seamless-table-models",
+    "build-bulletin-paper-assets", "collision-solve-all",
+})
 
 
 def stage_commands(stage: str) -> tuple[Command, ...]:
@@ -255,3 +389,48 @@ def stage_commands(stage: str) -> tuple[Command, ...]:
 
 def gate_commands() -> tuple[Command, ...]:
     return tuple(command for command in COMMANDS if command.stage == "gate" and command.ci)
+
+# ---------------------------------------------------------------- ownership
+# Two kinds of command live in one table, and the difference decides whether the table can be
+# handed to another mod at all:
+#
+#   engine   takes a path, a model set or an id and does not know which pieces exist.  Every
+#            pastoraled piece could vanish and this command would still be correct.
+#   project  encodes pastoral-home's content: its piece list, its item ids, its gate for a
+#            named asset.  These are the project's build steps, not toolkit capabilities.
+#
+# The split is authored here, not inferred: a keyword scan cannot tell "the default mod_id" from
+# "a model the project shipped", and guessing would let a content name leak back into the engine
+# without a reviewer seeing it. Adding a project command means adding its name to this set.
+PROJECT_COMMANDS: frozenset[str] = frozenset({
+    "source-view", "export-source",
+    "prepare-brewing", "prepare-brewing-gui", "prepare-entryway", "prepare-paintings",
+    "prepare-planter", "prepare-piano", "prepare-party-lights", "prepare-currency",
+    "prepare-rope", "prepare-basket", "prepare-wardrobe", "prepare-instruments",
+    "prepare-wardrobe-gui", "preview-currency-icons", "preview-wardrobe-icon",
+    "preview-basket-icon",
+    "gate-assets", "gate-bounds", "gate-slices", "gate-particles", "gate-lang", "gate-tab", "gate-jar",
+    "gate-party-lights", "gate-piano-keys", "gate-instruments", "gate-entryway", "gate-currency",
+    "gate-wardrobe", "gate-rope", "gate-basket", "gate-outdoor", "gate-collision", "gate-references",
+    "ship", "shot", "sweep", "compare", "preview-model", "preview-collision",
+    "preview-multiblock-collision",
+    "build-book-stage-models", "build-seamless-table-models", "build-bulletin-paper-assets",
+    "prepare-globe-render-parts", "prepare-mirror-models", "prepare-one-cell-canopy-parts",
+    "prepare-shallow-bridge", "gen-party-lights-dial", "compose-table-state",
+    "preview-bulletin-notice-screen", "preview-bulletin-pages", "preview-bulletin-page-variants",
+    "piano-art-brief",
+})
+
+
+def owner(command: Command) -> str:
+    """'project' for a command that encodes this mod's content, 'engine' for one that does not."""
+    return "project" if command.name in PROJECT_COMMANDS else "engine"
+
+
+def engine_commands() -> tuple[Command, ...]:
+    return tuple(command for command in COMMANDS if owner(command) == "engine")
+
+
+def project_commands() -> tuple[Command, ...]:
+    return tuple(command for command in COMMANDS if owner(command) == "project")
+
