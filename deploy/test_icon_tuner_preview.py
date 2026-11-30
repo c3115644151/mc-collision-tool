@@ -2,6 +2,7 @@ import unittest
 
 import icon_tuner as T
 from icon_overrides import load_overrides
+from project_paths import overrides_root
 from normalize_item_icons import collect_model_ids, resolve_gui_sources
 
 
@@ -49,7 +50,7 @@ class TunerPreviewTests(unittest.TestCase):
 
     def test_preview_matches_shipped_proxy_for_every_item(self):
         # 用该物品已保存的 override 作为候选：这时预览应当与落盘 proxy 逐像素一致。
-        overrides = load_overrides(T.ROOT)
+        overrides = load_overrides(overrides_root())
         diffs = []
         for item_id in T.item_ids():
             image, _report = T.render_icon(item_id, dict(overrides.get(item_id, {})))
@@ -82,7 +83,7 @@ class TunerPreviewTests(unittest.TestCase):
             a, b = image.convert("RGBA"), thumb.convert("RGBA")
             if a.tobytes() == b.tobytes():
                 continue
-            if _shaded(item_id, load_overrides(T.ROOT)):
+            if _shaded(item_id, load_overrides(overrides_root())):
                 if abs(_luma(a) - _luma(b)) > 4.0:
                     diffs.append(f"{item_id}: 亮度均值 {_luma(a):.1f} vs {_luma(b):.1f}")
                 continue
