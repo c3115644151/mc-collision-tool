@@ -9,7 +9,7 @@ band's colour is that band's mean. Band count is fixed so a 5-band source maps 1
 target, and a piece with 7 painted wood tones gets the target resampled to 7 (see recolor.py).
 
 Usage:
-    python tools/deploy/vanilla_palettes.py [--jar PATH] [--out tools/deploy/palettes.json]
+    python -m mcmodel vanilla-palettes [--jar PATH] [--out PATH]
 """
 from __future__ import annotations
 
@@ -22,8 +22,9 @@ from pathlib import Path
 
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "tools/deploy/palettes.json"
+# The table lives next to the code that derives it, so the path holds in a mod checkout
+# (<mod>/tools/deploy/) and in the toolkit's own repository alike.
+OUT = Path(__file__).resolve().parent / "palettes.json"
 
 WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove",
          "cherry", "bamboo", "pale_oak", "crimson", "warped")
