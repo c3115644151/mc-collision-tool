@@ -47,6 +47,15 @@ class LabellerTest(unittest.TestCase):
         self.assertEqual(variant_labels.label_for(["stance=up_open,many=1"], spec), "OPENED")
         self.assertTrue(variant_labels.merge_same_label(spec))
 
+    def test_open_forms_stand_in_for_their_family(self):
+        # 打开的样子也可能是一族里的一种：模板里写 {family}，家族词由数据决定。
+        self.write({"book": {"stack": {
+            "family_prop": "stance", "families": {"flat": "FLAT", "wall": "WALL", "open": "FLAT"},
+            "open_suffix": "open", "open_template": "OPEN · {family}"}}})
+        spec = variant_labels.spec_for(self.root, "book")
+        self.assertEqual(variant_labels.label_for(["stance=open"], spec), "OPEN · FLAT")
+        self.assertEqual(variant_labels.label_for(["stance=wall_open"], spec), "OPEN · WALL")
+
     def test_ordered_parts_collapse_and_patterns(self):
         self.write({"pile": {"ordered": {"join": " + ", "merge_same_label": False, "parts": [
             {"prop": "metal", "required": True,

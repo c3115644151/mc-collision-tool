@@ -97,6 +97,11 @@ def _stack_label(states: list[str], rule: dict) -> str | None:
     if opens and seen:
         return None      # 一组里同时有打开的与合着的，交给调用方的通用写法
     if opens:
+        # 打开的样子也要能区分朝向：它们的碰撞形状不同，合成一个名字就把方块类里的区别抹掉了。
+        template = rule.get("open_template")
+        if template:
+            names = "/".join(families.get(family, family) for family in sorted(opens))
+            return str(template).format(family=names)
         return rule.get("open_label") or None
     if len(seen) != 1 or not counts:
         return None

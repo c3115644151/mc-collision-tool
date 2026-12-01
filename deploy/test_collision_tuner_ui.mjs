@@ -418,14 +418,16 @@ async function main() {
     await test('变体折叠在方块下面，点开才展开，点子行就切到那一组', async () => {
       // 固定用书本：多姿势 + 中文组名（横放 N 本），断言语义最清楚。
       const book = 'camp_book';
-      // 书本的"样子"只有 9 个：横放 1–4 本、竖放 1–4 本、摊开。
-      // 贴墙那份模型和立着那份是同一摞书（只差靠墙的偏移），不许各列一行。
+      // 书本的"样子"是 14 组：横放/竖放/墙上各 1–4 本，摊开分横着与竖着/贴墙。
+      // 贴墙和竖着是方块类自己用不同旋转摆放的两种姿态（wallRotationFor vs rotationFor），
+      // 列表不许为了少两行把它们并掉。
       const labels = await cdp.evaluate("(S.blocks.find(b => b.name === 'camp_book') || {variants: []}).variants.map(v => v.label)");
-      assert(labels.length === 9, '书本变体应为 9 组，实为 ' + labels.length + ': ' + JSON.stringify(labels));
-      assert(!labels.some((l) => l.includes('墙上')), '贴墙的书被重复列出来了: ' + JSON.stringify(labels));
-      assert(labels.filter((l) => l.startsWith('摊开')).length === 1, '摊开应当只有一组: ' + JSON.stringify(labels));
-      assert(labels.filter((l) => l.startsWith('横放')).length === 4 && labels.filter((l) => l.startsWith('竖放')).length === 4,
-        '横放/竖放应各四组: ' + JSON.stringify(labels));
+      assert(labels.length === 14, '书本变体应为 14 组，实为 ' + labels.length + ': ' + JSON.stringify(labels));
+      assert(labels.some((l) => l.includes('墙上')), '贴墙姿态被合并掉了: ' + JSON.stringify(labels));
+      assert(labels.filter((l) => l.startsWith('摊开')).length === 2, '摊开应按姿态分两组: ' + JSON.stringify(labels));
+      for (const stance of ['横放', '竖放', '墙上']) {
+        assert(labels.filter((l) => l.startsWith(stance)).length === 4, stance + ' 应四组: ' + JSON.stringify(labels));
+      }
       assert(book, '索引里没有多形状的方块');
       await cdp.evaluate("(function(){ const q = document.querySelector('#q'); q.value = " + JSON.stringify(book) + "; q.dispatchEvent(new Event('input', {bubbles:true})); })()");
       await sleep(300);
