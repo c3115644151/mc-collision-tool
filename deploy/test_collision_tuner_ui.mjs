@@ -519,6 +519,18 @@ async function main() {
       return '搜金币 → coin_pile · 3 个放置按钮 · ' + after.slice(0, 30);
     });
 
+    await test('方块实体画的东西，检查器直说它不在这里画', async () => {
+      // 穿衣镜的镜面是 MirrorBlockEntityRenderer 单独画的，blockstate 只有边框。
+      // 视口里看不到镜面不是渲染坏了，页面必须把这件事写在检查器里，而不是让人以为模型丢了。
+      await cdp.evaluate("select('mirror')");
+      await sleep(2000);
+      const note = await cdp.evaluate("(document.querySelector('#insp .be-parts') || {}).textContent || ''");
+      assert(note.includes('镜面'), '穿衣镜没说明方块实体绘制件: ' + note);
+      const other = await cdp.evaluate("(select('wardrobe'), document.querySelector('#insp .be-parts'))");
+      assert(!other, '普通方块不该出现实体绘制件提示');
+      return note.replace(/\s+/g, ' ').slice(0, 40);
+    });
+
     await test('贴图口径面板说清有几个面、有没有近白面', async () => {
       // 许愿井修好后不再有近白面：面板应当写“126 面 · 没有面采样近白”，而不是钉某个白面存在。
       await cdp.evaluate("select('wishing_well')");

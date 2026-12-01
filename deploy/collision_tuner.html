@@ -132,7 +132,9 @@ section.insp{border-left:1px solid var(--line);display:flex;flex-direction:colum
 .insp-body{overflow:auto;flex:1;min-height:0;padding:12px 14px 18px}
 .placements{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .placements .hd{font:10.5px ui-monospace,monospace;color:var(--faint);letter-spacing:.4px}
-  .uv-panel{padding:10px 14px 12px;border-top:1px solid var(--line);font:11px ui-monospace,monospace;color:var(--dim);max-height:38%;overflow:auto}
+  .be-parts{margin:0 0 8px;padding:7px 9px;border-radius:6px;background:#16202a;border:1px solid #2a3a48;color:var(--dim);font:11px/1.55 ui-monospace,monospace}
+.be-parts b{color:var(--text);font-weight:600}
+.uv-panel{padding:10px 14px 12px;border-top:1px solid var(--line);font:11px ui-monospace,monospace;color:var(--dim);max-height:38%;overflow:auto}
   .uv-panel .h{color:var(--text);font-size:11px;margin-bottom:6px}
   .uv-row{padding:2px 0;border-bottom:1px dashed #1b222b}
   .uv-row b{color:#d9c08a;font-weight:600}
@@ -535,6 +537,12 @@ function renderInspector() {
   let html = "";
   // 一个 rig 被多种物品放下（金币/银币/铜币 共用 coin_pile）：变体 250 条里翻不到自己要的那个，
   // 所以在检查器顶部直接给"放下它的是谁"的入口，点了就把状态切到那件物品的默认组合。
+  // 镜面、井水面这类部件由方块实体渲染器画，blockstate 里根本没有——视口画不出来不是缺陷，
+  // 但不说清楚就会被当成"模型坏了"。
+  if (p.entityParts) {
+    html += '<div class="be-parts">另有方块实体绘制件：<b>' + esc(p.entityParts) +
+      '</b>　这部分由渲染器单独绘制，此处只画 blockstate 模型。</div>';
+  }
   const placements = (p.placements || []);
   if (placements.length > 1) {
     html += '<div class="placements"><span class="hd">放置为</span>' + placements.map((pl) => {
@@ -747,7 +755,8 @@ async function buildGeometry() {
   const m = S.mesh || { quads: [] };
   const verts = [];
   for (const q of m.quads) {
-    const idx = [0, 1, 2, 0, 2, 3];
+    // OBJ 的面可以是三角形（.obj 允许 3 或更多边），只按四边形展开会读到 undefined。
+    const idx = q.pos.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3];
     for (const i of idx) { verts.push(q.pos[i][0], q.pos[i][1], q.pos[i][2], q.uv[i][0], q.uv[i][1], q.shade); }
   }
   quadCount = verts.length / 6;
@@ -758,6 +767,13 @@ async function buildGeometry() {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
   if (m.atlas) await loadAtlas(m.atlas);
   draw();
+  // 首次绘制常发生在版式还没算出画布尺寸的时候（画布 clientWidth=0，画完是黑的）。
+  // 下一帧再画一次，并让尺寸变化自己触发重绘。
+  requestAnimationFrame(draw);
+  if (!window.__canvasWatch) {
+    window.__canvasWatch = true;
+    new ResizeObserver(() => draw()).observe($("gl"));
+  }
 }
 function loadAtlas(url) {
   return new Promise((res) => {

@@ -196,6 +196,11 @@ def quad_positions(element: dict, face: str) -> list[list[float]] | None:
         return None
     x0, y0, z0 = element.get("from", (0, 0, 0))
     x1, y1, z1 = element.get("to", (16, 16, 16))
+    # from/to 可以写成反的（美术用"负尺寸"表达镜像/翻转）。盒子本身不变，但角的顺序会反，
+    # 顶点绕序跟着反，背面剔除下整块就消失了。这里按轴归一，保持盒子语义。
+    x0, x1 = min(x0, x1), max(x0, x1)
+    y0, y1 = min(y0, y1), max(y0, y1)
+    z0, z1 = min(z0, z1), max(z0, z1)
     values = {"x0": x0, "x1": x1, "y0": y0, "y1": y1, "z0": z0, "z1": z1}
     return [[float(values[axis]) for axis in corner] for corner in order]
 
@@ -647,7 +652,11 @@ def representative_multipart(parts: list) -> dict:
     chosen: dict[str, str] = {}
     for props, _value in parts:
         for name, value in props.items():
+            if name in CELL_PROPS:
+                continue        # 格子是同一件家具的不同部分，不是互斥选项：全部保留才会拼出整件
             chosen.setdefault(name, best.get(name, value))
+    if any(props.get("facing") == "north" for props, _value in parts):
+        chosen["facing"] = "north"
     return chosen
 
 

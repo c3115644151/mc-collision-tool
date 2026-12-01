@@ -124,6 +124,24 @@ def internal_blocks() -> set[str]:
     return set(data.get("ids") or [])
 
 
+def entity_parts() -> dict[str, str]:
+    """Geometry a block entity renderer draws, which no blockstate model can contain.
+
+    The studio reads blockstate models only, so a mirror's glass or a well's water surface is
+    simply absent there. That is not a rendering bug and must not be reported as one: the project
+    states which blocks have such parts and what draws them, and the panel says it out loud.
+    artwork/index/entity_render_parts.json  {"blocks": {"mirror": "镜面（MirrorPanelModel）"}}
+    """
+    path = project_paths.ROOT / "artwork/index/entity_render_parts.json"
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {key: value for key, value in (data.get("blocks") or {}).items() if isinstance(value, str)}
+
+
 def registered_blocks() -> set[str]:
     """Ids the game actually registers, taken from the runtime dump's own key list.
 
@@ -165,6 +183,7 @@ def collect() -> dict:
     shipped = shipped_shapes()
     registered = registered_blocks()
     internal_ids = internal_blocks()
+    parts = entity_parts()
 
     item_ids = {path.stem for path in (assets / "items").glob("*.json")}
     placements_path = project_paths.ROOT / "artwork" / "index" / "item_placements.json"
@@ -223,6 +242,7 @@ def collect() -> dict:
             "solvable": solvable,
             "models": models,
             "icon_item": icon,
+            "entity_parts": parts.get(block_id, ""),
             "artifact": str(artifact.relative_to(project_paths.ROOT)).replace("\\", "/") if artifact.is_file() else None,
             "cells": cells,
             "boxes": boxes,
