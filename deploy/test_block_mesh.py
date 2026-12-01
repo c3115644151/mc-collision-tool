@@ -273,8 +273,39 @@ class AssemblyTest(unittest.TestCase):
         ys = [p[1] for q in mesh["quads"] for p in q["pos"]]
         self.assertGreater(max(ys), 8, "OBJ 的单位是 0..1，要按块换算到 0..16")
 
+class VariantRotationTest(unittest.TestCase):
+    """A state's own y rotation is part of that state: picking east must not draw north.
+
+    Two bugs lived here: the variant matrix was applied twice (90 deg became 180), and the state
+    filter dropped facing, so every request landed on the first (north) entry. Both make the drawn
+    model disagree with the shape the game reports for that same state.
+    """
+
+    def bbox(self, state: str):
+        mesh = block_mesh.build_block_mesh("brewing_barrel", state)
+        quads = mesh.get("quads") or []
+        if not quads:
+            self.skipTest("brewing_barrel model not in this checkout")
+        low = [min(p[i] for q in quads for p in q["pos"]) for i in range(3)]
+        high = [max(p[i] for q in quads for p in q["pos"]) for i in range(3)]
+        return low, high
+
+    def test_east_differs_from_north_by_one_turn(self):
+        nlow, nhigh = self.bbox("facing=north,stage=idle")
+        elow, ehigh = self.bbox("facing=east,stage=idle")
+        self.assertAlmostEqual(nhigh[2] - nlow[2], 13.0, places=2)
+        self.assertAlmostEqual(ehigh[0] - elow[0], 13.0, places=2, msg="east 应当横向变窄")
+        self.assertAlmostEqual(ehigh[2] - elow[2], 16.0, places=2, msg="east 应当在 z 上占满")
+
+    def test_the_same_state_twice_gives_the_same_mesh(self):
+        first = self.bbox("facing=east,stage=idle")
+        second = self.bbox("facing=east,stage=idle")
+        self.assertEqual(first, second)
+
+
 if __name__ == "__main__":
     unittest.main()
+
 
 
 

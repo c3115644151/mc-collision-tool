@@ -571,8 +571,9 @@ def blockstate_parts(block_id: str, state: str | None = None) -> list[tuple[str,
         if state:
             props = variant_props(state)
             # 一个状态指的是“这件家具现在长什么样”，不是“只画这一格，也不是这一面”。
-            chosen = {name: value for name, value in props.items()
-                      if name not in CELL_PROPS and name != "facing"}
+            # 指定了状态就按它的全部非格子属性选：facing 也是这个状态的一部分，
+            # 排除掉朝向会让 east 的请求落到 north 那条变体上，模型永远朝北。
+            chosen = {name: value for name, value in props.items() if name not in CELL_PROPS}
             if not any(all(props.get(name) == wanted for name, wanted in chosen.items())
                        for props, _value in variants):
                 chosen = None
@@ -590,12 +591,16 @@ def blockstate_parts(block_id: str, state: str | None = None) -> list[tuple[str,
         for props, value in data["multipart"]:
             if multipart_matches(props, chosen):
                 add(value, props)
-    # 同一格/同一件在多条变体与多个朝向下重复出现：同一个模型只保留一次，朝向取原始那一条。
+    # 同一模型在多条变体/朝向里重复出现，只保留一次。但朝向不能一律取原始那条：
+    # 指定了状态时，那条状态自己的 y 旋转就是它该有的姿态（选“朝东”却画朝北，
+    # 会让图上的模型和游戏里的形状对不上）；只有不指定状态（整件拼装）时才按 |y| 最小取。
     picked: dict[str, tuple[str, float, float, float | None]] = {}
     for item in raw:
         model, x_deg, y_deg, layer = item
         current = picked.get(model)
-        if current is None or abs(y_deg) < abs(current[2]):
+        if current is None:
+            picked[model] = item
+        elif not state and abs(y_deg) < abs(current[2]):
             picked[model] = item
     result = list(picked.values())
     _PARTS[cache_key] = result
@@ -770,8 +775,8 @@ def build_block_mesh(block_id: str, state: str | None = None) -> dict:
             movable = cell_offset(model_id) is not None
             produced = quads_for(elements, model.get("textures") or {}, rects, atlas_size, matrix)
         for quad in produced:
-            if matrix is not None:
-                quad["pos"] = [apply_matrix(matrix, point, CELL_CENTER) for point in quad["pos"]]
+            # quads_for 已经把 matrix 应用过了；这里再应用一次等于把朝向转两遍（90° 变 180°，
+            # 45° 变 90°）。只保留按格平移这一步。
             if movable and any(offset):
                 quad["pos"] = [[point[0] + offset[0], point[1] + offset[1], point[2] + offset[2]]
                                for point in quad["pos"]]
