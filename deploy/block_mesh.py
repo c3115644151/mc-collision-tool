@@ -256,17 +256,18 @@ def rotate_corners(points: list[list[float]], rotation: dict | None) -> list[lis
 
 def uv_corners(face_data: dict, rect: tuple[int, int, int, int], atlas: tuple[int, int]) -> list[list[float]]:
     """CuboidFace.UVs + Quadrant shift, mapped into the texture's packed rectangle."""
+    # uv 的两端可以写反（u1>u2 或 v1>v2）：美术用它表达镜像，游戏会把贴图跟着翻转。
+    # 以前这里取 min/max 抹平了方向，被镜像的面就翻过来采样——麦捆堆的底面正是这样。
+    # 方向要保留，只在越界时钳制。
     u1, v1, u2, v2 = face_data.get("uv", [0, 0, 16, 16])
     shift = int((face_data.get("rotation") or 0) // 90) % 4
     px, py, w, h = rect
     aw, ah = atlas
-    low_u, high_u = min(u1, u2), max(u1, u2)
-    low_v, high_v = min(v1, v2), max(v1, v2)
 
     def vertex(index: int) -> list[float]:
         shifted = (index + shift) % 4
-        u = low_u if shifted in (0, 1) else high_u
-        v = low_v if shifted in (0, 3) else high_v
+        u = u1 if shifted in (0, 1) else u2
+        v = v1 if shifted in (0, 3) else v2
         u = min(1.0, max(0.0, u / TILE))
         v = min(1.0, max(0.0, v / TILE))
         return [(px + u * w) / aw, (py + v * h) / ah]

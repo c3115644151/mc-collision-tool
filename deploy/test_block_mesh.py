@@ -64,6 +64,18 @@ class UvTest(unittest.TestCase):
         for index in range(4):
             self.assertEqual(rotated[index], plain[(index + 1) % 4])
 
+    def test_inverted_uv_is_mirrored_not_flattened(self):
+        # uv 写反是美术的镜像表达，游戏会翻转采样。取 min/max 抹平方向会让整面贴图左右反相，
+        # 麦捆堆的底面就是这么翻的。方向必须保留。
+        rect, atlas = (0, 0, 16, 16), (16, 16)
+        normal = block_mesh.uv_corners({"uv": [0, 0, 16, 16]}, rect, atlas)
+        flipped_u = block_mesh.uv_corners({"uv": [16, 0, 0, 16]}, rect, atlas)
+        flipped_v = block_mesh.uv_corners({"uv": [0, 16, 16, 0]}, rect, atlas)
+        self.assertAlmostEqual(flipped_u[0][0], normal[2][0])
+        self.assertAlmostEqual(flipped_u[2][0], normal[0][0])
+        self.assertAlmostEqual(flipped_v[0][1], normal[1][1])
+        self.assertAlmostEqual(flipped_v[1][1], normal[0][1])
+
     def test_uv_maps_into_the_packed_rectangle(self):
         uvs = block_mesh.uv_corners({"uv": [0, 0, 16, 16]}, (32, 16, 16, 32), (64, 64))
         self.assertAlmostEqual(uvs[0][0], 32 / 64)
