@@ -374,7 +374,10 @@ def main():
         print(f"\n=== 多方块切割 (共 {len(boxes)} box -> {len(cells)} 格) ===")
         for key in sorted(cells.keys()):
             cell_boxes = cells[key]
-            local = [to_local(b, origins, grid) for b in cell_boxes]
+            # 切格后边界面会被平移压成"低=高"（格子原点正好落在 16 上），平面没有体积，
+            # apply_collision 会拒收；这里按一格厚度撑开，保持"贴边就贴边"。
+            from optimize import give_planes_thickness
+            local = give_planes_thickness([to_local(b, origins, grid) for b in cell_boxes], args.res)
             local_by_cell[key] = local
             print(f"\n格子 {key}: {len(cell_boxes)} box (局部坐标)")
             print(format_boxlist(local))
@@ -391,6 +394,8 @@ def main():
         print(emit_state_map(local_by_cell, property_map))
     else:
         # 单格: 直接输出
+        from optimize import give_planes_thickness
+        boxes = give_planes_thickness(boxes, args.res)
         print(f"\n=== 碰撞箱生成结果 (共 {len(cubes)} cube -> {len(boxes)} box) ===")
         print(format_boxlist(boxes))
         if args.facing:

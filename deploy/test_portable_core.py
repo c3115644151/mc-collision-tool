@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Gate: the engine closure does not know this project's name.
+"""Gate: the engine closure does not know this project's name or its content.
 
 A command marked `engine` in the registry is the part of the toolkit another mod could take.
 That promise dies quietly: someone adds `assets/<mod_id>` to a shared helper, the helper is
 imported by an engine command, and the toolkit is project-bound again with no diff that says so.
 
-This gate walks the import graph from every engine command and fails if any file in that closure
-mentions the project's id. Files reachable only from `project` commands are out of scope: a
-generator for one of our pieces is allowed to know the piece exists.
+This gate walks the import graph from every engine command and fails if any shipped file in that
+closure mentions the project's id or one of its content words (a variant family, a currency, a model
+id). Files reachable only from `project` commands are out of scope, and so are the test files in
+the closure: a test is allowed to hold one of our blocks up as a fixture, a tool another mod runs is
+not. Wording that belongs to the content lives in artwork/index/*.json.
 """
 from __future__ import annotations
 
@@ -22,7 +24,14 @@ sys.path.insert(0, str(TOOLS))
 from mcmodel.registry import engine_commands  # noqa: E402
 
 # The names that make a file project-bound. Assembled so this gate does not match itself.
-PROJECT_LITERALS = ("pastoral" + "_home", "pastoral" + "home", "pastoral" + "-home")
+# The id is the obvious one; the rest are content words - a family name, a currency, a model id -
+# which bind the engine to this mod just as hard, even though they are not the mod's name.
+PROJECT_LITERALS = (
+    "pastoral" + "_home", "pastoral" + "home", "pastoral" + "-home",
+    "横" + "放", "竖" + "放", "摊" + "开",
+    "金" + "币", "银" + "币", "铜" + "币",
+    "coin" + "_pile", "camp" + "_book", "book" + "_open", "stack" + "_gold",
+)
 
 IMPORT = re.compile(r"^\s*(?:from\s+([A-Za-z0-9_]+)\s+import|import\s+([A-Za-z0-9_]+))", re.M)
 
@@ -55,6 +64,8 @@ graph = sorted(closure(roots))
 
 problems: list[str] = []
 for name in graph:
+    if name.startswith("test_"):
+        continue      # 测试拿我们的方块当夹具是允许的；被分发的工具里不许出现
     path = DEPLOY / f"{name}.py"
     text = path.read_text(encoding="utf-8", errors="replace")
     for number, line in enumerate(text.splitlines(), start=1):

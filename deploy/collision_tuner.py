@@ -40,6 +40,7 @@ TOOLS = Path(__file__).resolve().parents[1]
 ROOT = TOOLS.parent
 DEPLOY = Path(__file__).resolve().parent
 ARTIFACTS = ROOT / "build" / "collision"
+INDEX = ROOT / "build" / "index" / "blocks.json"
 
 sys.path.insert(0, str(DEPLOY))
 from project_paths import collision_overrides, model_sources  # noqa: E402
@@ -52,8 +53,21 @@ sys.path.insert(0, str(DEPLOY))
 
 from PIL import Image, ImageDraw  # noqa: E402
 
+import base64  # noqa: E402
+
+import project_paths  # noqa: E402
 from apply_collision import boxes_are_sane, load_overrides, resolve  # noqa: E402
+import re  # noqa: E402
+
+from apply_collision import diff_game, game_cells  # noqa: E402
+import block_mesh  # noqa: E402
+import uv_probe  # noqa: E402
+from block_index import shipped_shapes  # noqa: E402
+from game_shapes import normalise_state  # noqa: E402
+from block_mesh import (atlas_png, atlas_png_for_block, build_block_mesh, build_mesh,  # noqa: E402
+                        variant_props, variant_states)
 from generate import to_java  # noqa: E402
+import variant_labels  # noqa: E402
 from parse_model import cube_aabb, load_cubes  # noqa: E402
 
 # 三个正交视图，按观察者在哪一侧定义屏幕轴，而不是按"哪个轴看起来顺眼"：
@@ -198,14 +212,182 @@ def views_payload(name: str, artifact: dict, cells: dict) -> list[dict]:
              "url": f"/api/view?name={quote(name)}&view={key}&v={token}"} for key in VIEW_ORDER]
 
 
-def block_payload(name: str) -> dict:
+def shipped_cells(name: str, state: str | None = None) -> dict[str, list] | None:
+    """The hitbox the game itself uses, straight out of the Java sources (game_shapes.py).
+
+    Layers become cells on the vertical axis: LAYER 0 is the bottom cell of a multiblock piece, so
+    "0,<i>,0" is the same key the solver writes for that cell. That is the game's own convention
+    (PianoBlock: "the shared LAYER property spans 0..2 while the piano only builds two storeys"),
+    not a guess: matching a layer's boxes against the model parts was tried and is ambiguous --
+    a piano's per-layer shapes overlap the same columns, and a wardrobe's layers overlap in z.
+    """
+    shape = shipped_shapes().get(name)
+    if not shape:
+        return None
+    variant = (shape.get("variants") or {}).get(normalise_state(state)) if state else None
+    if variant:
+        # A variant the game itself distinguishes: the answer for this state, not the default one.
+        return {"0,0,0": [list(box) for box in variant]}
+    layers = shape.get("layers") or []
+    if layers:
+        cells = {f"0,{index},0": [list(b) for b in layer] for index, layer in enumerate(layers) if layer}
+        return cells or None
+    boxes = shape.get("boxes") or []
+    if not boxes or shape.get("unresolved"):
+        return None
+    return {"0,0,0": [list(b) for b in boxes]}
+
+
+def java_payload(name: str) -> dict:
+    """Where this block's collision shape lives in Java: file, line, and the constant names.
+
+    "The tuning is not in the block class" is only useful if the reader can get there; this finds
+    the declarations the shape comes from (a constants block, a SHAPES array, a shapeFor switch).
+    Read-only: it reports lines, it never edits them.
+    """
+    entry = index_blocks().get(name) or {}
+    shape = shipped_shapes().get(name) or {}
+    klass = shape.get("class") or entry.get("class")
+    result = {"name": name, "class": klass, "file": None, "lines": []}
+    if not klass:
+        return result
+    source_root = project_paths.ROOT / "src/main/java"
+    path = None
+    for candidate in source_root.rglob(f"{klass}.java"):
+        path = candidate
+        break
+    if path is None:
+        return result
+    result["file"] = str(path.relative_to(project_paths.ROOT)).replace("\\", "/")
+    patterns = (
+        ("constant", re.compile(r"\b(?:private|public|protected)?\s*static\s+final\s+VoxelShape\s+(\w+)")),
+        ("array", re.compile(r"\bVoxelShape\[\]\s+(\w+)")),
+        ("switch", re.compile(r"shapeFor\s*\(|switch\s*\(\s*state\.getValue")),
+    )
+    # 形状常常不住在方块类里：*CollisionShapes.java 才是常量表（公告栏、衣帽架、遮阳伞都是这样）。
+    base = klass[:-len("Block")] if klass.endswith("Block") else klass
+    sources = [path] + sorted(p for p in source_root.rglob(f"{base}*Shapes.java"))
+    seen = set()
+    for source in sources:
+        for number, text in enumerate(source.read_text(encoding="utf-8").splitlines(), start=1):
+            for kind, pattern in patterns:
+                match = pattern.search(text)
+                if not match:
+                    continue
+                label = match.group(1) if match.groups() else "shapeFor"
+                key = (source.name, number)
+                if key in seen:
+                    break
+                seen.add(key)
+                result["lines"].append({
+                    "file": str(source.relative_to(project_paths.ROOT)).replace("\\", "/"),
+                    "line": number, "kind": kind, "name": label, "text": text.strip()[:120]})
+                break
+    return result
+
+
+def uv_payload(name: str, threshold: float = 0.2) -> dict:
+    """Where each face of this block's own model samples the texture (uv_probe).
+
+    "This face is white" is a question about the asset until the uv says otherwise; the studio
+    answers it with numbers instead of a screenshot argument.
+    """
+    entry = index_blocks().get(name) or {}
+    models = entry.get("models") or []
+    if not models:
+        artifact = load_artifact(name)
+        models = [artifact.get("model") or ""]
+    for model_id in models:
+        if not model_id:
+            continue
+        try:
+            report = uv_probe.probe(model_id, threshold)
+        except Exception as error:  # a broken model must not take the inspector down
+            return {"name": name, "model": model_id, "error": str(error), "pale": [], "faces": []}
+        if report.get("faces"):
+            report["name"] = name
+            return report
+    return {"name": name, "model": models[0] if models else None, "faces": [], "pale": [],
+            "note": "no model with packed textures"}
+
+
+def state_entry(entry: dict, state: str | None) -> dict:
+    """The override entry that applies to one variant: its own, else the block-wide one.
+
+    A tea pot with cups needs different boxes than the empty pot, so an override has to name the
+    state it was tuned in. Blocks without variants keep the flat {"cells": ...} shape.
+    """
+    if not isinstance(entry, dict):
+        return {}
+    variants = entry.get("variants") or {}
+    if state and state in variants and isinstance(variants[state], dict):
+        return variants[state]
+    return entry
+
+
+def apply_state(block: str, cells: dict, state: str | None) -> tuple[dict, dict]:
+    entry = state_entry(load_overrides(OVERRIDES).get(block) or {}, state)
+    merged = {key: [list(box) for box in boxes] for key, boxes in cells.items()}
+    for cell, boxes in (entry.get("cells") or {}).items():
+        merged[cell] = [list(box) for box in boxes]
+    return merged, entry
+
+
+def _labelled_variants(name: str, placements: list) -> list[dict]:
+    """Attach which item puts this look down: several items can share one block and differ by state."""
+    rows = shape_variants_for(name)
+    if not placements:
+        return rows
+    return [dict(row, item=_placement_item(placements, row.get("state") or "")) for row in rows]
+
+
+def block_payload(name: str, state: str | None = None) -> dict:
+    states = [s for s in variant_states(name) if variant_props(s).get("facing", "north") == "north"] \
+        or variant_states(name)
+    if state is None and states:
+        state = states[0]
+    placements = (index_blocks().get(name) or {}).get("placements") or []
+    game = shipped_cells(name, state)
+    if game:
+        entry_index = index_blocks().get(name) or {}
+        shape = shipped_shapes().get(name) or {}
+        cells, entry = apply_state(name, game, state)
+        # 游戏自己有形状的方块也一样要报差异：覆盖是叠在游戏那份之上的，叠出不同就是"没落地"。
+        game_diff = diff_game(cells, game, state)
+        return {
+            "name": name,
+            "model": (entry_index.get("models") or [""])[0],
+            "res": 16,
+            "state": state,
+            "states": states,
+            "variants": _labelled_variants(name, placements),
+            "placements": placements,
+            "cells": cells,
+            "default": {key: [list(b) for b in boxes] for key, boxes in game.items()},
+            "overridden": sorted((entry.get("cells") or {}).keys()),
+            "note": entry.get("note", ""),
+            "java": {cell: to_java(boxes) for cell, boxes in cells.items()},
+            "views": [],
+            "problems": [],
+            "gameDiff": game_diff,
+            "gameKnown": True,
+            "source": "game",
+            "shapeKind": ("layers" if shape.get("layers") else "approx" if shape.get("approx") else
+                          "default" if shape.get("default") else "const"),
+        }
     artifact = load_artifact(name)
-    cells, problems = resolve(artifact, name, load_overrides(OVERRIDES))
-    entry = load_overrides(OVERRIDES).get(name) or {}
+    base, problems = resolve(artifact, name, {})
+    cells, entry = apply_state(name, base, state)
+    game = game_cells(name, state)
+    game_diff = diff_game(cells, game, state)
     return {
         "name": name,
         "model": artifact["model"],
         "res": artifact.get("res"),
+        "state": state,
+        "states": states,
+        "variants": _labelled_variants(name, placements),
+        "placements": placements,
         "cells": cells,
         "default": {key: [list(b) for b in boxes] for key, boxes in artifact.get("cells", {}).items()},
         "overridden": sorted((entry.get("cells") or {}).keys()),
@@ -213,23 +395,322 @@ def block_payload(name: str) -> dict:
         "java": {cell: to_java(boxes) for cell, boxes in cells.items()},
         "views": views_payload(name, artifact, cells),
         "problems": problems,
+        "gameDiff": game_diff,
+        "gameKnown": bool(game),
+        "source": "artifact",
+        "shapeKind": None,
     }
+
+
+def index_blocks() -> dict[str, dict]:
+    """The block index the page lists from: id, names, icon, artifact state.
+
+    Written by deploy/block_index.py. Absent (fresh clone, test fixture) => {} and the list falls
+    back to artifacts alone, which is what the tests pin.
+    """
+    if not INDEX.is_file():
+        return {}
+    try:
+        data = json.loads(INDEX.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+    return {entry["id"]: entry for entry in data.get("blocks", [])}
+
+
+def model_file(model_id: str) -> Path | None:
+    namespace, _, relative = model_id.partition(":")
+    if not _:
+        namespace, relative = project_paths.mod_id(), model_id
+    return ROOT / "src/main/resources/assets" / namespace / "models" / f"{relative}.json"
+
+
+def solvable_model(entry: dict) -> tuple[str, Path] | None:
+    """First model of the block that carries its own elements (vanilla parents are not on disk)."""
+    for model_id in entry.get("models") or []:
+        path = model_file(model_id)
+        if path and path.is_file() and json.loads(path.read_text(encoding="utf-8")).get("elements"):
+            return model_id, path
+    return None
+
+
+_THUMBS: dict[str, bytes | None] = {}
+_MESHES: dict[tuple[str, float], dict] = {}
+
+
+def thumb_png(item_id: str) -> bytes | None:
+    """The item's own GUI icon, rendered through the generator's camera (not a second opinion).
+
+    A piece with no fitted proxy on disk -- an OBJ model (record_player) never gets one, the icon
+    pipeline only fits JSON cuboid models -- falls back to rasterising the same mesh the viewport
+    draws, so the list and the 3D view cannot disagree.
+    """
+    if item_id in _THUMBS:
+        return _THUMBS[item_id]
+    from icon_tuner import render_thumb  # heavy import, only needed for thumbnails
+    encoded = render_thumb(item_id, size=64)
+    data = base64.b64decode(encoded) if encoded else None
+    if data is None:
+        block = next((name for name, entry in index_blocks().items()
+                      if entry.get("icon_item") == item_id), None) or (
+            item_id if index_blocks().get(item_id) else None)
+        if block:
+            # 只有放置形态、没有物品形态的方块也要有缩略图：直接用视口那份网格。
+            from mesh_icon import render_mesh_icon
+            data = render_mesh_icon(block, 64)
+    _THUMBS[item_id] = data
+    return data
+
+
+def mesh_payload(name: str, state: str | None = None) -> dict:
+    """The whole piece, assembled from every part the blockstate can show.
+
+    One model file is not the block: a piano is six per-cell models, a bulletin board is
+    twenty-seven, and drawing only the first one is exactly why those pieces looked like a
+    single floating plank. Cell models are placed at their own cell offset, so the mesh lines up
+    with the collision boxes the inspector lifts by the same offset.
+    """
+    entry = index_blocks().get(name) or {}
+    stamp = blockstate_stamp(name)
+    cached = _MESHES.get((name, state, stamp))
+    if cached is None:
+        cached = build_block_mesh(name, state)
+        if not cached.get("quads") and not cached.get("obj"):
+            # A blockstate we cannot assemble (missing file, or an all-parent model chain): fall
+            # back to the single model that does carry elements, and say so instead of failing.
+            picked = solvable_model(entry) if entry else None
+            if not picked:
+                for model_id in entry.get("models") or []:
+                    path = model_file(model_id)
+                    if not path or not path.is_file():
+                        continue
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                    if data.get("loader"):
+                        return {"name": name, "model": model_id, "quads": [], "obj": True,
+                                "loader": data.get("loader"), "atlas": None,
+                                "artifact": artifact_path(name).is_file()}
+                return {"error": f"{name}: no model with its own elements"}
+            cached = build_mesh(picked[0])
+        _MESHES[(name, state, stamp)] = cached
+    return {"name": name, "model": cached["model"], "state": state, "quads": cached["quads"],
+            "parts": cached.get("parts"), "obj": bool(cached.get("obj")),
+            "loader": cached.get("loader"),
+            # 贴图必须跟这份 mesh 是同一份：不同状态用到的贴图集合可以不同（许愿井满/空带不带水），
+            # 少了 state，uv 会按另一张图集归一化，采样就落到空白或纸片上。
+            "atlas": (f"/api/atlas?name={quote(name)}&state={quote(state or '')}&v={int(stamp)}"),
+            "artifact": artifact_path(name).is_file()}
+
+
+def blockstate_stamp(name: str) -> float:
+    path = project_paths.assets_root() / "blockstates" / f"{name.split(':')[-1]}.json"
+    return path.stat().st_mtime if path.is_file() else 0.0
+
+
+def atlas_png_for(name: str, state: str | None = None) -> bytes | None:
+    data = atlas_png_for_block(name, state)
+    if data is not None:
+        return data
+    entry = index_blocks().get(name) or {}
+    picked = solvable_model(entry) if entry else None
+    if not picked:
+        return None
+    return atlas_png(picked[0])
+
+
+def _non_numeric_props(state: str) -> tuple:
+    """The props of a state with the numeric ones dropped: pose, shape, ... but not count/level."""
+    pairs = []
+    for part in state.split(","):
+        key, _, value = part.partition("=")
+        if key == "facing":
+            continue
+        if value.isdigit():
+            continue
+        pairs.append((key, value))
+    return tuple(sorted(pairs))
+
+
+def block_spec(name: str) -> dict | None:
+    """The project's own names for this block's variants, or None to use the generic wording."""
+    return variant_labels.spec_for(ROOT, name)
+
+
+def variant_label(states: list[str], keep_numbers: bool = False) -> str:
+    """Name a group by the properties that describe its look, not by pile size or rotation.
+
+    count/level say how many of the same thing are stacked; facing says which way it points.
+    """
+    values: dict[str, set] = {}
+    for state in states:
+        if "=" not in state:
+            continue    # multipart 的伪状态“默认”不是属性
+        for part in state.split(","):
+            name, _, value = part.partition("=")
+            if name and name != "facing":
+                values.setdefault(name, set()).add(value)
+    parts = []
+    for name in sorted(values):
+        items = sorted(values[name])
+        if all(item.isdigit() for item in items) and not keep_numbers:
+            continue
+        parts.append(name + "=" + "/".join(items))
+    return ",".join(parts) or "默认"
+
+
+def label_groups(name: str, groups: list[dict]) -> list[dict]:
+    """Name the geometry groups: the project's own wording first, a generic name=value otherwise."""
+    spec = block_spec(name)
+
+    def readable(group: dict) -> str | None:
+        return variant_labels.label_for(group.get("states") or [group.get("state", "")], spec)
+
+    readable_labels = [readable(group) for group in groups]
+    base = [label or variant_label(group.get("states") or [group.get("state", "")])
+            for group, label in zip(groups, readable_labels)]
+    counts = {label: base.count(label) for label in set(base)}
+    for group, label, own in zip(groups, base, readable_labels):
+        # 工程给了读得懂的名字就照用；通用属性名重名时退回带数字的原始写法。
+        group["label"] = label if own or counts[label] <= 1 else \
+            variant_label(group.get("states") or [], keep_numbers=True)
+        group["count"] = len(group.get("states") or [group.get("state", "")])
+    # 读得懂的名字重名，说明两组几何在人眼里是同一件东西（同一摞书换个靠墙偏移）。
+    # 这时不是给第二行加序号，而是并成一行：states 合起来，切换仍能落到每一个具体状态。
+    merge = variant_labels.merge_same_label(spec)
+    order: list[dict] = []
+    by_label: dict[str, dict] = {}
+    for group in groups:
+        if merge and group["label"] in by_label:
+            first = by_label[group["label"]]
+            union = list(dict.fromkeys((first.get("states") or []) + (group.get("states") or [])))
+            first["states"] = union
+            first["count"] = len(union)
+            continue
+        by_label[group["label"]] = group
+        order.append(group)
+    seen: dict[str, int] = {}
+    for group in order:
+        label = group["label"]
+        seen[label] = seen.get(label, 0) + 1
+        if seen[label] > 1:
+            group["label"] = f"{label} · {seen[label]}"
+    return order
+
+
+def shape_variants_for(name: str) -> list[dict]:
+    """The variants the studio offers: one entry per geometry group.
+
+    Shape groups already collapse facing and cell selectors, and keep anything that changes the
+    silhouette. What must NOT happen is collapsing groups that differ only by a numeric property:
+    a camp book's count=3 is a different model from count=2, and merging them made every stack show
+    the two-book model.
+    """
+    groups = block_mesh.shape_variants(name)
+    if len(groups) <= 1:
+        return label_groups(name, groups or [{"state": "默认", "label": "默认", "states": ["默认"]}])
+    # 不再把“只差一个数字”的组并起来：书本的 count 换的是另一份模型（1/2/3/4 本各是一个样子），
+    # 合并之后每组都只能画到第一个状态的模型，选“3 本”看到的却是 2 本。
+    return label_groups(name, groups)
+
+
+def _placement_item(placements: list, state: str) -> str | None:
+    """Which item puts this look down? Several items may share one block and differ by state."""
+    props = {name: value for name, _, value in (part.partition("=") for part in state.split(",")) if name}
+    for entry in placements or []:
+        wanted = {name: value for name, _, value in
+                  (part.partition("=") for part in (entry.get("state") or "").split(",")) if name}
+        if wanted and all(props.get(name) == value for name, value in wanted.items()):
+            names = entry.get("names") or {}
+            return names.get("zh_cn") or names.get("en_us") or entry.get("item")
+    return None
+
+
+def unsynced_cells(name: str) -> int:
+    """How many of this block's cells a saved override moves away from the game's own shape.
+
+    Zero when nothing was tuned, when the game has no reading (unknown is not different), or when
+    the tuned cells already match — the same rule the inspector chip and collision-diff use.
+    """
+    entry = load_overrides(OVERRIDES).get(name) or {}
+    if not entry.get("cells") and not entry.get("variants"):
+        return 0
+    total = 0
+    # 覆盖可以按变体存（S.state 有值时 saveCell 就写在 variants 里），所以逐状态算。
+    for state in [None] + list((entry.get("variants") or {}).keys()):
+        sub = state_entry(entry, state)
+        if not sub.get("cells"):
+            continue
+        game = game_cells(name, state)
+        if not game:
+            continue
+        cells, _applied = apply_state(name, game, state)
+        total += len(diff_game(cells, game, state))
+    return total
 
 
 def blocks_payload() -> dict:
     overrides = load_overrides(OVERRIDES)
+    index = index_blocks()
     rows = []
+    seen = set()
+    for name, entry in sorted(index.items()):
+        artifact = artifact_path(name).is_file()
+        cells = entry.get("cells") or []
+        grouped = shape_variants_for(name)
+        placement = (entry.get("placements") or [])
+        grouped = [{"label": g["label"], "state": g["state"], "count": g.get("count", 1),
+                    "item": _placement_item(placement, g["state"])}
+                   for g in grouped] if len(grouped) > 1 else []
+        artifact_model = None
+        if artifact and not (entry.get("shipped") or {}).get("boxes"):
+            try:
+                artifact_model = Path(load_artifact(name)["model"]).name
+            except Exception:  # a half-written artifact still lists; it just has no source chip
+                artifact_model = None
+        rows.append({
+            "name": name,
+            "title": (entry.get("names") or {}).get("zh_cn") or (entry.get("names") or {}).get("en_us") or name,
+            "names": entry.get("names") or {},
+            "placements": entry.get("placements") or [],
+            "icon": bool(entry.get("icon_item")),
+            "cells": len(cells),
+            "boxes": entry.get("boxes") or 0,
+            "model": Path(entry["models"][0]).name if entry.get("models") else "",
+            "overridden": len((overrides.get(name) or {}).get("cells") or {}),
+            "playerFacing": bool(entry.get("playerFacing", True)),
+            "internal": bool(entry.get("internal")),
+            "orphan": bool(entry.get("orphan")),
+            "shipped": entry.get("shipped"),
+            "status": ("orphan" if entry.get("orphan") else "game" if (entry.get("shipped") or {}).get("boxes") else
+                       "artifact" if artifact else "unsolved"),
+            "kind": "block",
+            "solvable": bool(entry.get("solvable")),
+            "artifactModel": artifact_model,
+            # 列表上先给一个总览：这个方块的调参有没有进方块类（只算游戏有读数的）。
+            "unsynced": unsynced_cells(name),
+            # 变体折叠在方块下面：只列"玩家会看到的状态"，并且只列正面（facing=north）——
+            # 东西南北四种朝向是同一块东西，把它们铺进列表只是噪声。
+            "states": [s for s in variant_states(name) if variant_props(s).get("facing", "north") == "north"],
+            # 形状相同的状态合成一组（换贴图、加一本书都不算新变体）：列表只显示这些组。
+            "variants": grouped,
+        })
+        seen.add(name)
     for name in artifact_names():
+        if name in seen:
+            continue
         try:
             artifact = load_artifact(name)
             cells = artifact.get("cells", {})
-            rows.append({"name": name, "cells": len(cells),
+            rows.append({"name": name, "title": name, "names": {}, "cells": len(cells),
                          "boxes": sum(len(v) for v in cells.values()),
                          "model": Path(artifact["model"]).name,
-                         "overridden": len((overrides.get(name) or {}).get("cells") or {})})
+                         "overridden": len((overrides.get(name) or {}).get("cells") or {}),
+                         "status": "artifact", "kind": "source", "solvable": False})
         except Exception as error:  # a half-written artifact must not take the list down
-            rows.append({"name": name, "error": str(error)})
-    return {"blocks": rows, "sources": [str(p.relative_to(SOURCES)) for p in sorted(SOURCES.rglob("*.bbmodel"))]}
+            rows.append({"name": name, "title": name, "error": str(error), "kind": "source", "solvable": False})
+    return {"blocks": rows, "sources": [str(p.relative_to(SOURCES)) for p in sorted(SOURCES.rglob("*.bbmodel"))],
+            "stats": {"withArtifact": sum(1 for r in rows if r.get("status") == "artifact"),
+                      "blocks": sum(1 for r in rows if r.get("kind") == "block"),
+                      "solvable": sum(1 for r in rows if r.get("kind") == "block" and r.get("solvable")),
+                      "sources": sum(1 for r in rows if r.get("kind") == "source")}}
 
 
 def write_overrides(overrides: dict) -> Path:
@@ -239,36 +720,56 @@ def write_overrides(overrides: dict) -> Path:
     return OVERRIDES
 
 
-def save_cell(block: str, cell: str, boxes: list, note: str | None = None) -> dict:
-    artifact = load_artifact(block)
-    known = artifact.get("cells", {})
-    if cell not in known:
+def save_cell(block: str, cell: str, boxes: list, note: str | None = None,
+              state: str | None = None) -> dict:
+    game = shipped_cells(block, state)
+    known = set(game or {})
+    if not known:
+        try:
+            known = set(load_artifact(block).get("cells", {}))
+        except (FileNotFoundError, json.JSONDecodeError):
+            known = set()
+    if known and cell not in known:
         return {"error": f"cell {cell!r} is not in {block}: {sorted(known)}"}
     problems = boxes_are_sane(boxes)
     if problems:
         return {"error": "; ".join(problems)}
     overrides = load_overrides(OVERRIDES)
-    entry = overrides.setdefault(block, {"cells": {}})
+    block_entry = overrides.setdefault(block, {})
+    if state:
+        entry = block_entry.setdefault("variants", {}).setdefault(state, {"cells": {}})
+    else:
+        entry = block_entry
     entry.setdefault("cells", {})[cell] = [list(box) for box in boxes]
     if note is not None:
         entry["note"] = note
-    overrides[block] = entry
     write_overrides(overrides)
-    return {"saved": str(OVERRIDES), "block": block, "cell": cell}
+    return {"saved": str(OVERRIDES), "block": block, "cell": cell, "state": state}
 
 
-def reset_cell(block: str, cell: str | None) -> dict:
+def reset_cell(block: str, cell: str | None, state: str | None = None) -> dict:
     overrides = load_overrides(OVERRIDES)
     if block not in overrides:
         return {"removed": False}
+    block_entry = overrides[block]
+    if state:
+        target = (block_entry.get("variants") or {}).get(state) or {}
+    else:
+        target = block_entry
     if cell:
-        (overrides[block].get("cells") or {}).pop(cell, None)
-        if not overrides[block].get("cells"):
+        (target.get("cells") or {}).pop(cell, None)
+        if not target.get("cells") and state:
+            (block_entry.get("variants") or {}).pop(state, None)
+        elif not target.get("cells") and not block_entry.get("variants"):
             overrides.pop(block)
+    elif state:
+        (block_entry.get("variants") or {}).pop(state, None)
     else:
         overrides.pop(block)
+    if block in overrides and not any(overrides[block].get(key) for key in ("cells", "variants")):
+        overrides.pop(block)
     write_overrides(overrides)
-    return {"removed": True, "block": block, "cell": cell}
+    return {"removed": True, "block": block, "cell": cell, "state": state}
 
 
 JOBS: dict[str, dict] = {}
@@ -307,6 +808,24 @@ def start_solve(source: str, name: str, res: int, mode: str = DEFAULT_MODE) -> d
     model = (SOURCES / source).resolve()
     if not model.is_file():
         return {"error": f"no model at {model}"}
+    return _launch(model, name, res, mode)
+
+
+def start_solve_block(block_id: str, res: int, mode: str = DEFAULT_MODE) -> dict:
+    """Solve from the block's own model, so an untouched block can be tuned without a .bbmodel path."""
+    entry = index_blocks().get(block_id)
+    if not entry:
+        return {"error": f"{block_id}: not in the block index (run index-blocks)"}
+    picked = solvable_model(entry)
+    if not picked:
+        return {"error": f"{block_id}: no model with its own elements"}
+    model_id, path = picked
+    result = _launch(path, block_id, res, mode)
+    result["model"] = model_id
+    return result
+
+
+def _launch(model: Path, name: str, res: int, mode: str) -> dict:
     if mode not in SOLVE_MODES:
         return {"error": f"mode must be one of {sorted(SOLVE_MODES)}"}
     out = artifact_path(name)
@@ -314,7 +833,7 @@ def start_solve(source: str, name: str, res: int, mode: str = DEFAULT_MODE) -> d
         for job in JOBS.values():
             if not job["done"] and job["name"] == name:
                 return {"error": f"{name}: already solving", "job": job["id"]}
-        job = {"id": uuid.uuid4().hex[:8], "name": name, "source": source, "res": res, "mode": mode,
+        job = {"id": uuid.uuid4().hex[:8], "name": name, "source": str(model), "res": res, "mode": mode,
                "started": time.time(), "done": False, "code": None, "status": "running", "log": ""}
         JOBS[job["id"]] = job
     cmd = solve_command(model, out, res, mode)
@@ -368,7 +887,7 @@ class Handler(BaseHTTPRequestHandler):
             elif parsed.path == "/api/blocks":
                 self._json(blocks_payload())
             elif parsed.path == "/api/block":
-                self._json(block_payload((qs.get("name") or [""])[0]))
+                self._json(block_payload((qs.get("name") or [""])[0], (qs.get("state") or [None])[0]))
             elif parsed.path == "/api/view":
                 name = (qs.get("name") or [""])[0]
                 key = (qs.get("view") or ["front"])[0]
@@ -379,8 +898,37 @@ class Handler(BaseHTTPRequestHandler):
                 artifact = load_artifact(name)
                 cells, _problems = resolve(artifact, name, load_overrides(OVERRIDES))
                 self._send(200, view_png(artifact, cells, key, px), "image/png")
+            elif parsed.path == "/api/java":
+                self._json(java_payload((qs.get("name") or [""])[0]))
+            elif parsed.path == "/api/uv":
+                try:
+                    threshold = float((qs.get("threshold") or ["0.2"])[0])
+                except ValueError:
+                    threshold = 0.2
+                self._json(uv_payload((qs.get("name") or [""])[0], threshold))
             elif parsed.path == "/api/jobs":
                 self._json(jobs_payload())
+            elif parsed.path == "/api/thumb":
+                item = (qs.get("id") or [""])[0]
+                data = thumb_png(item)
+                if data is None:
+                    self._send(404, b"", "image/png")
+                else:
+                    self._send(200, data, "image/png")
+            elif parsed.path == "/api/mesh":
+                name = (qs.get("name") or [""])[0]
+                payload = mesh_payload(name, (qs.get("state") or [""])[0] or None)
+                if payload.get("error"):
+                    self._json(payload, 404)
+                else:
+                    self._json(payload)
+            elif parsed.path == "/api/atlas":
+                name = (qs.get("name") or [""])[0]
+                data = atlas_png_for(name, (qs.get("state") or [""])[0] or None)
+                if data is None:
+                    self._send(404, b"", "image/png")
+                else:
+                    self._send(200, data, "image/png")
             else:
                 self._json({"error": "not found"}, 404)
         except FileNotFoundError as error:
@@ -393,12 +941,17 @@ class Handler(BaseHTTPRequestHandler):
         try:
             payload = self._body()
             if parsed.path == "/api/solve":
-                result = start_solve(payload["source"], payload.get("name") or Path(payload["source"]).stem,
-                                     int(payload.get("res") or 16), payload.get("mode") or DEFAULT_MODE)
+                if payload.get("block"):
+                    result = start_solve_block(payload["block"], int(payload.get("res") or 16),
+                                               payload.get("mode") or DEFAULT_MODE)
+                else:
+                    result = start_solve(payload["source"], payload.get("name") or Path(payload["source"]).stem,
+                                         int(payload.get("res") or 16), payload.get("mode") or DEFAULT_MODE)
             elif parsed.path == "/api/cell":
-                result = save_cell(payload["block"], payload["cell"], payload["boxes"], payload.get("note"))
+                result = save_cell(payload["block"], payload["cell"], payload["boxes"],
+                                   payload.get("note"), payload.get("state"))
             elif parsed.path == "/api/reset":
-                result = reset_cell(payload["block"], payload.get("cell"))
+                result = reset_cell(payload["block"], payload.get("cell"), payload.get("state"))
             else:
                 self._json({"error": "not found"}, 404)
                 return
@@ -433,4 +986,11 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+
+
+
+
+
 

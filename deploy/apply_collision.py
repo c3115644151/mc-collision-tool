@@ -30,6 +30,8 @@ import json
 import sys
 from pathlib import Path
 
+from project_paths import ROOT  # noqa: E402  (imported with the rest below, before first use)
+
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS / "collision"))
 
@@ -66,10 +68,25 @@ def boxes_are_sane(boxes) -> list[str]:
     return problems
 
 
-def resolve(artifact: dict, block_id: str, overrides: dict) -> tuple[dict, list[str]]:
-    """cell key -> boxes, after the override for this block id is applied."""
+def state_entry(entry: dict, state: str | None) -> dict:
+    """The override entry for one variant, else the block-wide one.
+
+    An override may carry "variants": {"facing=north,cup_count=1": {"cells": ...}}; a variant is a
+    different look with its own boxes, so resolving one state must not leak into another.
+    """
+    if not isinstance(entry, dict):
+        return {}
+    variants = entry.get("variants") or {}
+    if state and state in variants and isinstance(variants[state], dict):
+        return variants[state]
+    return entry
+
+
+def resolve(artifact: dict, block_id: str, overrides: dict,
+            state: str | None = None) -> tuple[dict, list[str]]:
+    """cell key -> boxes, after the override for this block id (and state) is applied."""
     cells = {key: [list(box) for box in boxes] for key, boxes in artifact.get("cells", {}).items()}
-    entry = overrides.get(block_id)
+    entry = state_entry(overrides.get(block_id) or {}, state)
     problems: list[str] = []
     if not entry:
         return cells, problems
@@ -84,6 +101,65 @@ def resolve(artifact: dict, block_id: str, overrides: dict) -> tuple[dict, list[
     return cells, problems
 
 
+def game_cells(block_id: str, state: str | None = None,
+               shapes_index: Path | None = None) -> dict[str, list]:
+    """The cells the game itself collides with, keyed the way the solver keys them.
+
+    A tuning written into the override file but not into the block class never reaches the game;
+    comparing the two answers per cell is the only way to see that. Layer blocks keep one shape per
+    block, so the layer index is the cell row (the same convention the studio uses).
+    """
+    path = shapes_index or (ROOT / "build/index/shapes.json")
+    if not path.is_file():
+        return {}
+    try:
+        entry = (json.loads(path.read_text(encoding="utf-8")).get("blocks") or {}).get(block_id) or {}
+    except (OSError, ValueError):
+        return {}
+    layers = entry.get("layers") or []
+    if layers:
+        return {f"0,{index},0": [list(box) for box in layer] for index, layer in enumerate(layers) if layer}
+    variants = entry.get("variants") or {}
+    key = state
+    if key is None and variants:
+        key = next(iter(variants))
+    boxes = variants.get(key) if key else None
+    if boxes is None:
+        boxes = entry.get("boxes")
+    if not boxes:
+        return {}
+    return {"0,0,0": [list(box) for box in boxes]}
+
+
+def _box_key(boxes) -> tuple:
+    return tuple(sorted(tuple(round(value, 4) for value in box) for box in boxes))
+
+
+def diff_game(cells: dict, game: dict, state: str | None = None) -> list[str]:
+    """One line per cell where the tuned boxes and the game's boxes disagree.
+
+    An empty game reading is "unknown", not "different": a dynamic shape the dump could not read
+    must not be reported as a tuning that failed to land.
+    """
+    if not game:
+        return []
+    problems = []
+    for cell in sorted(set(cells) | set(game)):
+        tuned = cells.get(cell) or []
+        shipped = game.get(cell) or []
+        if _box_key(tuned) == _box_key(shipped):
+            continue
+        problems.append(f"{state or 'default'} cell {cell}: tuned {len(tuned)} box, game "
+                        f"{len(shipped)} box — the game collides with a different shape")
+    return problems
+
+
+def variant_states(overrides: dict, block_id: str) -> list[str]:
+    """States this block has tuned boxes for, in file order."""
+    entry = overrides.get(block_id) or {}
+    return list((entry.get("variants") or {}).keys())
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifact", type=Path, required=True)
@@ -91,33 +167,81 @@ def main() -> int:
     parser.add_argument("--overrides", type=Path, default=OVERRIDES)
     parser.add_argument("--check", action="store_true", help="validate only, print nothing else")
     parser.add_argument("--json-out", type=Path, help="write the resolved cells back out")
+    parser.add_argument("--state", action="append", default=None,
+                        help="resolve this state's overrides; repeatable. Default: every tuned state.")
+    parser.add_argument("--blockstate", type=Path,
+                        help="the blockstate json, used to name the states a block really has")
+    parser.add_argument("--diff-game", action="store_true",
+                        help="say which tuned states are not what the game collides with yet")
+    parser.add_argument("--shapes-index", type=Path, default=None,
+                        help="game_shapes.py index used by --diff-game (default build/index/shapes.json)")
     args = parser.parse_args()
 
     artifact = json.loads(args.artifact.read_text(encoding="utf-8"))
-    cells, problems = resolve(artifact, args.block_id, load_overrides(args.overrides))
-    if problems:
-        for problem in problems:
-            print(problem, file=sys.stderr)
-        return 1
-    if not cells:
-        print(f"{args.artifact}: no cells; was the artifact written by run.py --json?", file=sys.stderr)
-        return 1
+    overrides = load_overrides(args.overrides)
+    states = args.state or (variant_states(overrides, args.block_id) or [None])
 
-    if args.check:
-        print(f"{args.block_id}: {len(cells)} cell(s) checked against {args.artifact.name}")
+    if args.diff_game:
+        lines = []
+        for state in states:
+            cells, problems = resolve(artifact, args.block_id, overrides, state)
+            if problems:
+                for problem in problems:
+                    print(problem, file=sys.stderr)
+                return 1
+            game = game_cells(args.block_id, state, args.shapes_index)
+            if not game:
+                lines.append(f"{state or 'default'}: the game has no shape recorded for this state")
+                continue
+            lines.extend(diff_game(cells, game, state))
+        if not lines:
+            print(f"{args.block_id}: every tuned state matches the game")
+            return 0
+        for line in lines:
+            print(line)
         return 0
+    if args.check:
+        total = 0
+        for state in states:
+            cells, problems = resolve(artifact, args.block_id, overrides, state)
+            for problem in problems:
+                print(problem, file=sys.stderr)
+            if problems:
+                return 1
+            total += len(cells)
+        label = f"{len(states)} state(s), " if states != [None] else ""
+        print(f"{args.block_id}: {label}{total} cell(s) checked against {args.artifact.name}")
+        return 0
+
+    resolved = {}
+    for state in states:
+        cells, problems = resolve(artifact, args.block_id, overrides, state)
+        if problems:
+            for problem in problems:
+                print(problem, file=sys.stderr)
+            return 1
+        if not cells:
+            print(f"{args.artifact}: no cells; was the artifact written by run.py --json?",
+                  file=sys.stderr)
+            return 1
+        resolved[state] = cells
 
     if args.json_out:
         payload = {"model": artifact.get("model"), "res": artifact.get("res"),
-                   "cells": cells, "overrides": sum(len(c.get("cells") or {})
-                                                     for c in [load_overrides(args.overrides).get(args.block_id) or {}])}
+                   "cells": {state: cells for state, cells in resolved.items()} if len(resolved) > 1
+                            else resolved[states[0]],
+                   "states": [s for s in resolved if s]} if len(resolved) > 1 else {"model": artifact.get("model"),
+                   "res": artifact.get("res"), "cells": resolved[states[0]]}
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
         args.json_out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
                                  encoding="utf-8", newline="\n")
 
-    for cell in sorted(cells):
-        print(f"\n=== cell {cell} ({len(cells[cell])} box) ===")
-        print(to_java(cells[cell]))
+    for state, cells in resolved.items():
+        if state:
+            print(f"\n=== state {state} ===")
+        for cell in sorted(cells):
+            print(f"\n--- cell {cell} ({len(cells[cell])} box) ---")
+            print(to_java(cells[cell]))
     return 0
 
 

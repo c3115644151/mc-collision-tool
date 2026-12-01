@@ -1,0 +1,818 @@
+#!/usr/bin/env python3
+"""Turn a block model into the quads a browser can draw, plus one atlas image.
+
+The tuner needs the model as geometry, not as a picture: three orthographic renders let you look at
+a piece but not orbit it or drag a box around. The job is (a) merge the parent chain, (b) pack the
+textures into one shelf-packed atlas, (c) emit four corners and four uvs per face exactly the way
+net/minecraft/client/renderer/FaceInfo.java and CuboidRotation order them, with the shading factor
+Minecraft would use.
+
+Three things this file must get right, because a plausible approximation looks like a broken mod
+rather than a wrong viewer: corner order (a mirrored quad flips the uv), the uv quadrant shift
+(rotation=90 moves which corner is "first"), and animation frames (a 64x576 strip is nine frames,
+not one square).
+"""
+from __future__ import annotations
+
+import io
+import json
+import math
+import re
+from pathlib import Path
+
+from PIL import Image
+
+import project_paths
+from normalize_item_icons import resolve_texture
+from project_paths import ROOT
+
+TILE = 16.0
+MAX_CELL = 512      # one texture may occupy this much of the atlas before it is scaled down
+ATLAS_MAX = 4096    # the atlas never grows past this; shelf packing stops adding shelves
+CELL_CENTER = (8.0, 8.0, 8.0)
+
+# Minecraft's own face brightness (net/minecraft/client/renderer/LevelRenderer.getLightColor offsets,
+# read back from the shipped game): north/south 0.40, west 0.60, east 0.65, up/down 1.00.
+FACE_SHADE = {"north": 0.4, "south": 0.4, "west": 0.6, "east": 0.65, "up": 1.0, "down": 1.0}
+
+# Four corners per face in FaceInfo order (counter-clockwise seen from outside).
+FACE_CORNERS = {
+    "north": (("x1", "y1", "z0"), ("x1", "y0", "z0"), ("x0", "y0", "z0"), ("x0", "y1", "z0")),
+    "south": (("x0", "y1", "z1"), ("x0", "y0", "z1"), ("x1", "y0", "z1"), ("x1", "y1", "z1")),
+    "west": (("x0", "y1", "z0"), ("x0", "y0", "z0"), ("x0", "y0", "z1"), ("x0", "y1", "z1")),
+    "east": (("x1", "y1", "z1"), ("x1", "y0", "z1"), ("x1", "y0", "z0"), ("x1", "y1", "z0")),
+    "up": (("x0", "y1", "z0"), ("x0", "y1", "z1"), ("x1", "y1", "z1"), ("x1", "y1", "z0")),
+    "down": (("x0", "y0", "z1"), ("x0", "y0", "z0"), ("x1", "y0", "z0"), ("x1", "y0", "z1")),
+}
+
+CELL_PROPS = ("layer", "column", "row")
+_GEOMETRY: dict[str, tuple] = {}
+
+
+def _model_file(namespace: str, relative: str) -> Path | None:
+    if namespace == "minecraft":
+        # Vanilla models are not copied into src/main/resources; NeoGradle unpacks them.
+        neo = ROOT / "build" / "neoForm"
+        if neo.is_dir():
+            for step in sorted(neo.iterdir()):
+                candidate = (step / "steps" / "transformSource" / "transformed"
+                             / "assets" / "minecraft" / "models" / f"{relative}.json")
+                if candidate.is_file():
+                    return candidate
+        return None
+    candidate = ROOT / "src/main/resources/assets" / namespace / "models" / f"{relative}.json"
+    return candidate if candidate.is_file() else None
+
+
+def load_model(model_id: str) -> dict:
+    """Merge the parent chain: elements and textures inherit, the child wins."""
+    namespace, separator, relative = model_id.partition(":")
+    if not separator:
+        namespace, relative = project_paths.mod_id(), model_id
+    candidates = [relative] if "/" in relative else [f"block/{relative}", f"item/{relative}"]
+    path = next((found for found in (_model_file(namespace, rel) for rel in candidates) if found), None)
+    if path is None:
+        return {"textures": {}, "elements": None, "display": {}, "missing": True, "model": model_id}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    parent = data.get("parent")
+    base: dict = {"textures": {}, "elements": None, "display": {}}
+    if parent and "/" in parent:
+        base = load_model(parent)
+    elif parent:
+        base = load_model(f"{namespace}:{parent}")
+    merged = dict(base)
+    merged["textures"] = {**(base.get("textures") or {}), **(data.get("textures") or {})}
+    if data.get("elements") is not None:
+        merged["elements"] = data["elements"]
+    merged["display"] = {**(base.get("display") or {}), **(data.get("display") or {})}
+    if data.get("loader"):
+        merged["loader"] = data["loader"]
+    for key in ("model", "mtl_override", "automatic_culling", "shade_quads", "flip_v"):
+        if key in data:
+            merged[key] = data[key]
+    return merged
+
+
+def resolve_ref(textures: dict, ref: str, depth: int = 0) -> str | None:
+    if depth > 8:
+        return None
+    value = (textures or {}).get(ref, ref)
+    if isinstance(value, str) and value.startswith("#"):
+        return resolve_ref(textures, value[1:], depth + 1)
+    return value if isinstance(value, str) else None
+
+
+def frame_zero(image: Image.Image) -> Image.Image:
+    """Crop the first frame out of an animation strip.
+
+    A .mcmeta animation stacks square frames down the png (64x576 = nine 64x64 frames). Sampling the
+    whole strip is why fire and clock dials render as noise: the atlas cell would squeeze nine
+    frames into one square. Frame 0 is what a static preview should show.
+    """
+    width, height = image.size
+    if height > width and width > 0:
+        frame = width
+        if height % frame == 0:
+            return image.crop((0, 0, frame, frame))
+    return image
+
+
+def texture_image(path: Path) -> Image.Image:
+    image = Image.open(path).convert("RGBA")
+    meta = path.with_suffix(".png.mcmeta")
+    if not meta.is_file():
+        alt = Path(str(path) + ".mcmeta")
+        meta = alt if alt.is_file() else meta
+    return frame_zero(image)
+
+
+def element_refs(elements: list, textures: dict) -> list[str]:
+    refs: list[str] = []
+    for element in elements or []:
+        for face in (element.get("faces") or {}).values():
+            ref = resolve_ref(textures, face.get("texture", ""))
+            if ref and ref not in refs:
+                refs.append(ref)
+    return refs
+
+
+def atlas_for_refs(refs: list[str]) -> tuple[Image.Image | None, dict, tuple[int, int]]:
+    """Shelf-pack textures, each cell keeping its own aspect ratio.
+
+    Cells are not square and not uniform: a 32x16 plank and a 16x16 frame both need their own
+    pixels, and uv is expressed in the 0..16 space regardless, so the mapping goes through the
+    packed rectangle instead of a shared cell size. There is no texture-count ceiling either -- a
+    twelve-element board with twelve distinct textures used to lose faces past the eighth.
+    """
+    images = []
+    for ref in refs:
+        path = resolve_texture(ROOT, ref)
+        if path is None or not Path(path).is_file():
+            continue
+        try:
+            images.append((ref, texture_image(Path(path))))
+        except Exception:
+            continue
+    if not images:
+        return None, {}, (0, 0)
+    sized = []
+    for ref, image in images:
+        width, height = image.size
+        scale = min(1.0, MAX_CELL / max(width, height, 1))
+        if scale < 1.0:
+            image = image.resize((max(1, int(width * scale)), max(1, int(height * scale))), Image.NEAREST)
+        sized.append((ref, image))
+    placements: dict[str, tuple[int, int, int, int]] = {}
+    x = 0
+    y = 0
+    shelf = 0
+    width_total = 0
+    for ref, image in sized:
+        if x + image.width > ATLAS_MAX:
+            x = 0
+            y += shelf
+            shelf = 0
+        placements[ref] = (x, y, image.width, image.height)
+        x += image.width
+        width_total = max(width_total, x)
+        shelf = max(shelf, image.height)
+    height_total = y + shelf
+    atlas = Image.new("RGBA", (max(1, width_total), max(1, height_total)), (0, 0, 0, 0))
+    for ref, image in sized:
+        px, py, _, _ = placements[ref]
+        atlas.alpha_composite(image, (px, py))
+    return atlas, placements, atlas.size
+
+
+def atlas_for(model: dict) -> tuple[Image.Image | None, dict, tuple[int, int]]:
+    refs = element_refs(model.get("elements") or [], model.get("textures") or {})
+    return atlas_for_refs(refs)
+
+
+def quad_positions(element: dict, face: str) -> list[list[float]] | None:
+    """Four corners in block space (0..16), in FaceInfo order."""
+    order = FACE_CORNERS.get(face)
+    if order is None:
+        return None
+    x0, y0, z0 = element.get("from", (0, 0, 0))
+    x1, y1, z1 = element.get("to", (16, 16, 16))
+    values = {"x0": x0, "x1": x1, "y0": y0, "y1": y1, "z0": z0, "z1": z1}
+    return [[float(values[axis]) for axis in corner] for corner in order]
+
+
+def _rodrigues(axis: tuple[float, float, float], radians: float) -> list[list[float]]:
+    x, y, z = axis
+    length = math.sqrt(x * x + y * y + z * z) or 1.0
+    x, y, z = x / length, y / length, z / length
+    c, s = math.cos(radians), math.sin(radians)
+    t = 1 - c
+    return [[t * x * x + c, t * x * y - s * z, t * x * z + s * y],
+            [t * x * y + s * z, t * y * y + c, t * y * z - s * x],
+            [t * x * z - s * y, t * y * z + s * x, t * z * z + c]]
+
+
+def _matmul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def element_matrix(rotation: dict | None) -> list[list[float]] | None:
+    """CuboidRotation: one axis+angle, or Euler x/y/z, optionally rescaled to stay inside the box."""
+    if not rotation:
+        return None
+    matrix = None
+    if rotation.get("axis") and rotation.get("angle") is not None:
+        axis = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}[rotation["axis"]]
+        matrix = _rodrigues(axis, math.radians(float(rotation["angle"])))
+    else:
+        if rotation.get("x"):
+            matrix = _rodrigues((1.0, 0.0, 0.0), math.radians(float(rotation["x"])))
+        if rotation.get("y"):
+            ry = _rodrigues((0.0, 1.0, 0.0), math.radians(float(rotation["y"])))
+            matrix = ry if matrix is None else _matmul(ry, matrix)
+        if rotation.get("z"):
+            rz = _rodrigues((0.0, 0.0, 1.0), math.radians(float(rotation["z"])))
+            matrix = rz if matrix is None else _matmul(rz, matrix)
+    if matrix is not None and rotation.get("rescale"):
+        # 26.1 的 DEFAULT_RESCALE 是 false，只有显式 rescale 才动尺寸。转动平面里的最大分量决定
+        # 拉伸：绕 x 转 45° 时 y/z 只剩 cos45，放大 1/cos45 让角点回到原位，而不是整行除 1.0。
+        scale = max((abs(matrix[i][j]) for i in range(3) for j in range(3) if i != j), default=1.0)
+        if 0.0 < scale < 1.0:
+            matrix = [[value / scale for value in row] for row in matrix]
+    return matrix
+
+
+def rotate_corners(points: list[list[float]], rotation: dict | None) -> list[list[float]]:
+    matrix = element_matrix(rotation)
+    if matrix is None:
+        return points
+    origin = rotation.get("origin") or (8, 8, 8)
+    return [apply_matrix(matrix, list(point), origin) for point in points]
+
+
+def uv_corners(face_data: dict, rect: tuple[int, int, int, int], atlas: tuple[int, int]) -> list[list[float]]:
+    """CuboidFace.UVs + Quadrant shift, mapped into the texture's packed rectangle."""
+    u1, v1, u2, v2 = face_data.get("uv", [0, 0, 16, 16])
+    shift = int((face_data.get("rotation") or 0) // 90) % 4
+    px, py, w, h = rect
+    aw, ah = atlas
+    low_u, high_u = min(u1, u2), max(u1, u2)
+    low_v, high_v = min(v1, v2), max(v1, v2)
+
+    def vertex(index: int) -> list[float]:
+        shifted = (index + shift) % 4
+        u = low_u if shifted in (0, 1) else high_u
+        v = low_v if shifted in (0, 3) else high_v
+        u = min(1.0, max(0.0, u / TILE))
+        v = min(1.0, max(0.0, v / TILE))
+        return [(px + u * w) / aw, (py + v * h) / ah]
+
+    return [vertex(index) for index in range(4)]
+
+
+def apply_matrix(matrix: list[list[float]], point: list[float], origin: tuple, sign: int = 1) -> list[float]:
+    delta = [point[i] - origin[i] for i in range(3)]
+    return [origin[i] + sign * sum(matrix[i][j] * delta[j] for j in range(3)) for i in range(3)]
+
+
+def variant_matrix(x_deg: float, y_deg: float) -> list[list[float]] | None:
+    """The blockstate's per-variant "x"/"y" rotation, about the block centre as FaceBakery does."""
+    if not (x_deg or y_deg):
+        return None
+    matrix = None
+    if y_deg:
+        matrix = _rodrigues((0.0, 1.0, 0.0), math.radians(y_deg))
+    if x_deg:
+        rx = _rodrigues((1.0, 0.0, 0.0), math.radians(x_deg))
+        matrix = rx if matrix is None else _matmul(rx, matrix)
+    return matrix
+
+
+def is_flat(element: dict) -> bool:
+    """A zero-thickness element: a plane, not a box.
+
+    Planes (mirror glass, decals, single-sided leaves) need to be visible from both sides, but
+    drawing every quad double-sided makes a closed box's underside paint over its top face. So only
+    planes get a reversed twin.
+    """
+    x0, y0, z0 = element.get("from", [0, 0, 0])
+    x1, y1, z1 = element.get("to", [16, 16, 16])
+    return min(abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)) < 1e-4
+
+
+def quads_for(elements: list, textures: dict, rects: dict, atlas_size: tuple[int, int],
+              matrix: list[list[float]] | None = None) -> list[dict]:
+    quads = []
+    for element in elements or []:
+        shade = element.get("shade", True)
+        rotation = element.get("rotation")
+        flat = is_flat(element)
+        for face, face_data in (element.get("faces") or {}).items():
+            if face not in FACE_CORNERS:
+                continue
+            ref = resolve_ref(textures, face_data.get("texture", ""))
+            if ref is None or ref not in rects:
+                continue
+            positions = quad_positions(element, face)
+            if not positions:
+                continue
+            positions = rotate_corners(positions, rotation)
+            if matrix is not None:
+                positions = [apply_matrix(matrix, point, CELL_CENTER) for point in positions]
+            uv = uv_corners(face_data, rects[ref], atlas_size)
+            factor = FACE_SHADE[face] if shade else 1.0
+            quads.append({"pos": positions, "uv": uv, "shade": factor})
+            if flat:
+                quads.append({"pos": list(reversed(positions)), "uv": list(reversed(uv)), "shade": factor})
+    return quads
+
+
+def build_mesh(model_id: str) -> dict:
+    """One model file: the fallback when a block has no blockstate to assemble."""
+    model = load_model(model_id)
+    if model.get("loader"):
+        return {"model": model_id, "quads": [], "obj": True, "loader": model["loader"],
+                "atlas": None, "rects": {}, "atlasSize": (0, 0)}
+    refs = element_refs(model.get("elements") or [], model.get("textures") or {})
+    atlas, rects, atlas_size = atlas_for_refs(refs)
+    quads = quads_for(model.get("elements") or [], model.get("textures") or {}, rects, atlas_size)
+    return {"model": model_id, "quads": quads, "atlas": atlas, "rects": rects,
+            "atlasSize": atlas_size, "obj": False}
+
+
+def cell_offset(model_id: str) -> tuple[float, float, float]:
+    """Where a per-cell model sits inside the assembled piece, read off its own name; None when absolute.
+
+    Multi-cell blockstates name one model per cell: piano_l1_c2 is layer 1 (up y), column 2 (along
+    x); bulletin_board_l0_c0_r1 is row 1 (along z) of a 3x3 board. A model without a cell suffix is
+    the whole piece authored in absolute coordinates (a wishing well is 3 blocks wide), and moving
+    it by a guessed cell tears it apart -- so that case returns None instead of (0, 0, 0).
+    """
+    name = model_id.split(":")[-1].split("/")[-1]
+    if not re.search(r"_[lcr]\d+", name):
+        return None      # 没有格子后缀 = 整件模型（绝对坐标），不能按格子平移
+    layer = re.search(r"_l(\d+)", name)
+    column = re.search(r"_c(\d+)", name)
+    row = re.search(r"_r(\d+)", name)
+    # DecorativeStructureBlock 的约定（tools/collision/multiblock.py:175 cell_property_map）：
+    # LAYER 是竖直轴（y）、COLUMN 是 x、ROW 是 z。把 row 也算到 y 上，三层格子就会叠成一团。
+    # 预览用的格子坐标：x=column、y=layer、z=row 各乘一格。它和页面抬碰撞盒的 cellOrigin 必须同一套，
+    # 否则网格与红盒会错开一格；世界里的锚点偏移由方块本身负责，不在这里补。
+    x = float(int(column.group(1)) * 16) if column else 0.0
+    y = float(int(layer.group(1)) * 16) if layer else 0.0
+    z = float(int(row.group(1)) * 16) if row else 0.0
+    return (x, y, z)
+
+
+def variant_props(key: str) -> dict[str, str]:
+    props = {}
+    for part in key.split(","):
+        name, _, value = part.partition("=")
+        if name:
+            props[name] = value
+    return props
+
+
+def representative_props(keys: list[dict]) -> dict[str, str]:
+    """One value per property that is a *choice*, and none for properties that describe cells.
+
+    A camp book has six poses, a tea pot three cup counts, and drawing every variant at once is
+    what turned them into a pile of overlapping models. Cells are different: a piano's layers and
+    columns are all real, so those keep every value.
+    """
+    chosen: dict[str, str] = {}
+    for props in keys:
+        for name, value in props.items():
+            if name in CELL_PROPS:
+                continue
+            chosen.setdefault(name, value)
+    if any(props.get("facing") == "north" for props in keys):
+        chosen["facing"] = "north"
+    return chosen
+
+
+def variant_states(block_id: str) -> list[str]:
+    """The blockstate's own state keys, in file order, so a variant can be chosen by name.
+
+    Multipart blocks list parts rather than states; they get a single key because their
+    conditional parts describe one standing piece, not alternative looks.
+    """
+    path = project_paths.assets_root() / "blockstates" / f"{block_id.split(':')[-1]}.json"
+    if not path.is_file():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    variants = data.get("variants") or {}
+    if variants:
+        return list(variants)
+    return ["默认"]
+
+
+def model_geometry(model_id: str) -> tuple:
+    """A model's silhouette, rounded — same numbers means the same look, whatever the texture.
+
+    Deliberately does not build the atlas: this runs once per state while the block index loads,
+    and packing textures there made the list take fourteen seconds.
+    """
+    if model_id in _GEOMETRY:
+        return _GEOMETRY[model_id]
+    try:
+        model = load_model(model_id)
+        if model.get("loader") or not model.get("elements"):
+            _GEOMETRY[model_id] = ()
+            return ()
+        points = []
+        for element in model["elements"]:
+            for face in FACE_CORNERS:
+                if face not in (element.get("faces") or {}):
+                    continue
+                corners = quad_positions(element, face)
+                if corners:
+                    points.extend(rotate_corners(corners, element.get("rotation")))
+        signature = tuple(sorted(tuple(round(value, 2) for value in point) for point in points))
+    except Exception:
+        signature = ()
+    _GEOMETRY[model_id] = signature
+    return signature
+
+
+def shape_key(state: str) -> tuple:
+    """Variants are looks, not states: what counts is geometry, checked by the caller.
+
+    layer/column/row pick a cell and facing spins the piece -- neither is a look. Numeric
+    properties are NOT dropped here either: a camp book's count=3 is another model with another
+    silhouette, and only the geometry signature decides whether two states look the same.
+    """
+    return ()
+
+
+def shape_variants(block_id: str) -> list[dict]:
+    """One entry per distinct look: identical silhouettes merge, cell selectors and facing never split.
+
+    Variants blocks are grouped by geometry; multipart blocks (a coin pile's 964 conditional parts)
+    become one variant per distinct model, because there is no state key to pick them by otherwise.
+    """
+    data = blockstate(block_id)
+    if not data["variants"] and data["multipart"]:
+        return _multipart_variants(block_id, data["multipart"])
+    states = variant_states(block_id)
+    if len(states) <= 1:
+        return [{"state": states[0] if states else "默认", "label": "默认", "states": states or ["默认"]}]
+    groups: dict[tuple, dict] = {}
+    for state in states:
+        signature = tuple((model_geometry(model), round(x_deg, 2))
+                          for model, x_deg, _y, _layer in blockstate_parts(block_id, state))
+        entry = groups.get(signature)
+        if entry is None:
+            groups[signature] = {"state": state, "states": [state], "changed": variant_props(state)}
+        else:
+            entry["states"].append(state)
+    return _label_groups(list(groups.values()))
+
+
+def _multipart_variants(block_id: str, parts: list) -> list[dict]:
+    groups: dict[tuple, dict] = {}
+    for props, value in parts:
+        entries = value if isinstance(value, list) else [value]
+        for entry in entries:
+            if not isinstance(entry, dict) or "model" not in entry:
+                continue
+            # 按模型文件分组而不是按几何：金银铜堆形状相同、贴图不同，几何合并会把三种钱币并成一行。
+            signature = (entry["model"], round(float(entry.get("x", 0)), 2), round(float(entry.get("y", 0)), 2))
+            state = ",".join(f"{name}={props[name]}" for name in sorted(props))
+            if signature in groups:
+                groups[signature]["states"].append(state)
+                continue
+            groups[signature] = {"state": state, "states": [state], "changed": dict(props)}
+    return sorted(_label_groups(list(groups.values())),
+                  key=lambda group: (group["label"], group["state"]))
+
+
+def _label_groups(ordered: list) -> list:
+    def label_of(entry: dict, keep_numbers: bool) -> str:
+        parts = []
+        for name in sorted(entry["changed"]):
+            values = sorted({variant_props(state).get(name, "") for state in entry["states"]})
+            if name == "facing":
+                continue
+            if all(value.isdigit() for value in values) and not keep_numbers:
+                continue
+            parts.append(name + "=" + "/".join(values))
+        return ",".join(parts) or "默认"
+
+    base = [label_of(entry, keep_numbers=False) for entry in ordered]
+    counts = {label: base.count(label) for label in set(base)}
+    for entry, label in zip(ordered, base):
+        entry["label"] = label_of(entry, keep_numbers=True) if counts[label] > 1 else label
+        entry["count"] = len(entry["states"])
+    seen: dict[str, int] = {}
+    for entry in ordered:
+        label = entry["label"]
+        seen[label] = seen.get(label, 0) + 1
+        if seen[label] > 1:
+            entry["label"] = f"{label} · {seen[label]}"
+    return ordered
+
+
+_BLOCKSTATE: dict[str, dict] = {}
+_PARTS: dict[tuple, list] = {}
+
+
+def blockstate(block_id: str) -> dict:
+    """One blockstate file, parsed once: variants with pre-parsed props, plus multipart parts.
+
+    The index asks every block for its shape groups; re-parsing 108 variant keys per state made the
+    list take seconds. Props are parsed here, once per file.
+    """
+    name = block_id.split(":")[-1]
+    if name in _BLOCKSTATE:
+        return _BLOCKSTATE[name]
+    path = project_paths.assets_root() / "blockstates" / f"{name}.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    variants = [(variant_props(key), value) for key, value in (data.get("variants") or {}).items()]
+    multipart = []
+    for part in data.get("multipart") or []:
+        when = part.get("when") or {}
+        if any(isinstance(value, list) for value in when.values()):
+            continue
+        props = {prop: str(value) for prop, value in when.items() if not isinstance(value, bool)}
+        multipart.append((props, part.get("apply")))
+    entry = {"variants": variants, "multipart": multipart, "exists": bool(data)}
+    _BLOCKSTATE[name] = entry
+    return entry
+
+
+def blockstate_parts(block_id: str, state: str | None = None) -> list[tuple[str, float, float, float | None]]:
+    """The parts the chosen state draws: variants pick one look, multipart picks every matching part.
+
+    Multipart conditions are evaluated, not ignored: a coin pile lists 964 conditional parts covering
+    every coin type, style and stage, and drawing them all put six piles on top of each other. The
+    selected properties come from the state key when one is given, otherwise from one representative
+    value per property.
+    """
+    cache_key = (block_id, state)
+    if cache_key in _PARTS:
+        return _PARTS[cache_key]
+    data = blockstate(block_id)
+    raw: list[tuple[str, float, float, float | None]] = []
+
+    def add(entry, props: dict) -> None:
+        if isinstance(entry, list):
+            for item in entry:
+                add(item, props)
+            return
+        if not isinstance(entry, dict) or "model" not in entry:
+            return
+        layer = props.get("layer")
+        raw.append((entry["model"], float(entry.get("x", 0)), float(entry.get("y", 0)),
+                    float(layer) if layer not in (None, "") else None))
+
+    variants = data["variants"]
+    if variants:
+        chosen: dict[str, str] | None = None
+        if state:
+            props = variant_props(state)
+            # 一个状态指的是“这件家具现在长什么样”，不是“只画这一格，也不是这一面”。
+            chosen = {name: value for name, value in props.items()
+                      if name not in CELL_PROPS and name != "facing"}
+            if not any(all(props.get(name) == wanted for name, wanted in chosen.items())
+                       for props, _value in variants):
+                chosen = None
+        if chosen is None:
+            chosen = representative_props([props for props, _value in variants])
+        for props, value in variants:
+            if all(props.get(name) in (None, wanted) for name, wanted in chosen.items()):
+                add(value, props)
+    elif data["multipart"]:
+        chosen = None
+        if state:
+            chosen = {name: value for name, value in variant_props(state).items()}
+        if chosen is None:
+            chosen = representative_multipart(data["multipart"])
+        for props, value in data["multipart"]:
+            if multipart_matches(props, chosen):
+                add(value, props)
+    # 同一格/同一件在多条变体与多个朝向下重复出现：同一个模型只保留一次，朝向取原始那一条。
+    picked: dict[str, tuple[str, float, float, float | None]] = {}
+    for item in raw:
+        model, x_deg, y_deg, layer = item
+        current = picked.get(model)
+        if current is None or abs(y_deg) < abs(current[2]):
+            picked[model] = item
+    result = list(picked.values())
+    _PARTS[cache_key] = result
+    return result
+
+
+def multipart_matches(props: dict, chosen: dict) -> bool:
+    """Does a multipart condition apply, given one value per property?"""
+    for name, value in props.items():
+        wanted = chosen.get(name)
+        if wanted is None:
+            continue
+        if value != wanted:
+            return False
+    return True
+
+
+def representative_multipart(parts: list) -> dict:
+    """One value per property so exactly the parts of one look match.
+
+    Coin piles carry style, composition, stage, packed and pouch; refusing to choose means every
+    combination matches and every model is drawn at once. The default look is the part with the most
+    geometry -- a coin pile's stage 0 model is empty, so "first entry" would open a blank viewport.
+    """
+    best: dict | None = None
+    best_size = -1
+    unpacked = [props for props, _value in parts if props.get("packed") == "false"]
+    for props, value in parts:
+        # 钱堆有两种形态：散堆（packed=false）与打包（pouch）。默认看散堆，否则一开就是钱袋。
+        if unpacked and props.get("packed") != "false":
+            continue
+        entries = value if isinstance(value, list) else [value]
+        size = 0
+        for entry in entries:
+            if isinstance(entry, dict) and entry.get("model"):
+                try:
+                    size += len(load_model(entry["model"]).get("elements") or [])
+                except Exception:
+                    continue
+        if size > best_size:
+            best, best_size = dict(props), size
+    if best is None:
+        return {}
+    chosen: dict[str, str] = {}
+    for props, _value in parts:
+        for name, value in props.items():
+            chosen.setdefault(name, best.get(name, value))
+    return chosen
+
+
+
+
+
+
+def part_bbox(elements: list) -> tuple[tuple[float, float, float], tuple[float, float, float]] | None:
+    lo = [1e9, 1e9, 1e9]
+    hi = [-1e9, -1e9, -1e9]
+    found = False
+    for element in elements or []:
+        origin = (element.get("rotation") or {}).get("origin") or (8, 8, 8)
+        x0, y0, z0 = element.get("from", (0, 0, 0))
+        x1, y1, z1 = element.get("to", (16, 16, 16))
+        corners = [[x0, y0, z0], [x1, y0, z0], [x0, y1, z0], [x1, y1, z0],
+                   [x0, y0, z1], [x1, y0, z1], [x0, y1, z1], [x1, y1, z1]]
+        for point in rotate_corners(corners, element.get("rotation")):
+            for i in range(3):
+                lo[i] = min(lo[i], point[i])
+                hi[i] = max(hi[i], point[i])
+        found = True
+    if not found:
+        return None
+    return (tuple(lo), tuple(hi))
+
+
+def fits_one_cell(elements: list) -> bool:
+    """True when the part is drawn inside its own 16x16x16 cell.
+
+    This is a hint only: placement follows the model name's _l/_c/_r suffix, because a bulletin
+    board's eaves legitimately stick out of their own cell while a wishing well is one absolute
+    3x3x3 model that must not move at all.
+    """
+    box = part_bbox(elements)
+    if box is None:
+        return True
+    lo, hi = box
+    return all(lo[i] > -1.0 and hi[i] < 17.0 for i in range(3))
+
+
+def obj_quads(model: dict, rects: dict, atlas_size: tuple[int, int]) -> list[dict]:
+    """Parse the .obj a neoforge:obj model points at, as quads in block space."""
+    if not model.get("loader") or not rects:
+        return []
+    source = model.get("model") or ""
+    namespace, separator, relative = source.partition(":")
+    if not separator:
+        namespace, relative = project_paths.mod_id(), source
+    path = ROOT / "src/main/resources/assets" / namespace / relative
+    if not path.is_file():
+        return []
+    px, py, w, h = next(iter(rects.values()))
+    aw, ah = atlas_size
+    verts: list[list[float]] = []
+    uvs: list[list[float]] = []
+    faces: list[list[tuple[int, int]]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if not parts:
+            continue
+        if parts[0] == "v" and len(parts) >= 4:
+            verts.append([float(parts[1]), float(parts[2]), float(parts[3])])
+        elif parts[0] == "vt" and len(parts) >= 3:
+            uvs.append([float(parts[1]), float(parts[2])])
+        elif parts[0] == "f" and len(parts) >= 3:
+            corners = []
+            for token in parts[1:]:
+                bits = token.split("/")
+                vi = int(bits[0]) - 1
+                ti = int(bits[1]) - 1 if len(bits) > 1 and bits[1] else vi
+                corners.append((vi, ti))
+            faces.append(corners)
+    if not verts:
+        return []
+    biggest = max(abs(value) for point in verts for value in point)
+    scale = 16.0 if biggest <= 2.0 else 1.0
+    quads = []
+    for corners in faces:
+        polygon = [corners[0], *corners[1:]]
+        for index in range(1, len(polygon) - 1):
+            tri = [polygon[0], polygon[index], polygon[index + 1]]
+            positions = [[verts[vi][axis] * scale for axis in range(3)] for vi, _ti in tri]
+            uv = [[(px + (uvs[ti][0] if ti < len(uvs) else 0.0) * w) / aw,
+                   (py + (1.0 - (uvs[ti][1] if ti < len(uvs) else 0.0)) * h) / ah] for _vi, ti in tri]
+            quads.append({"pos": positions, "uv": uv, "shade": 1.0})
+    return quads
+
+
+def build_block_mesh(block_id: str, state: str | None = None) -> dict:
+    """Assemble every part of the blockstate: one piece, one atlas, cells where they belong."""
+    parts = blockstate_parts(block_id, state)
+    if not parts:
+        single = build_mesh(block_id)
+        single["parts"] = 0
+        return single
+    loaded = []
+    for model_id, x_deg, y_deg, _layer in parts:
+        model = load_model(model_id)
+        if model.get("missing"):
+            continue
+        loaded.append((model_id, model, x_deg, y_deg))
+    refs: list[str] = []
+    for model_id, model, _x, _y in loaded:
+        for ref in element_refs(model.get("elements") or [], model.get("textures") or {}):
+            if ref not in refs:
+                refs.append(ref)
+        if model.get("loader"):
+            for value in (model.get("textures") or {}).values():
+                resolved = resolve_ref(model.get("textures") or {}, value) if isinstance(value, str) else None
+                if resolved and resolved not in refs:
+                    refs.append(resolved)
+    atlas, rects, atlas_size = atlas_for_refs(refs)
+    quads: list[dict] = []
+    for model_id, model, x_deg, y_deg in loaded:
+        elements = model.get("elements") or []
+        matrix = variant_matrix(x_deg, y_deg)
+        offset = cell_offset(model_id) or (0.0, 0.0, 0.0)
+        if model.get("loader"):
+            produced = obj_quads(model, rects, atlas_size)
+            movable = False
+        else:
+            # 有没有格子后缀决定它是不是“一件里的某格”：名字带后缀的按格平移；整件绝对坐标的不动。
+            # 不能用 bbox 判断——告示板的檐口本来就故意伸出自己那一格（z -1.7..17.7）。
+            movable = cell_offset(model_id) is not None
+            produced = quads_for(elements, model.get("textures") or {}, rects, atlas_size, matrix)
+        for quad in produced:
+            if matrix is not None:
+                quad["pos"] = [apply_matrix(matrix, point, CELL_CENTER) for point in quad["pos"]]
+            if movable and any(offset):
+                quad["pos"] = [[point[0] + offset[0], point[1] + offset[1], point[2] + offset[2]]
+                               for point in quad["pos"]]
+            quads.append(quad)
+    if not quads:
+        single = build_mesh(block_id)
+        single["parts"] = 0
+        return single
+    return {"model": block_id, "quads": quads, "atlas": atlas, "rects": rects,
+            "atlasSize": atlas_size, "parts": len(loaded), "obj": any(
+                model.get("loader") for _id, model, _x, _y in loaded)}
+
+
+def atlas_png(mesh: dict) -> bytes | None:
+    """The PNG bytes of a built mesh's atlas, for the browser to upload as one texture."""
+    atlas = (mesh or {}).get("atlas")
+    if atlas is None:
+        return None
+    buffer = io.BytesIO()
+    atlas.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def atlas_image_for_block(block_id: str, state: str | None = None) -> Image.Image | None:
+    """The assembled piece's atlas as a PIL image (mesh_icon rasterises through it)."""
+    return build_block_mesh(block_id, state).get("atlas")
+
+
+def atlas_png_for_block(block_id: str, state: str | None = None) -> bytes | None:
+    return atlas_png(build_block_mesh(block_id, state))
+
+
+def main() -> int:
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("model", help="model id, e.g. namespace:block/name")
+    args = parser.parse_args()
+    mesh = build_mesh(args.model)
+    print(f"{args.model}: {len(mesh['quads'])} quads, atlas {mesh['atlasSize']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

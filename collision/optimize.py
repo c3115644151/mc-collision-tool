@@ -52,6 +52,32 @@ def calc_air(grid, origin, w, h, d, res, boxes):
     return (coll_vol - render_vol) / render_vol * 100
 
 
+def give_planes_thickness(boxes, res=16, minimum=1.0):
+    """Turn zero-thickness boxes into the thinnest solid a player can stand on.
+
+    面投影会为贴片模型产出平面：低=高。平面上没有体积，`apply_collision.boxes_are_sane` 也拒收
+    （要求 0 <= low < high <= 16），于是工件生成得出来、落地脚本却拒绝——这是工具内部的自相矛盾。
+    这里按 res 的一格（默认 1/16）把它撑开：贴边的向里撑，悬空的向两边各撑半格。
+    """
+    size = float(res)
+    thin = float(minimum) / size if float(minimum) >= 1 else float(minimum)
+    out = []
+    for box in boxes:
+        edges = [float(value) for value in box]
+        for axis in range(3):
+            low, high = edges[axis], edges[axis + 3]
+            if high - low > 1e-9:
+                continue
+            if low <= 1e-9:
+                edges[axis], edges[axis + 3] = 0.0, thin
+            elif low >= size - 1e-9:
+                edges[axis], edges[axis + 3] = size - thin, size
+            else:
+                edges[axis], edges[axis + 3] = low - thin / 2, high + thin / 2
+        out.append(tuple(round(min(max(value, 0.0), size), 6) for value in edges))
+    return out
+
+
 def solve_zero_exposure(cubes, res=16, seg_count=6, source=None):
     """默认求解: 基于纹理覆盖检测, 只对实际渲染结构做体素化生成碰撞箱。
 
@@ -90,7 +116,7 @@ def solve_zero_exposure(cubes, res=16, seg_count=6, source=None):
             boxes.extend(cands)
         else:
             boxes.append(a)   # 兜底: 面投影失败用 AABB
-    boxes = dedupe_boxes(boxes, res)
+    boxes = give_planes_thickness(dedupe_boxes(boxes, res), res)
     # 空气暴露率: 用体素化真几何 vs box 覆盖
     vg = VoxelGrid(res, tex_img=tex_img, tex_size=(tex_w, tex_h))
     grid, origin, (w, h, d) = vg.build_grid_np(cubes)

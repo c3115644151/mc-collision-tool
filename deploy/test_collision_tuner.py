@@ -18,7 +18,11 @@ from pathlib import Path
 
 from PIL import Image
 
-import collision_tuner as tuner
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import collision_tuner as tuner  # noqa: E402
 
 FACES = {face: {"uv": [0, 0, 16, 16], "texture": 0}
          for face in ("up", "down", "north", "south", "east", "west")}
@@ -181,5 +185,67 @@ class TunerTest(unittest.TestCase):
         self.assertEqual(self.overrides_data()["probe"]["note"], "slats must not block")
 
 
+class VariantOverrideTest(unittest.TestCase):
+    """A variant is its own look, so it gets its own boxes.
+
+    A tea pot with cups is not the empty pot: saving boxes for one state must not overwrite the
+    other, and the block payload must hand back the boxes of the state being looked at.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.overrides = Path(self.tmp.name) / "overrides.json"
+        self._saved = tuner.OVERRIDES
+        tuner.OVERRIDES = self.overrides
+        self.addCleanup(setattr, tuner, "OVERRIDES", self._saved)
+
+    def entry(self):
+        return json.loads(self.overrides.read_text(encoding="utf-8"))
+
+    def test_two_states_keep_their_own_cells(self):
+        tuner.save_cell("tea_pot", "0,0,0", [[0, 0, 0, 16, 8, 16]], state="facing=north,cup_count=0")
+        tuner.save_cell("tea_pot", "0,0,0", [[0, 0, 0, 16, 12, 16]], state="facing=north,cup_count=1")
+        entry = self.entry()
+        variants = entry["tea_pot"]["variants"]
+        self.assertIn("facing=north,cup_count=0", variants)
+        self.assertIn("facing=north,cup_count=1", variants)
+        self.assertEqual(variants["facing=north,cup_count=0"]["cells"]["0,0,0"], [[0, 0, 0, 16, 8, 16]])
+        self.assertEqual(variants["facing=north,cup_count=1"]["cells"]["0,0,0"], [[0, 0, 0, 16, 12, 16]])
+
+    def test_reset_drops_only_that_state(self):
+        tuner.save_cell("tea_pot", "0,0,0", [[0, 0, 0, 16, 8, 16]], state="facing=north,cup_count=0")
+        tuner.save_cell("tea_pot", "0,0,0", [[0, 0, 0, 16, 12, 16]], state="facing=north,cup_count=1")
+        tuner.reset_cell("tea_pot", None, state="facing=north,cup_count=1")
+        variants = self.entry()["tea_pot"]["variants"]
+        self.assertNotIn("facing=north,cup_count=1", variants)
+        self.assertIn("facing=north,cup_count=0", variants)
+
+    def test_payload_hands_back_the_state_it_was_asked_for(self):
+        tuner.save_cell("camp_book", "0,0,0", [[0, 0, 0, 16, 4, 16]], state="facing=north,pose=open,count=1")
+        payload = tuner.block_payload("camp_book", "facing=north,pose=open,count=1")
+        self.assertEqual(payload["state"], "facing=north,pose=open,count=1")
+        self.assertGreater(len(payload["states"]), 1)
+        self.assertIn("0,0,0", payload["overridden"])
+        other = tuner.block_payload("camp_book", "facing=north,pose=ground_single,count=1")
+        self.assertNotIn("0,0,0", other["overridden"])
+
+    def test_java_payload_points_at_the_real_constants(self):
+        """挡位是"指路"：调参没进方块类时，读者要能直接到那一行。"""
+        pay = tuner.java_payload("tea_pot")
+        self.assertEqual(pay["class"], "TeaPotBlock")
+        self.assertTrue(pay["file"].endswith("TeaPotBlock.java"), pay["file"])
+        names = {row["name"] for row in pay["lines"]}
+        for expected in ("SINGLE_POT", "COMBINED_POT", "COMBINED_LEFT_CUP", "COMBINED_RIGHT_CUP"):
+            self.assertIn(expected, names)
+        self.assertTrue(all(row["line"] > 0 for row in pay["lines"]))
+
+    def test_java_payload_without_a_class_is_empty_not_an_error(self):
+        pay = tuner.java_payload("no_such_block_anywhere")
+        self.assertEqual(pay["lines"], [])
+        self.assertIsNone(pay["file"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+

@@ -106,5 +106,39 @@ class CalcAirTest(unittest.TestCase):
                                reference_air(grid, (0, 0, 0), w, h, d, RES, boxes), places=9)
 
 
+class PlaneThicknessTest(unittest.TestCase):
+    """A flat part becomes the thinnest solid box: apply_collision refuses zero thickness."""
+
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "collision"))
+        import optimize
+        self.optimize = optimize
+
+    def test_a_plane_on_the_far_edge_grows_inwards(self):
+        box = self.optimize.give_planes_thickness([[2.0, 2.0, 16.0, 6.0, 6.0, 16.0]])[0]
+        self.assertEqual(box[5], 16.0, "贴边的面必须贴着边界，只向里长")
+        self.assertLess(box[5] - box[2], 0.07)
+        self.assertGreater(box[5] - box[2], 0.05)
+
+    def test_a_plane_on_the_near_edge_grows_inwards(self):
+        box = self.optimize.give_planes_thickness([[0.0, 4.0, 0.0, 0.0, 8.0, 3.0]])[0]
+        self.assertEqual(box[0], 0.0)
+        self.assertGreater(box[3], 0.05)
+
+    def test_a_plane_inside_grows_both_ways(self):
+        box = self.optimize.give_planes_thickness([[7.5, 4.0, 2.0, 7.5, 8.0, 9.0]])[0]
+        self.assertLess(box[0], 7.5)
+        self.assertGreater(box[3], 7.5)
+
+    def test_an_axis_already_thick_is_left_alone(self):
+        source = [1.0, 2.0, 3.0, 5.0, 6.0, 9.0]
+        self.assertEqual(self.optimize.give_planes_thickness([source])[0], tuple(source))
+
+    def test_nothing_escapes_the_block(self):
+        for box in self.optimize.give_planes_thickness([[-0.5, 0.0, 0.0, 0.0, 16.0, 16.0]]):
+            self.assertTrue(all(0.0 <= value <= 16.0 for value in box), box)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+

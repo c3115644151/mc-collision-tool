@@ -62,6 +62,53 @@ class CollisionOverrideTests(unittest.TestCase):
         self.assertIn("0.2500, 0.0000, 0.2500, 0.7500, 0.5000, 0.7500", java)
 
 
+    def test_a_variant_override_only_touches_its_own_state(self):
+        """Two states of one block get their own boxes; the block-wide entry stays the default."""
+        overrides = {"probe": {
+            "cells": {"0,0,0": [[0, 0, 0, 16, 8, 16]]},
+            "variants": {"facing=north,cup_count=1": {"cells": {"0,0,0": [[0, 0, 0, 16, 12, 16]]}},
+                         "facing=north,cup_count=2": {"cells": {"0,0,0": [[0, 0, 0, 16, 3, 16]]}}}}}
+        base, _ = apply_collision.resolve(ARTIFACT, "probe", overrides)
+        one, _ = apply_collision.resolve(ARTIFACT, "probe", overrides, "facing=north,cup_count=1")
+        two, _ = apply_collision.resolve(ARTIFACT, "probe", overrides, "facing=north,cup_count=2")
+        self.assertEqual(base["0,0,0"][0][4], 8)
+        self.assertEqual(one["0,0,0"][0][4], 12)
+        self.assertEqual(two["0,0,0"][0][4], 3)
+        self.assertEqual(apply_collision.variant_states(overrides, "probe"),
+                         ["facing=north,cup_count=1", "facing=north,cup_count=2"])
+
+
+    def test_diff_game_names_the_cells_that_disagree(self):
+        """--diff-game exists so a tuning nobody pasted into the block class is visible."""
+        cells = {"0,0,0": [[0, 0, 0, 16, 8, 16]]}
+        same = {"0,0,0": [[0, 0, 0, 16, 8, 16]]}
+        other = {"0,0,0": [[0, 0, 0, 16, 4, 16]]}
+        self.assertEqual(apply_collision.diff_game(cells, same), [])
+        lines = apply_collision.diff_game(cells, other, "facing=north")
+        self.assertEqual(len(lines), 1)
+        self.assertIn("facing=north cell 0,0,0", lines[0])
+        self.assertIn("tuned 1 box, game 1 box", lines[0])
+        self.assertEqual(len(apply_collision.diff_game(cells, {"0,1,0": [[0, 0, 0, 16, 1, 16]]})), 2)
+
+    def test_an_unreadable_game_shape_is_unknown_not_unsynced(self):
+        """dump 读不到盒子（动态形状）不等于调参没落地，不能报成未同步。"""
+        cells = {"0,0,0": [[0, 0, 0, 16, 8, 16]]}
+        self.assertEqual(apply_collision.diff_game(cells, {}), [])
+
+    def test_game_cells_reads_layers_as_cells(self):
+        import json
+        import tempfile
+
+        index = {"blocks": {"probe": {"layers": [[[0, 0, 0, 16, 8, 16]], [[0, 0, 0, 16, 4, 16]]],
+                                      "boxes": [[0, 0, 0, 16, 8, 16]]}}}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "shapes.json"
+            path.write_text(json.dumps(index), encoding="utf-8")
+            cells = apply_collision.game_cells("probe", None, path)
+        self.assertEqual(sorted(cells), ["0,0,0", "0,1,0"])
+        self.assertEqual(cells["0,1,0"][0][4], 4)
+
+
 class OverrideFileTests(unittest.TestCase):
     def test_missing_file_means_no_overrides(self):
         missing = Path(tempfile.gettempdir()) / "collision_overrides_does_not_exist.json"
@@ -74,6 +121,7 @@ class OverrideFileTests(unittest.TestCase):
         path.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
         with self.assertRaises(SystemExit):
             apply_collision.load_overrides(path)
+
 
 
 if __name__ == "__main__":
