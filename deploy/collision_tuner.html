@@ -1363,7 +1363,36 @@ async function main() {
   requestAnimationFrame(loop);
 }
 
-main();
+// 页面完全没起来时（脚本语法错误、旧缓存、浏览器拦了脚本），黑屏什么都不说，人只能猜。
+// 这里留一个哨兵：3 秒还没跑到这里就把原因写进页面，并把 window.onerror 抓到的那条带上。
+window.__studioBooted = true;
+main().catch((e) => {
+  const box = document.getElementById("bootfail");
+  if (box) { box.style.display = "block"; box.textContent = "启动失败：" + (e && e.message ? e.message : e); }
+});
+(function () {
+  const describe = (text) => {
+    let box = document.getElementById("bootfail");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "bootfail";
+      box.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99;padding:14px 18px;" +
+        "background:#3a1d1d;color:#ffd9d9;font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap";
+      document.body.appendChild(box);
+    }
+    box.style.display = "block";
+    box.textContent = text;
+  };
+  window.addEventListener("error", (ev) => {
+    if (window.__studioBooted) return;
+    describe("页面脚本报错：" + (ev.message || ev.type) + "\n" + (ev.filename || "") + ":" + (ev.lineno || 0));
+  });
+  setTimeout(() => {
+    if (window.__studioBooted) return;
+    describe("页面脚本没有跑起来（Ctrl+F5 强制刷新一次）。\n" +
+      "仍是这样就把这行连同浏览器版本发我：url=" + location.href);
+  }, 3000);
+})();
 </script>
 </body>
 </html>
