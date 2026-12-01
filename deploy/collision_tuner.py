@@ -885,11 +885,38 @@ class Handler(BaseHTTPRequestHandler):
         # 页面打不开时，第一条要分清的事是"请求有没有到服务端"。把每一行都写进日志，
         # 这样"黑屏"可以靠一次刷新在日志里出现/不出现来定性，而不是靠猜浏览器。
         if parsed.path not in ("/api/atlas", "/api/thumb"):
-            ua = (self.headers.get("User-Agent") or "")[:60]
-            print(f"GET {self.path} ua={ua}", file=sys.stderr, flush=True)
+            ua = (self.headers.get("User-Agent") or "")[:120]
+            # 标出"真人浏览器"和"无头测试"：排查时最需要区分这两种请求。
+            kind = "HEADLESS" if "Headless" in ua else ("EDGE" if "Edg/" in ua else "OTHER")
+            print(f"{time.strftime('%H:%M:%S')} {kind} GET {self.path} ua={ua}", file=sys.stderr, flush=True)
         try:
-            if parsed.path in ("/", "/index.html"):
+            if parsed.path == "/plain":
+                # 排查用：最小页面。它能看到而主页看不到，就说明浏览器没问题，是主页这边的事。
+                self._send(200, (
+                    "<!doctype html><meta charset='utf-8'><title>plain</title>"
+                    "<body style='margin:0;background:#123;color:#fff;font:24px monospace'>"
+                    "<div style='padding:24px;background:#c33'>PLAIN OK · 这个红块说明 HTML 渲染正常"
+                    "<div id='t' style='margin-top:10px;font-size:16px'>脚本…</div></div>"
+                    "<script>document.getElementById('t').textContent='脚本也跑了 · '+innerWidth+'x'+innerHeight+' dpr '+devicePixelRatio;</script>"
+                ).encode("utf-8"), "text/html; charset=utf-8")
+            elif parsed.path.startswith("/v/"):
+                # 排查用：同一份文档，按名字关掉一段。用于把"整页黑"缩到某一步。
+                skip = {part for part in parsed.path[3:].split(",") if part}
                 html = (DEPLOY / "collision_tuner.html").read_text(encoding="utf-8")
+                if "gl" in skip:
+                    html = html.replace(
+                        'const gl = $("gl").getContext("webgl", { antialias: true, alpha: false });',
+                        "const gl = null;   /* bisect: WebGL 关掉 */")
+                if "select" in skip:
+                    html = html.replace("if (first) await select(first.name);", "/* bisect: 不选默认方块 */")
+                if "mesh" in skip:
+                    html = html.replace("    buildGeometry();", "    /* bisect: 不上传几何 */")
+                self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
+            elif parsed.path in ("/", "/index.html", "/raw"):
+                html = (DEPLOY / "collision_tuner.html").read_text(encoding="utf-8")
+                if parsed.path == "/raw":
+                    # 排查用：同一份文档去掉脚本。能画出来就是脚本/画布的问题，画不出来就是样式或结构。
+                    html = re.sub(r"<script[\s\S]*?</script>", "", html)
                 self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
             elif parsed.path == "/api/blocks":
                 self._json(blocks_payload())

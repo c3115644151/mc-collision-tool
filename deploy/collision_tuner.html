@@ -714,7 +714,17 @@ $("btn-solve-top").onclick = solve;
 $("empty-close").onclick = () => { $("empty").style.display = "none"; };
 
 /* ── WebGL ── */
-const gl = $("gl").getContext("webgl", { antialias: true, alpha: false });
+// 创建上下文本身也可能失败（老显卡、驱动被禁、远程桌面）。这一步失败不该让整个页面跟着死：
+// 拿不到就把 gl 置空，画布什么都不画，界面上说明一句，其余功能照常。
+let gl = null;
+try {
+  gl = $("gl").getContext("webgl", { antialias: true, alpha: false });
+} catch (e) {
+  gl = null;
+}
+if (!gl) {
+  window.showNoGL = true;
+}
 let prog, meshBuf, tex, quadCount = 0, boxBuf = null, boxCount = 0, boxFaceBuf = null, boxFaceCount = 0,
   gridBuf = null, gridCount = 0, hoverBuf = null, hoverCount = 0, dimBuf = null, dimCount = 0,
   handleBuf = null, handleCount = 0;
@@ -1354,8 +1364,23 @@ function loop() {
 }
 
 async function main() {
-  initGL();
+  try {
+    initGL();
+  } catch (e) {
+    // 着色器/缓冲初始化出错：告诉人视口为什么空着，但继续把列表和检查器跑起来。
+    window.showBootFail && window.showBootFail("WebGL 初始化失败：" + (e && e.message ? e.message : e) +
+      "\n画布会留空，其余功能可用；也可以先试 edge --disable-gpu。");
+  }
   bindControls();
+  if (!gl) {
+    // 没有 WebGL 时画布永远空白，会被人当成"又黑屏了"。在这里放一张说明卡，明确是哪个原因。
+    const note = document.createElement("div");
+    note.style.cssText = "position:absolute;inset:0;display:grid;place-items:center;color:#8b97a6;" +
+      "font:13px/1.7 ui-monospace,monospace;text-align:center;padding:24px";
+    note.innerHTML = "这个浏览器拿不到 WebGL 上下文，3D 视口无法绘制。<br>" +
+      "左侧列表、碰撞盒数据、检查器都照常可用；要看模型请用 <b>edge --disable-gpu</b> 打开，或换一个浏览器。";
+    document.getElementById("stage").appendChild(note);
+  }
   try {
     const rows = await loadBlocks();
     const first = rows.find((b) => b.kind === "block" && !b.internal && !b.orphan) || rows[0];
@@ -1368,6 +1393,20 @@ async function main() {
 
 // 页面完全没起来时（脚本语法错误、旧缓存、浏览器拦了脚本），黑屏什么都不说，人只能猜。
 // 这里留一个哨兵：3 秒还没跑到这里就把原因写进页面，并把 window.onerror 抓到的那条带上。
+(function () {
+  window.showBootFail = (text) => {
+    let box = document.getElementById("bootfail");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "bootfail";
+      box.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99;padding:14px 18px;" +
+        "background:#3a1d1d;color:#ffd9d9;font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap";
+      document.body.appendChild(box);
+    }
+    box.style.display = "block";
+    box.textContent = text;
+  };
+})();
 window.__studioBooted = true;
 (function () {
   const probe = document.getElementById("probe");
@@ -1383,22 +1422,10 @@ window.__studioBooted = true;
   setTimeout(paint, 2500);
 })();
 main().catch((e) => {
-  const box = document.getElementById("bootfail");
-  if (box) { box.style.display = "block"; box.textContent = "启动失败：" + (e && e.message ? e.message : e); }
+  if (window.showBootFail) window.showBootFail("启动失败：" + (e && e.message ? e.message : e));
 });
 (function () {
-  const describe = (text) => {
-    let box = document.getElementById("bootfail");
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "bootfail";
-      box.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99;padding:14px 18px;" +
-        "background:#3a1d1d;color:#ffd9d9;font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap";
-      document.body.appendChild(box);
-    }
-    box.style.display = "block";
-    box.textContent = text;
-  };
+  const describe = (text) => window.showBootFail && window.showBootFail(text);
   window.addEventListener("error", (ev) => {
     if (window.__studioBooted) return;
     describe("页面脚本报错：" + (ev.message || ev.type) + "\n" + (ev.filename || "") + ":" + (ev.lineno || 0));
