@@ -882,6 +882,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         qs = parse_qs(parsed.query)
+        # 页面打不开时，第一条要分清的事是"请求有没有到服务端"。把每一行都写进日志，
+        # 这样"黑屏"可以靠一次刷新在日志里出现/不出现来定性，而不是靠猜浏览器。
+        if parsed.path not in ("/api/atlas", "/api/thumb"):
+            ua = (self.headers.get("User-Agent") or "")[:60]
+            print(f"GET {self.path} ua={ua}", file=sys.stderr, flush=True)
         try:
             if parsed.path in ("/", "/index.html"):
                 html = (DEPLOY / "collision_tuner.html").read_text(encoding="utf-8")
