@@ -18,9 +18,20 @@ import collision_tuner as tuner  # noqa: E402
 import variant_labels  # noqa: E402
 
 ROOT = tuner.ROOT
+DATA = variant_labels.path_for(ROOT)
+
+
+def needs_project_data(cls):
+    """A tools-only checkout has no artwork/ tree: report that, do not pretend the data is wrong."""
+    if not DATA.is_file():
+        raise unittest.SkipTest("no artwork/index/variant_labels.json in this checkout")
+    return cls
 
 
 class StackNamingTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        needs_project_data(cls)
     """Books: the data file folds wall-mounted and standing into one family, and opens into one row."""
 
     def test_wall_mounted_books_do_not_get_their_own_row(self):
@@ -49,6 +60,9 @@ class StackNamingTest(unittest.TestCase):
 
 
 class SharedBlockNamingTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        needs_project_data(cls)
     """One block placed by several items: the row says which items, the looks stay distinct rows."""
 
     def test_coin_looks_are_numbered_not_merged(self):
