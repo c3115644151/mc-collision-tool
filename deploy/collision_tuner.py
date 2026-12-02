@@ -476,7 +476,11 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
     cell_props = {"layer", "column", "row", "half", "part", "px", "py"}
     # 一件家具只有一个"朝向"：候选里混着 north/east 的状态会把同一件东西摆两遍。
     # 以当前状态（没有就取第一候选）的非格属性为准，其他的直接跳过。
-    anchor = current or variant_props(sorted(set(candidates))[0])
+    # 朝向决定格偏移（ArchBlock.rotateOffset），所以一格件的朝向要从"正在看的那个状态"取；
+    # 页面给的可能是部分状态（facing=north）或伪状态（默认），那就按 north 起步。
+    if "facing" not in current:
+        current = {"facing": "north"}
+    anchor = current
 
     def affinity(candidate: str) -> int:
         """How well a candidate matches the state on show, ignoring the cell properties."""
@@ -569,7 +573,7 @@ def block_payload(name: str, state: str | None = None) -> dict:
         cells, entry = apply_state(name, game, state)
         # multipart 的方块没有真正的逐状态（variant_states 只有「默认」），把那个伪状态传进去
         # 会让候选过滤器空转；按 None 走，piece_cells 自己从 multipart 条件里取格。
-        piece, owners = piece_cells(name, state if len(variant_states(name)) > 1 else None)
+        piece, owners = piece_cells(name, state)
         cells = piece or cells
         # 游戏自己有形状的方块也一样要报差异：覆盖是叠在游戏那份之上的，叠出不同就是"没落地"。
         game_diff = diff_game(cells, game, state)

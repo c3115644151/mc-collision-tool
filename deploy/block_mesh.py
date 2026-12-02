@@ -650,6 +650,9 @@ def shape_variants(block_id: str) -> list[dict]:
     """
     data = blockstate(block_id)
     if not data["variants"] and data["multipart"]:
+        addressed = _cell_addressed_variants(block_id, data["multipart"])
+        if addressed:
+            return addressed
         return _multipart_variants(block_id, data["multipart"])
     states = variant_states(block_id)
     if len(states) <= 1:
@@ -670,6 +673,48 @@ def shape_variants(block_id: str) -> list[dict]:
             entry["states"].append(state)
             entry["look_groups"].setdefault(look, []).append(state)
     return _label_groups(block_id, list(groups.values()))
+
+
+def _cell_addressed_variants(block_id: str, parts: list) -> list[dict] | None:
+    """Pieces that name their own block position through px/py: one variant per facing.
+
+    The arch is nine blocks of one 3x3 piece. Every part condition carries px/py, so grouping by
+    part model produced eight "variants" that differ only by which cell they describe - and the
+    ones for a non-centre cell draw that cell s model, which sits lower than the piece. In game the
+    block has four looks: its four facings. The rows are those four, each anchored on the centre
+    cell, and the cell itself is a collision detail, not a look.
+    """
+    addressed = any("px" in props or "py" in props for props, _value in parts)
+    if not addressed:
+        return None
+    groups: dict[str, dict] = {}
+    for props, value in parts:
+        entries = value if isinstance(value, list) else [value]
+        facing = str(props.get("facing", "north"))
+        centre = str(props.get("px", "")) in ("", "1") and str(props.get("py", "")) in ("", "0")
+        state = ",".join(f"{name}={props[name]}" for name in sorted(props))
+        group = groups.setdefault(facing, {"states": [], "centre": None})
+        if state not in group["states"]:
+            group["states"].append(state)
+        for entry in entries:
+            if not isinstance(entry, dict) or "model" not in entry:
+                continue
+            if centre and group["centre"] is None:
+                group["centre"] = {"state": state, "model": entry["model"]}
+    out = []
+    for facing, group in sorted(groups.items()):
+        centre = group["centre"]
+        if centre is None:
+            continue
+        out.append({"state": centre["state"], "states": group["states"],
+                    "changed": {"facing": facing}, "look_groups": {}})
+    # px/py 是格地址，不该出现在行名里：这一支的行只有方向，取标签的第一段。
+    labelled = _label_groups(block_id, out, skip={"px", "py"}) if out else []
+    for entry in labelled:
+        head = str(entry.get("label", "")).split(" · ")[0].strip()
+        if head:
+            entry["label"] = head
+    return labelled or None
 
 
 def _multipart_variants(block_id: str, parts: list) -> list[dict]:
@@ -695,7 +740,7 @@ def _multipart_variants(block_id: str, parts: list) -> list[dict]:
                   key=lambda group: (group["label"], group["state"]))
 
 
-def _label_groups(block_id: str, ordered: list) -> list:
+def _label_groups(block_id: str, ordered: list, skip: set | None = None) -> list:
     import project_paths
     import variant_labels
     table = variant_labels.words(project_paths.ROOT)
