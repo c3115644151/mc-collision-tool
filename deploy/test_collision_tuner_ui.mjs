@@ -7,8 +7,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
-const PORT = 8791;
-const URL_BASE = 'http://127.0.0.1:' + PORT + '/';
+// 端口不能写死：Windows 上 8791 可能被 Hyper-V 的保留段占掉（bind 报 10013），
+// 那样整套用例会以"页面 fetch 失败"的形式挂掉，看起来像页面 bug。这里按候选表试到能连上为止。
+const PORT_CANDIDATES = [8791, 8792, 8793, 8788, 8789];
+let PORT = PORT_CANDIDATES[0];
+let URL_BASE = 'http://127.0.0.1:' + PORT + '/';
 const CDP_PORT = 9334;
 const OVERRIDES = join(ROOT, 'artwork', 'overrides', 'collision_overrides.json');
 const BROWSERS = [
@@ -86,8 +89,19 @@ async function main() {
   let overridesBytes = null;
   try { overridesBytes = readFileSync(OVERRIDES); } catch (e) { overridesBytes = null; }
 
-  const server = spawn(join(ROOT, '.venv', 'Scripts', 'python.exe'),
-    [join('tools', 'deploy', 'collision_tuner.py'), '--port', String(PORT)], { stdio: 'ignore' });
+  let server = null;
+  for (const port of PORT_CANDIDATES) {
+    const attempt = spawn(join(ROOT, '.venv', 'Scripts', 'python.exe'),
+      [join('tools', 'deploy', 'collision_tuner.py'), '--port', String(port)], { stdio: 'ignore' });
+    let up = false;
+    for (let i = 0; i < 20 && !up; i++) {
+      await sleep(300);
+      try { const response = await fetch('http://127.0.0.1:' + port + '/api/blocks'); up = response.ok; } catch (e) { up = false; }
+    }
+    if (up) { server = attempt; PORT = port; URL_BASE = 'http://127.0.0.1:' + port + '/'; break; }
+    try { attempt.kill(); } catch (e) { /* 端口被占，换下一个 */ }
+  }
+  if (!server) throw new Error('没有可用端口起工作室: ' + PORT_CANDIDATES.join(','));
   const profile = mkdtempSync(join(tmpdir(), 'collision-tuner-e2e-'));
   const child = spawn(browser, [
     '--headless=new', '--disable-gpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
@@ -510,10 +524,15 @@ async function main() {
       assert(chips.length === 3, '放置按钮应有三个（金币/银币/铜币）：' + JSON.stringify(chips));
       const before = await cdp.evaluate("S.state");
       await cdp.evaluate("document.querySelector('#insp [data-placement=\"composition=silver\"]').click()");
-      await sleep(1200);
+      // 切状态会重建检查器：固定 sleep 之后那一帧可能正好在重建中间，按钮还不存在。
+      // 轮询到按钮出现再断言，测的是行为不是渲染时机。
+      let on = '';
+      for (let i = 0; i < 40 && !on; i++) {
+        await sleep(200);
+        on = await cdp.evaluate("(document.querySelector('#insp [data-placement=\"composition=silver\"]') || {}).className || ''");
+      }
       const after = await cdp.evaluate("S.state");
       assert(after.includes('composition=silver'), '点“银币”没切到银币状态: ' + before + ' → ' + after);
-      const on = await cdp.evaluate("document.querySelector('#insp [data-placement=\"composition=silver\"]').className");
       assert(on.includes('primary'), '当前放置没有高亮: ' + on);
       await cdp.evaluate("(function(){ S.q = ''; renderList(); })()");
       return '搜金币 → coin_pile · 3 个放置按钮 · ' + after.slice(0, 30);
