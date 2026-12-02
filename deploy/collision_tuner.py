@@ -452,6 +452,85 @@ def facing_cell(props: dict) -> tuple[str, list[int]] | None:
     return key, offset
 
 
+CELL_AXIS = {"layer": 1, "half": 1, "part": 1, "py": 1, "column": 0, "px": 0, "row": 2}
+
+
+def model_bbox(name: str) -> list[float] | None:
+    """The piece model's own corner box in block pixels, root transform included."""
+    models = block_mesh.state_models(name)
+    if not models:
+        return None
+    model = block_mesh.load_model(models[0])
+    elements = model.get("elements") or []
+    if not elements:
+        return None
+    low = [min(float(e["from"][axis]) for e in elements) for axis in range(3)]
+    high = [max(float(e["to"][axis]) for e in elements) for axis in range(3)]
+    shift = model.get("transform") or {}
+    if isinstance(shift, dict):
+        move = shift.get("translation") or [0, 0, 0]
+        for axis in range(3):
+            low[axis] += float(move[axis]) * 16.0
+            high[axis] += float(move[axis]) * 16.0
+    return [low[0], low[1], low[2], high[0], high[1], high[2]]
+
+
+def property_ranges(name: str) -> dict[str, tuple[int, int]]:
+    """Each cell property's real value range, read off the shapes the game reports."""
+    entry = shipped_shapes().get(name) or {}
+    ranges: dict[str, tuple[int, int]] = {}
+    for key in (entry.get("variants") or {}):
+        for part in key.split(","):
+            prop, _, raw = part.partition("=")
+            if prop not in CELL_AXIS:
+                continue
+            try:
+                value = int(float(raw))
+            except ValueError:
+                continue
+            low, high = ranges.get(prop, (value, value))
+            ranges[prop] = (min(low, value), max(high, value))
+    return ranges
+
+
+def grid_offset(props: dict, ranges: dict, bbox) -> list[int]:
+    """Where a cell property value sits: the model decides the grid origin.
+
+    The block's own keys say which cell a state is (layer/column/row, px/py); where that cell sits
+    in blocks is the model's business. Anchor the grid on the model's corner box, so a bed whose
+    model starts a block behind the origin and an arch that starts one block to the left both land
+    where the geometry is drawn.
+    """
+    offset = [0, 0, 0]
+    if bbox is None:
+        return offset
+    for prop, axis in CELL_AXIS.items():
+        if prop not in props or prop not in ranges:
+            continue
+        try:
+            value = int(float(props[prop]))
+        except (TypeError, ValueError):
+            continue
+        low, _high = ranges[prop]
+        origin = int(16 * math.floor(bbox[axis] / 16.0))
+        offset[axis] = origin + (value - low) * 16
+    return offset
+
+
+def model_span(name: str) -> tuple[float, float, float] | None:
+    """The piece model's own extent in block pixels: how many blocks it really covers."""
+    models = block_mesh.state_models(name)
+    if not models:
+        return None
+    model = block_mesh.load_model(models[0])
+    elements = model.get("elements") or []
+    if not elements:
+        return None
+    low = [min(float(e["from"][axis]) for e in elements) for axis in range(3)]
+    high = [max(float(e["to"][axis]) for e in elements) for axis in range(3)]
+    return tuple(high[axis] - low[axis] for axis in range(3))
+
+
 def _cells_from_shape_table(name: str, state: str | None) -> dict[str, list] | None:
     """Multipart pieces keep their cell structure in the Java shape table, not in the blockstate.
 
@@ -467,6 +546,20 @@ def _cells_from_shape_table(name: str, state: str | None) -> dict[str, list] | N
     # "默认" 不是状态：variant_props 会把标签本身当成一个属性，过滤后什么都不剩。
     current = variant_props(state) if state and "=" in str(state) else {}
     cell_props = {"layer", "column", "row", "px", "py", "half", "part"}
+    # 状态没写全的属性（床的 occupied）不能"全都要"——那会把坐人/空床两套形状叠起来。
+    # 按形状表顺序取第一条匹配项的取值，把它钉死。
+    nailing = {}
+    for key in variants:
+        props = variant_props(key)
+        if any(props.get(p) != v for p, v in current.items() if p not in cell_props):
+            continue
+        for prop, value in props.items():
+            if prop not in cell_props and prop not in current:
+                nailing.setdefault(prop, value)
+        break
+    current = dict(current, **nailing)
+    bbox = model_bbox(name)
+    ranges = property_ranges(name)
     cells: dict[str, list] = {}
     for key, boxes in variants.items():
         props = variant_props(key)
@@ -474,7 +567,8 @@ def _cells_from_shape_table(name: str, state: str | None) -> dict[str, list] | N
             continue
         if not boxes:
             continue
-        cell = _cell_key(props)
+        offset = grid_offset(props, ranges, bbox)
+        cell = f"{offset[1] // 16},{offset[0] // 16},{offset[2] // 16}"
         cells[cell] = [list(box) for box in boxes]
     return cells if len(cells) > 1 else None
 
@@ -499,6 +593,15 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
         candidates.append(_state_string(picked))
     cells: dict[str, list] = {}
     owners: dict[str, str] = {}
+    # 整件模型只占一格时，格子并集是错的：床的 216 个形状是多格系统里"某一格"的样子，模型
+    # 只有一格大，把九个格子都摆出来就是盒子散在模型外面。只有模型本身跨格（拱门 x -16..32）
+    # 才并集。判据取模型包围盒，不猜属性。
+    span = model_span(name)
+    if span and max(span) <= 16.0 + 1e-6:
+        live = shipped_cells(name, state) or {}
+        single = {key: [list(box) for box in boxes] for key, boxes in live.items() if boxes}
+        if single:
+            return single, {key: (state or "") for key in single}
     table = _cells_from_shape_table(name, state)
     if table:
         return table, {key: (state or "") for key in table}
@@ -524,8 +627,11 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
         props = variant_props(candidate)
         if any(props.get(key) != value for key, value in anchor.items() if key not in cell_props):
             continue
-        named = facing_cell(props)
-        key = named[0] if named else _cell_key(props)
+        named = None
+        if any(prop in props for prop in CELL_AXIS):
+            span_bbox = model_bbox(name)
+            named = (None, grid_offset(props, property_ranges(name), span_bbox))
+        key = f"{named[1][1] // 16},{named[1][0] // 16},{named[1][2] // 16}" if named else _cell_key(props)
         if key in owners:
             continue
         boxes_cells = shipped_cells(name, candidate)
@@ -600,6 +706,13 @@ def block_payload(name: str, state: str | None = None) -> dict:
     state = resolve_state(name, state)
     states = [s for s in variant_states(name) if variant_props(s).get("facing", "north") == "north"] \
         or variant_states(name)
+    # 页面给的可能是变体标签（"默认"/"朝东"），不是属性串。拿标签去做格分组会让朝向、格子全部
+    # 落空（床的盒子因此散在模型外面）；先换成该行自己的代表状态。
+    if state and "=" not in str(state):
+        for group in shape_variants_for(name):
+            if group.get("label") == state or state in (group.get("states") or []):
+                state = group.get("state") or state
+                break
     if state is None and states:
         state = states[0]
     placements = (index_blocks().get(name) or {}).get("placements") or []
