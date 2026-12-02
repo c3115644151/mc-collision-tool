@@ -452,6 +452,33 @@ def facing_cell(props: dict) -> tuple[str, list[int]] | None:
     return key, offset
 
 
+def _cells_from_shape_table(name: str, state: str | None) -> dict[str, list] | None:
+    """Multipart pieces keep their cell structure in the Java shape table, not in the blockstate.
+
+    A bed is one model per facing with 216 shapes keyed column/layer/row; its blockstate has four
+    entries and no cell properties at all. Reading cells off the blockstate therefore produced one
+    cell and half the bed lost its hitbox. The shape table is the authority here: group the variant
+    keys by their cell properties and keep the ones that match the state on show.
+    """
+    entry = shipped_shapes().get(name) or {}
+    variants = entry.get("variants") or {}
+    if not variants:
+        return None
+    # "默认" 不是状态：variant_props 会把标签本身当成一个属性，过滤后什么都不剩。
+    current = variant_props(state) if state and "=" in str(state) else {}
+    cell_props = {"layer", "column", "row", "px", "py", "half", "part"}
+    cells: dict[str, list] = {}
+    for key, boxes in variants.items():
+        props = variant_props(key)
+        if any(props.get(p) != v for p, v in current.items() if p not in cell_props):
+            continue
+        if not boxes:
+            continue
+        cell = _cell_key(props)
+        cells[cell] = [list(box) for box in boxes]
+    return cells if len(cells) > 1 else None
+
+
 def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str, str]]:
     """Every block position this piece covers, with the shape the game gives that position.
 
@@ -472,6 +499,9 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
         candidates.append(_state_string(picked))
     cells: dict[str, list] = {}
     owners: dict[str, str] = {}
+    table = _cells_from_shape_table(name, state)
+    if table:
+        return table, {key: (state or "") for key in table}
     current = variant_props(state) if state else {}
     cell_props = {"layer", "column", "row", "half", "part", "px", "py"}
     # 一件家具只有一个"朝向"：候选里混着 north/east 的状态会把同一件东西摆两遍。
@@ -510,11 +540,18 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
                       or box[3] > 16.0 + 1e-6 or box[4] > 16.0 + 1e-6 or box[5] > 16.0 + 1e-6
                       for box in boxes)
         if outside:
-            cells[key] = [[box[0] - offset[0], box[1] - offset[1], box[2] - offset[2],
-                          box[3] - offset[0], box[4] - offset[1], box[5] - offset[2]] for box in boxes]
+            # 整件坐标的格子：偏移从数据里量，不猜属性名。取所有盒的最小角向下取整到 16 的倍数，
+            # 减回去就是本格坐标，那个倍数就是这一格在整件里的位置（床的 layer 走 z、拱门的 px 走 x，
+            # 都自动落对轴）。以前按 "layer→y" 硬套，床的碰撞箱就整体错了一格。
+            low = [min(box[axis] for box in boxes) for axis in range(3)]
+            shift = [16 * int(low[axis] // 16) for axis in range(3)]
+            key = f"{shift[1] // 16},{shift[0] // 16},{shift[2] // 16}"
+            cells[key] = [[box[0] - shift[0], box[1] - shift[1], box[2] - shift[2],
+                          box[3] - shift[0], box[4] - shift[1], box[5] - shift[2]] for box in boxes]
         else:
             cells[key] = [[box[0], box[1], box[2], box[3], box[4], box[5]] for box in boxes]
         owners[key] = candidate
+
     if state:
         key = _cell_key(variant_props(state))
         if key not in owners:
