@@ -419,22 +419,37 @@ def _cell_key(props: dict) -> str:
                 break
     column = props.get("column") or 0
     row = props.get("row") or 0
-    # 多格方块的格地址不止 layer/column/row：拱门用 px/py 说明自己在 3x3 里的位置（ArchBlock
-    # 的 SHAPES 键就是 "px,py"，中心格 px=1、py=0，py 向下），px 沿 x 以中心为 1。
-    if "px" in props:
-        try:
-            column = int(float(props["px"])) - 1
-        except (TypeError, ValueError):
-            pass
-    if "py" in props:
-        try:
-            level = -int(float(props["py"]))
-        except (TypeError, ValueError):
-            pass
     try:
         return f"{int(float(level))},{int(float(column))},{int(float(row))}"
     except (TypeError, ValueError):
         return "0,0,0"
+
+
+# 多格方块的格偏移跟着朝向转，规则由方块自己定（ArchBlock.rotateOffset：dx=槽位，dz=深度）。
+# 键仍是 "层,列,行"（level→y、column→x、row→z），但列/行由旋转后的世界偏移反推，
+# 这样页面按 cellOrigin 抬盒子时，抬的就是游戏里那一格的位置。
+FACING_OFFSETS = {
+    "north": lambda dx, dz: (dx, dz),
+    "south": lambda dx, dz: (-dx, -dz),
+    "east": lambda dx, dz: (-dz, dx),
+    "west": lambda dx, dz: (dz, -dx),
+}
+
+
+def facing_cell(props: dict) -> tuple[str, list[int]] | None:
+    """A state that names its own block position through px/py: key and block-pixel offset."""
+    if "px" not in props or "py" not in props:
+        return None
+    try:
+        px = int(float(props["px"]))
+        py = int(float(props["py"]))
+    except (TypeError, ValueError):
+        return None
+    rotate = FACING_OFFSETS.get(str(props.get("facing", "north")), FACING_OFFSETS["north"])
+    dx, dz = rotate(px - 1, 0)
+    offset = [dx * 16, py * 16, dz * 16]
+    key = f"{py},{dx},{dz}"
+    return key, offset
 
 
 def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str, str]]:
@@ -458,7 +473,10 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
     cells: dict[str, list] = {}
     owners: dict[str, str] = {}
     current = variant_props(state) if state else {}
-    cell_props = {"layer", "column", "row", "half", "part"}
+    cell_props = {"layer", "column", "row", "half", "part", "px", "py"}
+    # 一件家具只有一个"朝向"：候选里混着 north/east 的状态会把同一件东西摆两遍。
+    # 以当前状态（没有就取第一候选）的非格属性为准，其他的直接跳过。
+    anchor = current or variant_props(sorted(set(candidates))[0])
 
     def affinity(candidate: str) -> int:
         """How well a candidate matches the state on show, ignoring the cell properties."""
@@ -470,14 +488,17 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
     # 它排前面会把中心格抢走，于是那两格的盒子被丢掉。
     for candidate in sorted(set(candidates), key=lambda c: (-affinity(c), -len(variant_props(c)), c)):
         props = variant_props(candidate)
-        key = _cell_key(props)
+        if any(props.get(key) != value for key, value in anchor.items() if key not in cell_props):
+            continue
+        named = facing_cell(props)
+        key = named[0] if named else _cell_key(props)
         if key in owners:
             continue
         boxes_cells = shipped_cells(name, candidate)
         boxes = [list(box) for group in (boxes_cells or {}).values() for box in group]
         if not boxes:
             continue
-        offset = cell_offset_of(key)
+        offset = named[1] if named else cell_offset_of(key)
         # 逐状态的形状有时是本格坐标（拱门：每格都是 0..16 里的小盒子），有时是整件坐标（衣柜
         # layer=1 直接给 y 16..32）。判据只看数据本身：越出 0..16 就是整件坐标，减掉格偏移；
         # 全在本格内就是本格坐标，原样保留。混着按一边处理，另一边的盒子会整体错 16px。
@@ -546,7 +567,9 @@ def block_payload(name: str, state: str | None = None) -> dict:
         entry_index = index_blocks().get(name) or {}
         shape = shipped_shapes().get(name) or {}
         cells, entry = apply_state(name, game, state)
-        piece, owners = piece_cells(name, state)
+        # multipart 的方块没有真正的逐状态（variant_states 只有「默认」），把那个伪状态传进去
+        # 会让候选过滤器空转；按 None 走，piece_cells 自己从 multipart 条件里取格。
+        piece, owners = piece_cells(name, state if len(variant_states(name)) > 1 else None)
         cells = piece or cells
         # 游戏自己有形状的方块也一样要报差异：覆盖是叠在游戏那份之上的，叠出不同就是"没落地"。
         game_diff = diff_game(cells, game, state)
