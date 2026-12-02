@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import functools
 import json
 import math
 import subprocess
@@ -455,6 +456,7 @@ def facing_cell(props: dict) -> tuple[str, list[int]] | None:
 CELL_AXIS = {"layer": 1, "half": 1, "part": 1, "py": 1, "column": 0, "px": 0, "row": 2}
 
 
+@functools.lru_cache(maxsize=None)
 def model_bbox(name: str) -> list[float] | None:
     """The piece model's own corner box in block pixels, root transform included."""
     models = block_mesh.state_models(name)
@@ -475,6 +477,7 @@ def model_bbox(name: str) -> list[float] | None:
     return [low[0], low[1], low[2], high[0], high[1], high[2]]
 
 
+@functools.lru_cache(maxsize=None)
 def property_ranges(name: str) -> dict[str, tuple[int, int]]:
     """Each cell property's real value range, read off the shapes the game reports."""
     entry = shipped_shapes().get(name) or {}
@@ -517,6 +520,7 @@ def grid_offset(props: dict, ranges: dict, bbox) -> list[int]:
     return offset
 
 
+@functools.lru_cache(maxsize=None)
 def model_span(name: str) -> tuple[float, float, float] | None:
     """The piece model's own extent in block pixels: how many blocks it really covers."""
     models = block_mesh.state_models(name)
