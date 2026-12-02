@@ -249,7 +249,15 @@ def collect(runtime_path: Path | None = None) -> dict:
             continue
         if namespace and shape.get("namespace") != namespace:
             continue
-        blocks[block_id] = shape | {"class": classes.get(block_id)}
+        klass = classes.get(block_id)
+        # 运行时答案优先，但"隔离环境里的塌缩"要认出来：拱门、吊灯这类依赖邻居/支撑的方块，
+        # 在 GameTest 的空地里 getShape 只返回两根小柱子（或空），而源码里的联合盒子才是玩家
+        # 撞到的那个。判据只认一件事：静态读数更全（盒数更多）且没有 unresolved。
+        static = shape_for(klass) if klass else None
+        if static and not static.get("unresolved") and static.get("boxes") \
+                and len(static["boxes"]) > len(_union([tuple(b) for b in (shape.get("boxes") or [])])):
+            shape = static | {"runtime": True, "collapsedInIsolation": True, "variants": {}}
+        blocks[block_id] = shape | {"class": klass}
     for block_id, klass in sorted(classes.items()):
         if block_id in blocks:
             continue
