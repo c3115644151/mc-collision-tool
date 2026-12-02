@@ -123,7 +123,9 @@ def texture_image(path: Path) -> Image.Image:
     if not meta.is_file():
         alt = Path(str(path) + ".mcmeta")
         meta = alt if alt.is_file() else meta
-    return frame_zero(image)
+    # 只有真的带 .mcmeta 的才是动画条带。没有描述文件的"高图"是美术用一列像素当格子画的
+    # （彩灯的纸笼就是 32x128 里排了四行纹理），裁掉第一帧会把整张图压成一块实色。
+    return frame_zero(image) if meta.is_file() else image
 
 
 def element_refs(elements: list, textures: dict) -> list[str]:
