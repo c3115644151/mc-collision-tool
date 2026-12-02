@@ -58,8 +58,10 @@ MODELS = ASSETS / "models/block"
 TEXTURES = ASSETS / "textures/block"
 BLOCKSTATES = ASSETS / "blockstates"
 
-# Frame of the artist's 32x128 sheet that each state draws: dim, then lit.
-STATE_FRAMES = {"unlit": 0, "lit": 2}
+# 艺术家的两张 32x128 表不是"芯一张、壳一张": 第 1 张属于被裁掉的并排孪生灯(x 2..6), 保留的那盏
+# (x 10..14) 三个元素全部采样第 0 张。所以两侧都读第 0 张: 暗帧 0, 亮帧 2。
+PART_SHEET_INDEX = {"core": 0, "shell": 0}
+STATE_FRAMES = {"core": {"unlit": 0, "lit": 2}, "shell": {"unlit": 0, "lit": 2}}
 FRAME = 32
 SHEET_SIZE = (32, 128)
 # The artist's sheets are binary: the alpha histogram is exactly {0: 862, 255: 162} per frame, so the
@@ -152,11 +154,11 @@ def sheet_image(data: dict, index: int) -> Image.Image:
     return Image.open(io.BytesIO(raw)).convert("RGBA")
 
 
-def frame_image(data: dict, state: str) -> Image.Image:
-    sheet = sheet_image(data, 0)
+def frame_image(data: dict, part: str, state: str) -> Image.Image:
+    sheet = sheet_image(data, PART_SHEET_INDEX[part])
     if sheet.size != SHEET_SIZE:
         raise SystemExit(f"source sheet is {sheet.size}, expected {SHEET_SIZE}")
-    top = STATE_FRAMES[state] * FRAME
+    top = STATE_FRAMES[part][state] * FRAME
     return sheet.crop((0, top, FRAME, top + FRAME))
 
 
@@ -257,8 +259,8 @@ def write_textures(data: dict) -> None:
     32x32 with no .mcmeta, so `lit=true` is genuinely steady.
     """
     for part in ("core", "shell"):
-        unlit = frame_image(data, "unlit")
-        lit = frame_image(data, "lit")
+        unlit = frame_image(data, part, "unlit")
+        lit = frame_image(data, part, "lit")
         if part == "shell" and SHELL_ALPHA < 255:
             unlit, lit = frosted(unlit), frosted(lit)
         write_sheet(unlit, f"party_lights_{part}_unlit", animated=False)
@@ -266,10 +268,10 @@ def write_textures(data: dict) -> None:
 
     # The item copy owns a third shell sheet: the same lit frame with translucent texels, so its quads
     # land on the blended item sheet instead of the cutout one (see ITEM_SHELL_ALPHA).
-    write_sheet(frosted(frame_image(data, "lit"), ITEM_SHELL_ALPHA),
+    write_sheet(frosted(frame_image(data, "shell", "lit"), ITEM_SHELL_ALPHA),
                 "party_lights_shell_item", animated=False)
     print("wrote textures/block/party_lights_{core,shell}_{unlit,lit}.png (both 32x32 static frames, "
-          "no animation: unlit frame 0, lit frame 2; "
+          "no animation: core reads sheet 0 frames 0/2, shell reads sheet 1 frames 2/0; "
           f"shell texels at alpha {SHELL_ALPHA}, core untouched at 255) plus "
           f"party_lights_shell_item.png at alpha {ITEM_SHELL_ALPHA}; the break tile is the build's, "
           "see normalize_block_model_particles.py")
@@ -455,8 +457,8 @@ def main() -> None:
         if path.name not in kept:
             path.unlink()
             print(f"removed superseded {path.relative_to(ROOT)}")
-    allowed = {f"party_lights_{part}_{state}.png" for state in STATE_FRAMES
-               for part in ("core", "shell")}
+    allowed = {f"party_lights_{part}_{state}.png" for part in ("core", "shell")
+               for state in ("unlit", "lit")}
     allowed |= {f"{stem}_particle.png" for stem in
                 ["party_lights_" + tier for tier, _e, _l, _p in TIERS] + ["party_lights_inventory"]}
     # The lit sheets animate, so their descriptors are part of the shipped set.

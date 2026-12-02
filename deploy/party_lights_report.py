@@ -65,7 +65,10 @@ SCORE_DATA = ROOT / "src/main/resources/data/pastoral_home/party_lights"
 
 SHEET_SIZE = (32, 128)
 FRAME = 32
-STATE_FRAMES = {"unlit": 0, "lit": 2}
+# 与 prepare_party_lights_models.py 同表: 保住的那盏灯的五个面全采样第 0 张表(第 1 张属于
+# 被裁掉的孪生灯), 关帧 0、开帧 2。
+PART_SHEET_INDEX = {"core": 0, "shell": 0}
+STATE_FRAMES = {"core": {"unlit": 0, "lit": 2}, "shell": {"unlit": 0, "lit": 2}}
 # 关着的那一档就是艺术家的 unlit 帧本身: 管线不再压暗, 门也不许出现第二次压暗。
 UNLIT_FACTOR = 1.0
 # 亮暗分档后模型有四个: 贴图帧仍是源图里的两帧(unlit/lit), 但模型按 level 分档, 两者不是同一把尺。
@@ -164,9 +167,9 @@ def source_sheet(index=0):
     return sheet
 
 
-def source_frame(index):
-    top = index * FRAME
-    return source_sheet().crop((0, top, FRAME, top + FRAME))
+def source_frame(part, state):
+    top = STATE_FRAMES[part][state] * FRAME
+    return source_sheet(PART_SHEET_INDEX[part]).crop((0, top, FRAME, top + FRAME))
 
 
 def mean_luminance(image):
@@ -321,8 +324,8 @@ def sheet_checks():
     # The build's normalizeBlockModelParticles task writes a blurred copy per model at build time, so
     # particle sheets are permitted but never required here.
     stems = [model_path(state).stem for state in MODEL_TIERS] + ["party_lights_inventory"]
-    expected = {f"party_lights_{part}_{state}.png" for state in STATE_FRAMES
-                for part in ("core", "shell")}
+    expected = {f"party_lights_{part}_{state}.png" for part in ("core", "shell")
+                for state in ("unlit", "lit")}
     # 1..12 的明暗落在三张 lit 调色板上（faint/mid 是派生图，full 就是 lit 本身）。
     expected |= {f"party_lights_{part}_{palette}.png" for palette in
                  (p for _t, _e, _l, p in LEVEL_TIERS) for part in ("core", "shell")}
@@ -341,8 +344,8 @@ def sheet_checks():
           "sheet: only the two frames per state and their particle copies ship - unexpected "
           + str(sorted(shipped - allowed)) + ", missing " + str(sorted(expected - shipped)))
     strip = source_sheet()
-    dim = darken(source_frame(STATE_FRAMES['unlit']), UNLIT_FACTOR)  # 1.0: 逐字节等于源帧
-    bright = source_frame(STATE_FRAMES['lit'])
+    dim = darken(source_frame('core', 'unlit'), UNLIT_FACTOR)  # 1.0: 逐字节等于源帧
+    bright = source_frame('shell', 'lit')
     # Both states are static frames now: the lamp changes look only through the block state's
     # `lit` property. A shared texture animation made every lamp breathe in lockstep and kept a
     # STEADY lamp visibly flickering while its light level never moved, so no lamp sheet may
@@ -351,7 +354,8 @@ def sheet_checks():
     shells = {'core': SOURCE_ALPHA, 'shell': SHELL_ALPHA}
     for part in ('core', 'shell'):
         alpha = shells[part]
-        for state, want in (('unlit', dim), ('lit', bright)):
+        for state in ('unlit', 'lit'):
+            want = darken(source_frame(part, state), UNLIT_FACTOR)
             name = f'party_lights_{part}_{state}'
             path = TEXTURES / (name + '.png')
             check(path.exists(), 'sheet: ' + name + ' exists')
@@ -382,7 +386,7 @@ def sheet_checks():
         if not off_sheet.exists():
             continue
         off_mean = mean_luminance(Image.open(off_sheet).convert('RGBA'))
-        source_mean = mean_luminance(dim)
+        source_mean = mean_luminance(darken(source_frame(part, 'unlit'), UNLIT_FACTOR))
         check(abs(off_mean - source_mean) <= 1.0,
               f'sheet: party_lights_{part}_unlit must stay the artist frame, not a dimmed copy - '
               + f'{off_mean:.0f} vs source {source_mean:.0f}')
@@ -393,7 +397,7 @@ def sheet_checks():
         check(image.size == (FRAME, FRAME),
               'sheet: party_lights_shell_item is a 32x32 static frame ' + str(image.size))
         if image.size == (FRAME, FRAME):
-            off = texels_differing(image, bright, rgb_only=True)
+            off = texels_differing(image, source_frame('shell', 'lit'), rgb_only=True)
             check(not off, 'sheet: party_lights_shell_item carries the artist lit frame colours - '
                   + str(len(off)) + ' texels off')
             check(alpha_moulded(image, bright, ITEM_SHELL_ALPHA),
@@ -488,11 +492,11 @@ def contract_checks():
 
 def intent_checks():
     """The cage keeps the artist's amber paper and the core keeps the cream bulb behind it."""
-    frame = source_frame(0)
-    pixels = frame.load()
-    # Straight from the sheet: the shell's six windows all land on the amber block, the core's windows
+    # 每个部件从自己的那张表取亮帧: 壳在第 1 张、芯在第 0 张, 两张的帧序也相反。
+    # Straight from each sheet: the shell's six windows all land on the amber block, the core's windows
     # on the cream block plus its bright highlight. No recolouring anywhere in the pipeline.
     for part, wanted in (("shell", {BULB}), ("core", {PAPER, BULB_BRIGHT})):
+        pixels = source_frame(part, "unlit").load()
         element = load(SOURCE)["elements"][SOURCE_ELEMENT[part]]
         for face, spec in element["faces"].items():
             if not spec.get("uv"):
