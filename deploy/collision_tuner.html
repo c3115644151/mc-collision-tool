@@ -390,6 +390,8 @@ function renderStates(p) {
     const seq = (S.loadSeq = (S.loadSeq || 0) + 1);
     S.state = sel.value;
     S.look = null;
+    // 旧朝向的盒子立刻撤掉：等新响应回来的那半秒里留着上一副盒子，会被读成"盒子没跟上模型"。
+    S.cells = {}; S.boxes = []; S.cell = null; buildBoxes(); draw();
     const name = S.sel;
     if (!name) return;
     // 与 #look 同一条规则：两次往返都按序号校验，过期响应直接丢；否则连点变体会让旧模型和
@@ -411,6 +413,7 @@ function renderStates(p) {
     const seq = (S.loadSeq = (S.loadSeq || 0) + 1);
     S.state = lookSel.value;
     S.look = null;
+    S.cells = {}; S.boxes = []; S.cell = null; buildBoxes(); draw();
     const name = S.sel;
     if (!name) return;
     const mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
@@ -836,7 +839,7 @@ if (!gl) {
   window.showNoGL = true;
 }
 let prog, meshBuf, tex, quadCount = 0, boxBuf = null, boxCount = 0, boxFaceBuf = null, boxFaceCount = 0,
-  gridBuf = null, gridCount = 0, hoverBuf = null, hoverCount = 0, dimBuf = null, dimCount = 0,
+  gridBuf = null, gridCount = 0, compassBuf = null, compassCount = 0, hoverBuf = null, hoverCount = 0, dimBuf = null, dimCount = 0,
   handleBuf = null, handleCount = 0;
 function initGL() {
   if (!gl) return;
@@ -867,7 +870,7 @@ gl.frontFace(gl.CW);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   meshBuf = gl.createBuffer(); boxBuf = gl.createBuffer(); boxFaceBuf = gl.createBuffer();
-  gridBuf = gl.createBuffer(); hoverBuf = gl.createBuffer(); dimBuf = gl.createBuffer();
+  gridBuf = gl.createBuffer(); compassBuf = gl.createBuffer(); hoverBuf = gl.createBuffer(); dimBuf = gl.createBuffer();
   handleBuf = gl.createBuffer();
   buildGrid();
 }
@@ -924,6 +927,20 @@ function buildGrid() {
   gridCount = v.length / 3;
   gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+
+  // 地面方位标：蓝箭头 = 北（−Z），红箭头 = 东（+X）。预览里没有固定坐标系时，对称的模型
+  // （拱门、床）转了 90° 也看不出来，换朝向会被读成"什么都没发生"。
+  const compass = [
+    8, 0.06, 8, 8, 0.06, 0.5,
+    8, 0.06, 8, 7.2, 0.06, 1.6,
+    8, 0.06, 8, 8.8, 0.06, 1.6,
+    8, 0.06, 8, 15.5, 0.06, 8,
+    8, 0.06, 8, 14.4, 0.06, 7.2,
+    8, 0.06, 8, 14.4, 0.06, 8.8,
+  ];
+  compassCount = compass.length / 3;
+  gl.bindBuffer(gl.ARRAY_BUFFER, compassBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(compass), gl.STATIC_DRAW);
 }
 // cells 的键是 "layer,column,row"，而轴是 layer→y / column→x / row→z（DecorativeStructureBlock 约定）。
 const cellOrigin = (cell) => { const [l, c, r] = String(cell).split(",").map(Number);
@@ -1121,6 +1138,18 @@ function draw() {
     gl.uniform1f(prog.uBox, 1.0); gl.uniform1f(prog.uAlpha, 1.0);
     gl.uniform3f(prog.uColor, 0.34, 0.50, 0.72);
     gl.drawArrays(gl.LINES, 0, gridCount);
+  }
+  if (S.cam.grid && compassCount) {
+    // 方位标压在模型上面也要看得见：它是坐标系，不是场景的一部分。
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+    gl.bindBuffer(gl.ARRAY_BUFFER, compassBuf);
+    gl.vertexAttribPointer(prog.aPos, 3, gl.FLOAT, false, 12, 0);
+    gl.uniform1f(prog.uBox, 1.0); gl.uniform1f(prog.uAlpha, 1.0);
+    gl.uniform3f(prog.uColor, 0.35, 0.62, 1.0);
+    gl.drawArrays(gl.LINES, 0, 6);
+    gl.uniform3f(prog.uColor, 1.0, 0.42, 0.36);
+    gl.drawArrays(gl.LINES, 6, compassCount - 6);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
   }
   if ((boxFaceCount || boxCount || dimCount) && S.cam.boxes) {
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
