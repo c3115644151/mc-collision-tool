@@ -201,7 +201,10 @@ kbd{font:10.5px ui-monospace,monospace;border:1px solid var(--line2);border-radi
     <div class="title" id="title">—</div>
     <div class="path" id="path"></div>
     <div class="chips" id="chips"></div>
-    <select id="state" class="state" title="变体：不同状态可以各自调碰撞盒"></select>
+    <select id="state" class="state" title="变体：同一种形状调一份碰撞盒，贴图不同的外观不另起一行"></select>
+    <select id="look" class="state" title="外观：同一副骨架、不同的贴图（暗/亮、金/银/铜），只影响画什么"></select>
+        <label class="asm" title="开=把各格拼成整件（玩家在游戏里看到的样子）；关=只画当前状态那一格（与原版逐状态一致）"><input type="checkbox" id="assemble" checked> 拼整件</label>
+    <label class="asm" title="开=按原版剔背面（RenderPipeline 默认 cull，1.21+ 起 terrain/cutout 都剔）；关=两面全画，等于美术在 Blockbench 里看到的样子。负尺寸元素（彩灯的壳）两种看法完全不同。"><input type="checkbox" id="cull" checked> 剔背面</label>
     <button class="btn" id="btn-solve-top" title="按这个方块自己的模型重新解一份碰撞盒">求解</button>
   </div>
   <div class="stage" id="stage">
@@ -251,7 +254,7 @@ const S = {
   lang: "zh_cn", scope: "block", q: "", blocks: [], sel: null,
   payload: null, mesh: null, cells: {}, cell: null, boxes: [], origin: [0, 0, 0], selBox: null, dirty: false,
   open: new Set(),
-  cam: {yaw: 0.785, pitch: 0.52, dist: 42, ortho: false, grid: true, boxes: true},
+  cam: {yaw: 0.785, pitch: 0.52, dist: 42, ortho: false, grid: true, boxes: true, cull: true},
 };
 const $ = (id) => document.getElementById(id);
 const nameOf = (b) => (b.names && (b.names[S.lang] || b.names.zh_cn || b.names.en_us)) || b.name;
@@ -355,22 +358,76 @@ function renderList() {
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-const stateQuery = () => (S.state ? "&state=" + encodeURIComponent(S.state) : "");
+S.assemble = true;
+const queryFor = (state) => (state ? "&state=" + encodeURIComponent(state) : "") + (S.assemble ? "&assemble=1" : "");
+// 画哪张外观是渲染问题；盒子按形状（S.state，行代表）存，两种外观共用一份。
+const meshQuery = () => queryFor(S.look || S.state);
+const stateQuery = () => queryFor(S.state);
 function renderStates(p) {
   const sel = $("state");
+  const lookSel = $("look");
   const states = (p && p.states) || S.states || [];
   // 下拉按形状组给选项：同一个几何的好几个状态合成一个名字，选它就代表那一组。
   const variants = (p && p.variants && p.variants.length) ? p.variants : states.map((s) => ({ label: s, state: s, count: 1 }));
   if (!S.state && states.length) S.state = (p && p.state) || states[0];
-  sel.innerHTML = variants.map((v) => '<option value="' + esc(v.state) + '"' + (v.state === S.state ? " selected" : "") + '>' + esc(v.label + (v.count > 1 ? "  (" + v.count + " 个状态)" : "")) + "</option>").join("");
+  // 行代表 = 形状组的代表态；外观只决定画哪张贴图，不改这一行。
+  const inRow = (v) => v.state === S.state || (v.looks || []).some((l) => l.state === S.state || (l.states || []).includes(S.state));
+  const row = variants.find(inRow) || variants[0] || null;
+  sel.innerHTML = variants.map((v) => '<option value="' + esc(v.state) + '"' + (v === row ? " selected" : "") + '>' + esc(v.label + (v.count > 1 ? "  (" + v.count + " 个状态)" : "")) + "</option>").join("");
   sel.style.display = variants.length > 1 ? "" : "none";
+  const looks = (row && row.looks) || [];
+  // 直接点"银币"这类放置在传的是外观态：映射到所在行，并把它选成当前外观。
+  // 状态本身就是"这一行里的哪种外观"：点放置按钮传来的就是一个具体状态，不要把它改写成行代表，
+  // 否则检查器高亮、盒子归属都会跟着漂。
+  if (looks.some((l) => l.state === S.state || (l.states || []).includes(S.state))) S.look = S.state;
+  else if (looks.length > 1 && !looks.some((l) => l.state === S.look)) S.look = looks[0].state;
+  else if (!looks.length) S.look = null;
+  lookSel.innerHTML = looks.map((l) => '<option value="' + esc(l.state) + '"' + (l.state === S.look ? " selected" : "") + '>' + esc(l.label) + "</option>").join("");
+  lookSel.style.display = looks.length > 1 ? "" : "none";
+  wireAssemble();
+  wireCull();
   sel.onchange = async () => {
     S.state = sel.value;
+    S.look = null;
     const name = S.sel;
     if (!name) return;
-    S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + stateQuery());
+    S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
     buildGeometry();
     loadPayload(await api("/api/block?name=" + encodeURIComponent(name) + stateQuery()));
+    fitView();
+  };
+  // 外观就是那个状态本身：骨架一样，游戏给的盒子仍可能不同（硬币堆的金/银层高不一样），
+  // 所以换外观按换状态走——重新读 mesh 和盒子，而不是假设"同一副骨架同一份盒子"。
+  lookSel.onchange = async () => {
+    S.state = lookSel.value;
+    S.look = null;
+    const name = S.sel;
+    if (!name) return;
+    S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
+    buildGeometry();
+    loadPayload(await api("/api/block?name=" + encodeURIComponent(name) + stateQuery()));
+    fitView();
+  };
+}
+
+function wireCull() {
+  const box = $("cull");
+  if (!box || box._wired) return;
+  box._wired = true;
+  box.checked = S.cam.cull !== false;
+  box.onchange = () => { S.cam.cull = box.checked; draw(); };
+}
+
+function wireAssemble() {
+  const box = $("assemble");
+  if (!box || box._wired) return;
+  box._wired = true;
+  box.onchange = async () => {
+    S.assemble = box.checked;
+    const name = S.sel;
+    if (!name) return;
+    S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
+    buildGeometry();
     fitView();
   };
 }
@@ -388,7 +445,7 @@ function renderChips(b) {
 
 /* ── select ── */
 async function select(name, state) {
-  S.sel = name; S._scroll = true; S.state = state || null;
+  S.sel = name; S._scroll = true; S.state = state || null; S.look = null;
   renderList();
   const b = S.blocks.find(x => x.name === name);
   $("title").textContent = nameOf(b);
@@ -409,12 +466,12 @@ async function select(name, state) {
       ? "它在 Java 里用方法算碰撞箱，源码里读不出常量；先求解一份，或直接看游戏内表现。"
       : "它的 Java 源码和工件里都没有盒子。求解一份，之后可以在这里逐格拖拽微调。")
     : "它的 blockstate 指向的模型都继承原版几何，磁盘上没有 elements，求解器没有东西可解。切到「源模型」可以调它对应的美术源，或换一个方块。";
-  S.payload = null; S.mesh = null; S.cells = {}; S.cell = null; S.boxes = []; S.origin = [0, 0, 0];
+  S.payload = null; S.mesh = null; S.cells = {}; S.cell = null; S.boxes = []; S.origin = [0, 0, 0]; S.piece = []; S.cellStates = {};
   S.states = []; S.state = S.state || null;
   S.selBox = null; S.hi = null; S.dirty = false;
   renderInspector();
   try {
-    S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + stateQuery());
+    S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
     // OBJ 现在能解析了：几何画出来时只留一行说明，只有解析不出面时才盖卡片。
     $("objnote").style.display = S.mesh && S.mesh.obj && !(S.mesh.quads || []).length ? "grid" : "none";
     buildGeometry();
@@ -429,9 +486,13 @@ async function select(name, state) {
 function loadPayload(p) {
   S.payload = p;
   renderStates(p);
+  S.piece = p.piece || [];
+  S.cellStates = p.cellStates || {};
   S.cells = {};
   for (const [k, v] of Object.entries(p.cells || {})) S.cells[k] = v.map(bx => bx.slice());
-  S.cell = Object.keys(S.cells)[0] || null;
+  // 落在当前状态自己那一格：多格家具的每一格都有自己的状态与入口。
+  S.cell = Object.keys(S.cellStates).find((key) => S.cellStates[key] === p.state)
+    || Object.keys(S.cells)[0] || null;
   S.boxes = S.cell ? S.cells[S.cell].map(bx => bx.slice()) : [];
   S.origin = S.cell ? cellOrigin(S.cell) : [0, 0, 0];
   fitView();
@@ -453,6 +514,23 @@ async function loadUv(name, threshold) {
     const pale = report.pale || [];
     const lines = ["<div class='h'><input class='thresh' id='uv-thresh' type='number' min='0' max='1' step='0.05' value='" + th + "' title='近白阈值：三通道都 ≥ 255×这个值才算白'>贴图口径 · " + (report.faces || []).length + " 面" +
       (pale.length ? " · <b>" + pale.length + " 个面采样近白" : " · 没有面采样近白") + "</div>"];
+    // 模型特殊情况：负尺寸 / 帧内贴图 / 多变体。三者单看都不报错，叠在一起才让模型"画不像"，
+    // 所以先把它们列出来，再谈哪一面采样近白。
+    const q = report.quirks || {};
+    if (q.multi_variant) {
+      const names = (q.models || []).map((m) => String(m).split("/").pop()).join(" / ");
+      lines.push("<div class='uv-row'>多变体 · " + (q.models || []).length + " 个模型：" + names +
+        " —— 视图按当前状态取其中一个，不能代表另一个</div>");
+    }
+    for (const neg of (q.negative || []).slice(0, 6)) {
+      lines.push("<div class='uv-row'>负尺寸元素 · " + String(neg.model).split("/").pop() + " element " + neg.element +
+        " · " + neg.axes.join(",") + " · from " + JSON.stringify(neg.from) + " to " + JSON.stringify(neg.to) +
+        " —— 端点按原样烘焙，不归一</div>");
+    }
+    for (const tex of (q.textures || []).filter((t) => t.frame_sheet).slice(0, 6)) {
+      lines.push("<div class='uv-row'>帧内贴图 · " + String(tex.ref).split("/").pop() + " " + tex.size[0] + "×" + tex.size[1] +
+        " · 面窗口 v 取 " + tex.v_rows + " 行（整张 " + tex.size[1] + " 行）—— uv 属于 uv 空间，不属于图片高度</div>");
+    }
     for (const row of pale.slice(0, 12)) {
       // JSON 里 pale 和 faces 是两份对象，indexOf 永远是 -1；按 element+face 对齐。
       const index = report.faces.findIndex((f) => f.element === row.element && f.face === row.face);
@@ -548,11 +626,17 @@ function renderInspector() {
     html += '<div class="placements"><span class="hd">放置为</span>' + placements.map((pl) => {
       const name = (pl.names && (pl.names.zh_cn || pl.names.en_us)) || pl.item;
       const wanted = Object.fromEntries(String(pl.state || "").split(",").filter(Boolean).map((kv) => kv.split("=")));
-      const cur = Object.fromEntries(String(S.state || "").split(",").filter(Boolean).map((kv) => kv.split("=")));
+      const cur = Object.fromEntries(String(S.look || S.state || "").split(",").filter(Boolean).map((kv) => kv.split("=")));
       const on = Object.keys(wanted).every((k) => cur[k] === wanted[k]);
       return '<button class="btn' + (on ? " primary" : " ghost") + '" data-placement="' + esc(pl.state) +
         '" title="' + esc(pl.item) + ' · ' + esc(pl.state) + '">' + esc(name) + "</button>";
     }).join("") + "</div>";
+  }
+  const piece = (p.piece || []);
+  if (piece.length) {
+    html += '<div class="placements"><span class="hd">这一件还有一格</span>' + piece.map((part) =>
+      '<button class="btn ghost" data-piece="' + esc(part.state) + '" title="按这个状态看它自己的碰撞盒">' +
+      esc(part.prop + "=" + part.value) + " · " + part.boxes.length + " 盒 · 只读</button>").join("") + "</div>";
   }
   html += '<div class="cells">' + cells.map(c =>
     '<button class="cell' + (c === S.cell ? " on" : "") + '" data-cell="' + esc(c) + '">cell ' + esc(c) + " · " + S.cells[c].length + "</button>").join("") + "</div>";
@@ -571,11 +655,19 @@ function renderInspector() {
   html += '<div class="note"><input id="note" placeholder="这一格的备注" value="' + esc(p.note || "") + '">' +
     '<button class="btn primary" id="save">保存本格</button></div>';
   $("insp").innerHTML = html;
+  $("insp").querySelectorAll("[data-piece]").forEach(el => el.onclick = () => {
+    select(S.sel, el.dataset.piece || null);
+  });
   $("insp").querySelectorAll("[data-placement]").forEach(el => el.onclick = () => {
     select(S.sel, el.dataset.placement || null);
   });
   $("insp").querySelectorAll("[data-cell]").forEach(el => el.onclick = () => {
     S.cell = el.dataset.cell; S.boxes = S.cells[S.cell].map(b => b.slice()); S.origin = cellOrigin(S.cell);
+  const owner = S.cellStates[S.cell];
+  if (owner && owner !== S.state) {
+    S.state = owner; S.look = null;
+    api("/api/mesh?name=" + encodeURIComponent(S.sel) + meshQuery()).then((mesh) => { S.mesh = mesh; buildGeometry(); }).catch(() => {});
+  }
     S.dirty = false; S.hi = null; S.selBox = null;
     renderInspector(); buildBoxes();
   });
@@ -642,7 +734,7 @@ async function saveCell() {
   }
   try {
     await api("/api/cell", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ block: S.sel, cell: S.cell, boxes: S.boxes, note: $("note").value, state: S.state }) });
+      body: JSON.stringify({ block: S.sel, cell: S.cell, boxes: S.boxes, note: $("note").value, state: S.cellStates[S.cell] || S.state }) });
     S.cells[S.cell] = S.boxes.map(b => b.slice()); S.dirty = false;
     const fresh = (await api("/api/blocks")).blocks || [];
     if (fresh.length) S.blocks = fresh;
@@ -654,7 +746,7 @@ async function saveCell() {
 async function resetCell() {
   try {
     await api("/api/reset", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ block: S.sel, cell: S.cell, state: S.state }) });
+      body: JSON.stringify({ block: S.sel, cell: S.cell, state: S.cellStates[S.cell] || S.state }) });
     loadPayload(await api("/api/block?name=" + encodeURIComponent(S.sel) + stateQuery()));
     // 列表上的"未同步"跟着覆盖走：恢复之后必须立刻刷新，否则标记会一直挂着。
     try {
@@ -743,6 +835,10 @@ function initGL() {
   prog.uMode = gl.getUniformLocation(prog, "uMode"); prog.uColor = gl.getUniformLocation(prog, "uColor"); prog.uAlpha = gl.getUniformLocation(prog, "uAlpha");
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+// 投影把 y 翻转，屏幕绕序相对原版是反的：正面必须是 CW。quad-parity 已证明顶点绕序与游戏
+
+// 逐位一致，翻转只能发生在这一层；否则剔背面会把每个盒子的外表面剔掉，只剩内壁。
+gl.frontFace(gl.CW);
   tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -828,6 +924,11 @@ function buildBoxes() {
     if (key === S.cell) continue;
     const o = cellOrigin(key);
     for (const b of boxes) dim.push(...boxEdges(lift(b, o)));
+  }
+  // 一件跨两格的东西（人字梯的上/下半）：另一格的盒子按游戏给它的形状画出来，
+  // 只读，不会并进当前状态的保存里。
+  for (const part of (S.piece || [])) {
+    for (const b of part.boxes) dim.push(...boxEdges(lift(b, part.offset)));
   }
   dimCount = dim.length / 3;
   gl.bindBuffer(gl.ARRAY_BUFFER, dimBuf);
@@ -955,24 +1056,38 @@ function draw() {
   gl.uniform1f(prog.uBox, 1.0);
   gl.uniform1f(prog.uMode, 0.0);
 
+  const cullFaces = S.cam.cull !== false;
   if (quadCount) {
     // 两遍画：正面正常，背面偏移一点点再画。全局双面会让封闭箱体的底面盖住正面（许愿井屋顶
     // 整片变白就是这么来的）；偏移后背面只补"正面没盖住的地方"，镜框这类贴墙单面件才不会消失。
+    // 关掉"剔背面"= 美术在 Blockbench 里看到的样子（它两面都画）：负尺寸的壳这时是完整的笼子，
+    // 剔背面时同一份几何会只剩远端内壁。两种都真实，取决于看画的方式。
     gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
     gl.enableVertexAttribArray(prog.aPos); gl.vertexAttribPointer(prog.aPos, 3, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(prog.aUV);  gl.vertexAttribPointer(prog.aUV, 2, gl.FLOAT, false, 24, 12);
     gl.enableVertexAttribArray(prog.aShade); gl.vertexAttribPointer(prog.aShade, 1, gl.FLOAT, false, 24, 20);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(prog.uTex, 0);
-    gl.drawArrays(gl.TRIANGLES, 0, quadCount);
+    if (cullFaces) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
+    // 单面组与负尺寸组分开画：负尺寸元素（彩灯的纸笼）在原版里是"从里往外看"的一层壳，
+    // 近壁的面朝内、只有内表面可见。按背面剔除画会把近壁留下（变成实心块），所以这一组
+    // 反过来剔正面——看到的就是玩家隔着笼子看见灯芯的样子。
+    const twoSidedCount = (S.mesh && Number.isFinite(S.mesh.twoSided)) ? S.mesh.twoSided : quadCount;
+    gl.drawArrays(gl.TRIANGLES, 0, Math.min(twoSidedCount, quadCount));
+    if (quadCount > twoSidedCount) {
+      gl.cullFace(gl.FRONT);
+      gl.drawArrays(gl.TRIANGLES, twoSidedCount, quadCount - twoSidedCount);
+      gl.cullFace(gl.BACK);
+    }
+    if (cullFaces) {
     // 第二遍只补"双面"那部分：负尺寸的壳（彩灯玻璃罩）必须只露出内表面，补画外表面会把
     // 里面的灯芯盖住，壳就变成实心块。服务端把双面四边形排在前面并给出顶点数。
-    const twoSided = (S.mesh && Number.isFinite(S.mesh.twoSided)) ? S.mesh.twoSided : quadCount;
     gl.cullFace(gl.FRONT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1, 1);
-    gl.drawArrays(gl.TRIANGLES, 0, twoSided);
+    gl.drawArrays(gl.TRIANGLES, 0, Math.min(twoSidedCount, quadCount));
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.cullFace(gl.BACK);
+    }
   }
 
   gl.uniform1f(prog.uMode, 1.0);

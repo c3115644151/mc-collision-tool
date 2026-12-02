@@ -88,3 +88,22 @@ class GameShapesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class RuntimeTableTests(unittest.TestCase):
+    """dump 的 per-state 表：每个状态一行，索引进去重的 shapes 表。"""
+
+    def test_table_form_expands_every_state(self):
+        entry = {"shapes": [[[0, 0, 0, 16, 16, 16]], [[1, 0, 1, 2, 16, 2]]],
+                 "variants": {"layer=0": 0, "layer=1": 1}}
+        variants = game_shapes._variants(entry)
+        self.assertEqual(variants["layer=0"], [[0, 0, 0, 16, 16, 16]])
+        self.assertEqual(variants["layer=1"], [[1, 0, 1, 2, 16, 2]])
+
+    def test_inline_form_still_reads(self):
+        entry = {"variants": {"facing=north": [[0, 0, 0, 1, 1, 1]]}}
+        self.assertEqual(game_shapes._variants(entry)["facing=north"], [[0, 0, 0, 1, 1, 1]])
+
+    def test_empty_variant_is_an_answer_not_a_hole(self):
+        entry = {"shapes": [[]], "variants": {"open=true": 0}}
+        self.assertIn("open=true", game_shapes._variants(entry))
+

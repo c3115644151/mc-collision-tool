@@ -17,11 +17,19 @@ from typing import Iterable
 
 from project_paths import mod_id
 
-# item id -> 追加到图标里的 block 模型（按顺序叠加）
-EXTRA_ICON_MODELS: dict[str, list[str]] = {
-    "candle_holder": ["block/candle_holder_flame"],
-    "stone_fire_pit": ["block/stone_fire_pit_fire"],
-}
+# 规则在 artwork/index/icon_layers.json（项目数据），这里只解释它：
+#   {"block": {"append": ["block/xxx_flame"], "generator": "chandelier"}}
+# "append" 是通用的"把另一个模型叠进图标"；"generator" 是少数真要程序化生成的钩子。
+RULES_PATH = ("artwork", "index", "icon_layers.json")
+GENERATORS = {}
+
+
+def _rules(root: Path) -> dict:
+    path = Path(root).joinpath(*RULES_PATH)
+    try:
+        return (json.loads(path.read_text(encoding="utf-8")).get("blocks") or {})
+    except (OSError, json.JSONDecodeError):
+        return {}
 
 CHANDELIER_FLAME_TEXTURE = f"{mod_id()}:block/candle_flame"
 
@@ -162,21 +170,32 @@ def chandelier_flames(chandelier: dict, texture: str = CHANDELIER_FLAME_TEXTURE)
     return flames
 
 
+GENERATORS["chandelier"] = chandelier_flames
+
+
+def project_root() -> Path:
+    """规则住在工程根的 artwork/index 下，不随 asset 根一起搬家。"""
+    from project_paths import ROOT
+    return ROOT
+
+
 def icon_layers(item_id: str, base_model: dict, assets_root: Path,
                 mod_id: str) -> dict | None:
     """返回要追加的合成模型（已合并好各层），没有则 None。
 
     火焰层的贴图会换成提亮副本（`*_gui_lit.png`），只影响图标。
     """
+    rule = _rules(project_root()) .get(item_id) or {}
     composed: dict | None = None
-    for index, relative in enumerate(EXTRA_ICON_MODELS.get(item_id, [])):
+    for index, relative in enumerate(rule.get("append") or []):
         layer = _load_model(assets_root / "models" / f"{relative}.json")
         if not layer:
             continue
         composed = composed or {"textures": {}, "elements": []}
         composed = merge_models(composed, layer, prefix=f"x{index}")
-    if item_id == "chandelier":
-        flames = chandelier_flames(base_model)
-        if flames:
-            composed = merge_models(composed or {"textures": {}, "elements": []}, flames, prefix="flame")
+    generator = GENERATORS.get(rule.get("generator") or "")
+    if generator:
+        built = generator(base_model)
+        if built:
+            composed = merge_models(composed or {"textures": {}, "elements": []}, built, prefix="flame")
     return composed

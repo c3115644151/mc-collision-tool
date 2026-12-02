@@ -104,6 +104,14 @@ class WaterRenderingTests(unittest.TestCase):
         self.assertGreater(g, r)
         self.assertEqual(a, 180)
 
+    def test_sprite_named_water_is_not_water(self):
+        """桶板叫 water_barrel、轮辐叫 water_wheel，名字带 water 不等于水面。"""
+        grey = Image.new("RGBA", (4, 4), (120, 120, 120, 255))
+        for ref in ("pastoral_home:block/water_barrel", "pastoral_home:block/water_wheel",
+                    "pastoral_home:block/water_barrel_planks"):
+            out = tinted_water_sprite(grey, ref)
+            self.assertEqual(out.getpixel((0, 0)), (120, 120, 120, 255), ref)
+
     def test_non_water_sprite_untouched(self):
         stone = Image.new("RGBA", (16, 16), (128, 128, 128, 255))
         out = tinted_water_sprite(stone, "minecraft:block/stone")

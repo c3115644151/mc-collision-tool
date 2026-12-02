@@ -169,6 +169,25 @@ def normalise_state(key: str | None) -> str:
     return ",".join(sorted(parts))
 
 
+def _variants(entry: dict) -> dict[str, list]:
+    """State -> boxes, from either the table form or the older inline form.
+
+    The table exists because the dump used to stop at 32 states per block: every wardrobe, coat rack
+    and book stack then had no per-state hitbox at all, and the studio showed the default box for
+    states that are visibly another shape. "shapes" is the deduped table, "variants" indexes it.
+    """
+    table = entry.get("shapes") or []
+    out: dict[str, list] = {}
+    for key, value in (entry.get("variants") or {}).items():
+        if isinstance(value, int) or (isinstance(value, str) and value.isdigit()):
+            index = int(value)
+            if 0 <= index < len(table):
+                out[normalise_state(key)] = [list(box) for box in table[index]]
+            continue
+        if isinstance(value, list):
+            out[normalise_state(key)] = [list(box) for box in value]
+    return out
+
 def from_runtime(path: Path) -> dict[str, dict]:
     """Fold a dump written by the in-game ShapeDump test (see src/.../test/ShapeDump.java).
 
@@ -182,30 +201,28 @@ def from_runtime(path: Path) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for key, entry in (data.get("blocks") or {}).items():
         block_id = key.split(":", 1)[1] if ":" in key else key
+        namespace = key.split(":", 1)[0] if ":" in key else ""
         layers = entry.get("layers") or {}
         if layers:
             by_index = {int(index): [list(box) for box in boxes] for index, boxes in layers.items()}
             ordered = [[list(box) for box in by_index.get(index, [])] for index in range(max(by_index) + 1)]
-            entry_shape = {"layers": ordered,
+            entry_shape = {"namespace": namespace, "layers": ordered,
                            "boxes": _union([tuple(b) for group in ordered for b in group]),
                            "fields": [], "failed": [], "dynamic": True, "approx": False,
                            "default": False, "unresolved": False, "runtime": True}
-            variants = {normalise_state(key): [list(box) for box in value]
-                        for key, value in (entry.get("variants") or {}).items()}
+            variants = _variants(entry)
             if variants:
                 entry_shape["variants"] = variants
             out[block_id] = entry_shape
             continue
         boxes = [list(box) for box in entry.get("default") or []]
-        if not boxes:
-            # An empty shape from a single isolated block usually means the shape depends on its
-            # neighbours (a board needs a wall); do not claim "no collision" from that reading.
-            out.setdefault("__empty__", {})
-            continue
-        variants = {normalise_state(key): [list(box) for box in value]
-                    for key, value in (entry.get("variants") or {}).items()}
-        shape = {"boxes": _union([tuple(box) for box in boxes]), "layers": [], "fields": [],
-                 "failed": [], "dynamic": False, "approx": False, "default": False,
+        # An empty default shape is not "no collision": a fence gate needs a wall, a board needs a
+        # post, and their other states do have boxes. Keep the entry so the studio can still find
+        # the per-state answer; only mark the default reading as empty.
+        empty = not boxes
+        variants = _variants(entry)
+        shape = {"namespace": namespace, "boxes": _union([tuple(box) for box in boxes]), "layers": [], "fields": [],
+                 "failed": [], "dynamic": False, "approx": False, "default": empty,
                  "unresolved": False, "runtime": True}
         if variants:
             shape["variants"] = variants
@@ -214,11 +231,29 @@ def from_runtime(path: Path) -> dict[str, dict]:
 
 
 def collect(runtime_path: Path | None = None) -> dict:
+    """Every block the runtime dump knows about, plus the class that owns its shape.
+
+    The dump is the authority on *which* blocks exist: a block registered without a field we can
+    map (a fence gate built by another class, an internal helper) still has real hitboxes, and
+    leaving it out made the studio fall back to a solved approximation for those blocks. The source
+    reading only fills the class name and covers blocks the dump missed.
+    """
     blocks: dict[str, dict] = {}
     runtime = from_runtime(runtime_path) if runtime_path and runtime_path.is_file() else {}
     missing = []
-    for block_id, klass in sorted(block_classes().items()):
-        shape = runtime.get(block_id) or shape_for(klass)
+    classes = block_classes()
+    # 只收本工程的命名空间：dump 里有 2400 多个原版方块，全塞进 shapes.json 只是让它变成 15 MB。
+    namespace = project_paths.mod_id()
+    for block_id, shape in sorted(runtime.items()):
+        if block_id == "__empty__":
+            continue
+        if namespace and shape.get("namespace") != namespace:
+            continue
+        blocks[block_id] = shape | {"class": classes.get(block_id)}
+    for block_id, klass in sorted(classes.items()):
+        if block_id in blocks:
+            continue
+        shape = shape_for(klass)
         if shape is None:
             missing.append(block_id)
             continue

@@ -310,6 +310,31 @@ def _load_sprite_uncached(path: Path, frame: int = 0) -> Image.Image | None:
     return sprite.crop((0, chosen * height, sprite.width, (chosen + 1) * height))
 
 
+# 精灵名（去掉命名空间与 block/ 前缀）才是"哪一张图"；vanilla 的水面就这三个。
+WATER_SPRITES = {"water_still", "water_flow", "wishing_well_water"}
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_WATER_FILE_CACHE: dict[str, set[str]] = {}
+
+
+def sprite_name(texture_ref: str) -> str:
+    path = texture_ref.split(":", 1)[-1]
+    return path.rsplit("/", 1)[-1]
+
+
+def project_water_sprites() -> set[str]:
+    """The project's own water sheets, read from artwork/index/water_textures.json."""
+    path = PROJECT_ROOT / "artwork" / "index" / "water_textures.json"
+    key = str(path)
+    if key not in _WATER_FILE_CACHE:
+        names = set()
+        if path.is_file():
+            import json
+            data = json.loads(path.read_text(encoding="utf-8"))
+            names = {sprite_name(name) for name in (data.get("textures") or [])}
+        _WATER_FILE_CACHE[key] = names
+    return _WATER_FILE_CACHE[key]
+
+
 def tinted_water_sprite(texture: Image.Image | None, texture_ref: str | None) -> Image.Image | None:
     """Apply the vanilla biome water tint to a grey water sprite.
 
@@ -321,8 +346,10 @@ def tinted_water_sprite(texture: Image.Image | None, texture_ref: str | None) ->
     """
     if texture is None or not texture_ref:
         return texture
-    ref = texture_ref.lower()
-    if "water_still" not in ref and "water_flow" not in ref and "wishing_well_water" not in ref:
+    # 判据是"这张精灵是水面"，不是"名字里有 water"：water_barrel 的桶板、water_wheel 的轮辐
+    # 都叫 water，按子串判会把它们整块染成蓝的。水面精灵名单是工程数据（artwork/index/
+    # water_textures.json），缺省值就是三个已知的水面。
+    if sprite_name(texture_ref) not in WATER_SPRITES | project_water_sprites():
         return texture
     # 0x3F76E4 is vanilla overworld water; keep the sprite's own luminance so
     # surface highlights/still-water shading survive the tint.

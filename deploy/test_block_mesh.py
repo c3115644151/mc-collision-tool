@@ -131,6 +131,64 @@ class AnimatedTextureTest(unittest.TestCase):
         self.assertEqual(image.size, (64, 64), "动画条应被裁到第一帧 64x64")
 
 
+def quad_parity_normal(pos):
+    """Four corners -> unit normal; the sign is what culling cares about."""
+    ax = [pos[1][i] - pos[0][i] for i in range(3)]
+    bx = [pos[2][i] - pos[0][i] for i in range(3)]
+    cross = (ax[1] * bx[2] - ax[2] * bx[1], ax[2] * bx[0] - ax[0] * bx[2], ax[0] * bx[1] - ax[1] * bx[0])
+    length = (cross[0] ** 2 + cross[1] ** 2 + cross[2] ** 2) ** 0.5 or 1.0
+    return [value / length for value in cross]
+
+
+class QuirksTest(unittest.TestCase):
+    """一个模型可能要同时用上负尺寸、帧内贴图、多变体才画得对；报告要把三件都点出来。"""
+
+    def test_party_lights_reports_its_special_cases(self):
+        quirks = block_mesh.model_quirks("party_lights")
+        if len(quirks.get("models") or []) < 2:
+            self.skipTest("party_lights blockstate not in this checkout")
+        self.assertTrue(quirks["multi_variant"], "亮/暗是两个模型文件")
+        # 壳是艺术家的负尺寸写法（from.z 10 > to.z 6）加上 rotation：原版按 from/to 原样取角序，
+        # 带 rotation 时又跳过绕序修复，所以这层壳朝内。渲染器必须照抄，不能"摆正"。
+        self.assertEqual(quirks["negative"][0]["axes"], ["z"], "壳的 z 端点写反了")
+        # 每态发一帧 32x32 静态图；不再有帧排贴图（整张 32x128 会让 v 只取到 1/16）。
+        self.assertEqual([t for t in quirks["textures"] if t["frame_sheet"]], [],
+                         "已裁成单帧，不该再被认定为帧排贴图")
+        sizes = sorted({tuple(t["size"]) for t in quirks["textures"]})
+        self.assertIn((32, 32), sizes, "两态各发一帧 32x32")
+
+    def test_negative_extent_is_still_reported(self):
+        from_to = {"from": [0.0, 0.0, 10.0], "to": [4.0, 4.0, 6.0]}
+        self.assertEqual(tuple(block_mesh.inverted_axes(from_to)), (False, False, True))
+
+    def test_shell_faces_point_inward(self):
+        """负尺寸的壳每一面都朝内——原版按给定端点烤角序，近壁因此被剔除。
+
+        站在笼子外看到的是"远壁的内表面"，灯芯就在中间；这就是作者在 Blockbench 里看到的
+        纸笼。渲染器把朝向"摆正"（或给壳补双面）会把近壁画上去，壳立刻变成实心块——彩灯
+        看起来"就是个橙方块"的根因。
+        """
+        quirks = block_mesh.model_quirks("party_lights")
+        if not quirks.get("models"):
+            self.skipTest("party_lights blockstate not in this checkout")
+        mesh = block_mesh.build_block_mesh("party_lights", "attach=up,facing=north,mode=steady,level=8")
+        shell = [q for q in mesh["quads"] if q.get("oneSided")]
+        self.assertTrue(shell, "负尺寸的壳应该在网格里")
+        for quad in shell:
+            normal = quad_parity_normal(quad["pos"])
+            centre = [sum(point[i] for point in quad["pos"]) / 4.0 for i in range(3)]
+            to_centre = [8.0 - centre[0], 3.0 - centre[1], 8.0 - centre[2]]
+            self.assertGreater(sum(normal[i] * to_centre[i] for i in range(3)), 0.0,
+                               f"壳的面应当朝内（原版口径）：{quad['pos']}")
+
+    def test_square_texture_is_not_a_frame_sheet(self):
+        quirks = block_mesh.model_quirks("wishing_well")
+        if not quirks.get("models"):
+            self.skipTest("wishing_well blockstate not in this checkout")
+        self.assertFalse([t for t in quirks["textures"] if t["frame_sheet"]])
+        self.assertEqual(quirks["negative"], [])
+
+
 class AssemblyTest(unittest.TestCase):
     def test_cell_offset_reads_the_model_name(self):
         self.assertEqual(block_mesh.cell_offset(f"{MOD}:block/piano_l1_c2"), (32.0, 16.0, 0.0))
@@ -148,11 +206,11 @@ class AssemblyTest(unittest.TestCase):
         self.assertGreater(len(mesh["quads"]), 60)
 
     def test_assembly_spans_more_than_one_cell(self):
-        mesh = block_mesh.build_block_mesh("bulletin_board")
+        mesh = block_mesh.build_block_mesh("bulletin_board", assemble=True)
         if not mesh.get("parts"):
             self.skipTest("bulletin_board blockstate not in this checkout")
         ys = [p[1] for q in mesh["quads"] for p in q["pos"]]
-        self.assertGreater(max(ys) - min(ys), 20, "3x3 的板子应当跨过不止一格")
+        self.assertGreater(max(ys) - min(ys), 20, "拼整件时 3x3 的板子应当跨过不止一格")
 
     def test_no_sixteen_texture_ceiling(self):
         with self.subTest("atlas packs everything"):
@@ -281,7 +339,8 @@ class AssemblyTest(unittest.TestCase):
         mesh = block_mesh.build_block_mesh("record_player")
         if not mesh.get("obj"):
             self.skipTest("record_player is not an OBJ model in this checkout")
-        self.assertGreater(len(mesh["quads"]), 100, "OBJ 的三角面要变成四边形")
+        # 录放机的 .obj 全是 4 顶点面：原样出 78 块面，三角化会变成 156 块三角形。
+        self.assertEqual(len(mesh["quads"]), 78)
         ys = [p[1] for q in mesh["quads"] for p in q["pos"]]
         self.assertGreater(max(ys), 8, "OBJ 的单位是 0..1，要按块换算到 0..16")
 
@@ -367,11 +426,80 @@ class VariantRotationTest(unittest.TestCase):
         self.assertEqual(first, second)
 
 
+
+
+class VariantRotationOrderTest(unittest.TestCase):
+    """变体旋转：原版 Quadrant.fromXYZAngles = Z o Y o X，且块旋转是右手正角的反方向。"""
+
+    def rotated(self, x_deg, y_deg, point):
+        matrix = block_mesh.variant_matrix(x_deg, y_deg)
+        return [round(value, 4) for value in block_mesh.apply_matrix(matrix, list(point), block_mesh.CELL_CENTER)]
+
+    def test_y_90_turns_the_other_way(self):
+        # 右手 +90 的 Ry 会把 (4,0,0) 送到 (0,0,-4)；原版送到 +z。写成 +90 时彩灯的件落到错的轴上。
+        self.assertEqual(self.rotated(0, 90, (12, 8, 8)), [8.0, 8.0, 12.0])
+
+    def test_x_is_applied_before_y(self):
+        # (12,12,8) 减中心得 (4,4,0)：先 Rx(-270) → (4,0,4)，再 Ry(-90) → (-4,0,4)，加中心 → (4,8,12)。
+        # 反过来先 Y 再 X 会得到 (-4,8,4)：顺序错了件就落在另一条轴上。
+        self.assertEqual(self.rotated(270, 90, (12, 12, 8)), [4.0, 8.0, 12.0])
+
+    def test_no_rotation_is_none(self):
+        self.assertIsNone(block_mesh.variant_matrix(0, 0))
+
+
+class RootTransformTest(unittest.TestCase):
+    """模型自带的 transform：translation 以方块为单位（1 = 16 px），在原版里套在变体旋转内层。"""
+
+    def test_translation_is_read_in_blocks_not_pixels(self):
+        root = block_mesh.root_transform({"transform": {"translation": [0, 1, 0]}})
+        self.assertEqual(block_mesh.apply_root([4.0, 29.589, 8.0], root)[1], 45.589)
+
+    def test_model_without_transform_has_none(self):
+        self.assertIsNone(block_mesh.root_transform({"elements": []}))
+
+    def test_arch_positions_match_the_game_after_the_root_transform(self):
+        golden_path = block_mesh.project_paths.ROOT / "build/index/quads_runtime.json"
+        if not golden_path.is_file():
+            self.skipTest("no quad dump: run gradlew runClient -Dpastoral.quaddump=...")
+        import json
+        import quad_parity
+        golden = json.loads(golden_path.read_text(encoding="utf-8"))
+        entry = golden.get("blocks", {}).get("arch")
+        if not entry:
+            self.skipTest("arch not in this dump")
+        variant = entry["variants"][0]
+        studio = quad_parity.studio_quads("arch", variant["state"])
+        for quad in studio:
+            quad["_used"] = False
+        missing = sum(1 for quad in variant["quads"] if quad_parity.match(quad, studio) is None)
+        self.assertEqual(missing, 0, "整件上移 16 px 后位置必须与游戏一致")
+
+
 if __name__ == "__main__":
     unittest.main()
 
 
+class VariantRowTests(unittest.TestCase):
+    """一行 = 一副骨架；贴图碎片是行里的"外观"，不是新的一行。"""
 
+    def test_lantern_is_one_row_per_mount_with_dark_and_lit_looks(self):
+        rows = block_mesh.shape_variants("party_lights")
+        self.assertEqual(len(rows), 4, "吊顶/落地/北墙/南墙东墙西墙：四种安装面，四种形状")
+        looks = [look["label"] for look in rows[0]["looks"]]
+        self.assertEqual(len(looks), 2, "暗/亮是同一副骨架的两种外观")
+        self.assertTrue(any("熄灭" in label for label in looks), looks)
+        self.assertTrue(any("级" in label for label in looks), looks)
 
+    def test_coin_models_do_not_become_one_row_each(self):
+        # 241 个模型文件只有 34 副骨架，其余是金属配色的贴图碎片。
+        rows = block_mesh.shape_variants("coin_pile")
+        self.assertLess(len(rows), 60, "硬币堆的行数应按骨架算，不按贴图模型文件数")
+        self.assertGreater(len(rows), 10, "不同阶段/堆法仍是不同的形状")
 
+    def test_wardrobe_open_and_closed_are_looks_of_one_shape(self):
+        rows = block_mesh.shape_variants("wardrobe")
+        looks = {look["label"] for row in rows for look in row["looks"]}
+        self.assertIn("合上", looks)
+        self.assertIn("打开", looks)
 

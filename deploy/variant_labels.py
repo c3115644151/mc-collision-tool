@@ -35,6 +35,45 @@ def spec_for(root: Path, block: str) -> dict | None:
     return specs(root).get(block)
 
 
+def words(root: Path) -> dict:
+    """项目自己的通用措辞表（props=逐属性，order=顺序），没有 blocks 条目的方块用它。"""
+    path = path_for(root)
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("words") or {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def generic_label(states: list[str], table: dict, only: set[str] | None = None,
+                  skip: set[str] | None = None) -> str | None:
+    """按通用措辞把一组状态的属性念出来；表里没写的属性不出现。
+
+    only 限定只念这几样属性：同一副骨架的两种外观只差 level，念 "level=0" 就够了，
+    再把 attach/facing/mode 重复一遍只会把选择器撑长。skip 相反：这些属性交给"外观"
+    选择器去说，行名里不再重复（彩灯的行叫"吊顶"，不叫"吊顶 · 熄灭/1–12 级"）。
+    """
+    if not table or not states:
+        return None
+    props = _props(states)
+    if only is not None:
+        props = {name: values for name, values in props.items() if name in only}
+    if skip:
+        props = {name: values for name, values in props.items() if name not in skip}
+    parts = []
+    for name in table.get("order") or sorted(props):
+        if name not in props:
+            continue
+        rule = (table.get("props") or {}).get(name)
+        if not rule:
+            continue
+        text = _part_text(props[name], rule)
+        if text:
+            parts.append(text)
+    if not parts:
+        return None
+    return (table.get("join") or " · ").join(parts)
+
+
 def merge_same_label(spec: dict | None) -> bool:
     """Whether two groups that end up with the same label are one look (merge) or two (number them)."""
     if not spec:
@@ -127,19 +166,33 @@ def _ordered_label(props: dict[str, set[str]], rule: dict) -> str | None:
 
 
 def _part_text(values: set[str], part: dict) -> str:
+    # blockstate 里允许把多个值写成一个键（"length": "2|3|…|16"）；念之前先拆开。
+    if any("|" in value for value in values):
+        values = {single for value in values for single in value.split("|")}
     labels = part.get("labels") or {}
     order = part.get("order") or []
     if labels or order:
         ordered = [v for v in order if v in values] if order else sorted(values)
+        # 一列数字（亮度 1..12）不该念成 "1/10/11/12/2…"：有 range_template 时折成区间。
+        if part.get("range_template") and len(ordered) > 1 and all(v.isdigit() for v in ordered):
+            numbers = sorted(ordered, key=int)
+            labelled = [v for v in numbers if v in labels]
+            if not labelled:
+                return str(part["range_template"]).format(first=numbers[0], last=numbers[-1])
         shown = [labels.get(v, v) for v in ordered]
         all_label = part.get("all_label")
-        if all_label and order and len(ordered) == len(order):
+        # "各朝向 / 各组合"只在整组覆盖了声明的全部取值时才说：两个值说"各朝向"会把
+        # 没画的朝向也算进去，也把 ordered 规则的"2 kinds"变成"EVERY"。
+        if all_label and order and len(ordered) == len(set(order)) and set(ordered) <= set(order):
             return all_label
         limit = part.get("max_values")
         if limit and len(shown) > limit:
             if part.get("many_template"):
                 return str(part["many_template"]).format(n=len(shown))
             return (part.get("join") or "/").join(shown[:limit]) + "…"
+        # 枚举表只写了部分值（level 只写了 0=熄灭）时，剩下的值仍有 single_template 可念。
+        if len(shown) == 1 and part.get("single_template") and shown[0] == ordered[0]:
+            return str(part["single_template"]).format(v=shown[0])
         return (part.get("join") or "/").join(shown)
     patterns = part.get("patterns") or []
     if patterns:

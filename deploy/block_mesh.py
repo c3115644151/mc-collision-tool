@@ -47,6 +47,7 @@ FACE_CORNERS = {
 
 CELL_PROPS = ("layer", "column", "row")
 _GEOMETRY: dict[str, tuple] = {}
+_FACE_TEXTURES: dict[str, tuple] = {}
 
 
 def _model_file(namespace: str, relative: str) -> Path | None:
@@ -87,7 +88,8 @@ def load_model(model_id: str) -> dict:
     merged["display"] = {**(base.get("display") or {}), **(data.get("display") or {})}
     if data.get("loader"):
         merged["loader"] = data["loader"]
-    for key in ("model", "mtl_override", "automatic_culling", "shade_quads", "flip_v"):
+    for key in ("model", "mtl_override", "automatic_culling", "shade_quads", "flip_v",
+                "transform", "part_visibility"):
         if key in data:
             merged[key] = data[key]
     return merged
@@ -298,18 +300,60 @@ def apply_matrix(matrix: list[list[float]], point: list[float], origin: tuple, s
     return [origin[i] + sign * sum(matrix[i][j] * delta[j] for j in range(3)) for i in range(3)]
 
 
-def variant_matrix(x_deg: float, y_deg: float) -> list[list[float]] | None:
-    """The blockstate's per-variant "x"/"y" rotation, about the block centre as FaceBakery does."""
-    if not (x_deg or y_deg):
+def variant_matrix(x_deg: float, y_deg: float, z_deg: float = 0.0) -> list[list[float]] | None:
+    """The blockstate per-variant x/y/z rotation, about the block centre as FaceBakery does.
+
+    Two conventions are easy to get backwards, and both were: the game composes
+    Quadrant.fromXYZAngles as Z o Y o X, i.e. X is applied *first*, and its block rotations turn
+    the block the other way round from a right-handed positive angle. Baking a 270/90 variant with
+    +x then +y put the piece on the wrong axes entirely; the parity gate against the game's own
+    quads is what caught it.
+    """
+    if not (x_deg or y_deg or z_deg):
         return None
-    matrix = None
-    if y_deg:
-        matrix = _rodrigues((0.0, 1.0, 0.0), math.radians(y_deg))
-    if x_deg:
-        rx = _rodrigues((1.0, 0.0, 0.0), math.radians(x_deg))
-        matrix = rx if matrix is None else _matmul(rx, matrix)
+    matrix: list[list[float]] | None = None
+    for axis, degrees in (((1.0, 0.0, 0.0), x_deg), ((0.0, 1.0, 0.0), y_deg), ((0.0, 0.0, 1.0), z_deg)):
+        if not degrees:
+            continue
+        step = _rodrigues(axis, math.radians(-degrees))
+        matrix = step if matrix is None else _matmul(step, matrix)
     return matrix
 
+def root_transform(model: dict) -> dict | None:
+    """The model's own root transform (NeoForge "transform": translation in blocks, rotation deg).
+
+    Arch, scarecrow and the wishing well carry their whole piece up by a fraction of a block here
+    rather than by moving sixty elements: "transform": {"translation": [0, 1, 0]} is one block up.
+    NeoForge composes it *inside* the variant rotation (ComposedModelState: parent.compose(root)),
+    so the order is element -> root -> variant.
+    """
+    transform = model.get("transform")
+    if not isinstance(transform, dict):
+        return None
+    translation = [float(value) * 16.0 for value in transform.get("translation", [0, 0, 0])]
+    rotation = [float(value) for value in transform.get("rotation", [0, 0, 0])]
+    scale = [float(value) for value in transform.get("scale", [1, 1, 1])]
+    origin = [float(value) for value in transform.get("origin", [0, 0, 0])]
+    matrix: list[list[float]] | None = None
+    for axis, degrees in (((1.0, 0.0, 0.0), rotation[0]), ((0.0, 1.0, 0.0), rotation[1]),
+                          ((0.0, 0.0, 1.0), rotation[2])):
+        if not degrees:
+            continue
+        step = _rodrigues(axis, math.radians(degrees))
+        matrix = step if matrix is None else _matmul(step, matrix)
+    return {"matrix": matrix, "translation": translation, "scale": scale, "origin": origin}
+
+
+def apply_root(point: list[float], root: dict | None) -> list[float]:
+    if not root:
+        return point
+    origin = root["origin"]
+    scale = root["scale"]
+    delta = [(point[i] - origin[i]) * scale[i] for i in range(3)]
+    matrix = root["matrix"]
+    if matrix:
+        delta = [sum(matrix[i][j] * delta[j] for j in range(3)) for i in range(3)]
+    return [origin[i] + delta[i] + root["translation"][i] for i in range(3)]
 
 def is_flat(element: dict) -> bool:
     """A zero-thickness element: a plane, not a box.
@@ -324,14 +368,26 @@ def is_flat(element: dict) -> bool:
 
 
 def quads_for(elements: list, textures: dict, rects: dict, atlas_size: tuple[int, int],
-              matrix: list[list[float]] | None = None) -> list[dict]:
+              matrix: list[list[float]] | None = None, root: dict | None = None) -> list[dict]:
     quads = []
     for element in elements or []:
         shade = element.get("shade", True)
         rotation = element.get("rotation")
         flat = is_flat(element)
+        # 平面元素不画面朝它自己那一轴的面：原版 UnbakedCuboidGeometry.bake 先算
+        # drawXFaces/drawYFaces/drawZFaces（from.x==to.x 就整轴不画），再按面法线挑。
+        # 不这么做的后果不是"多几个面"而是对拍差出一整类：arch 的 352 面游戏只烤 216 面。
+        low = element.get("from") or [0, 0, 0]
+        high = element.get("to") or [16, 16, 16]
+        thick = [abs(float(high[i]) - float(low[i])) > 1e-9 for i in range(3)]
+        # 一支轴上的面只有在**另外两支轴都有厚度**时才算一块面：原版那三个 draw*Faces 是这么写的
+        # （from.z==to.z 只关掉 X/Y 面，Z 面照画——一张零厚的板子两面都看得到）。
+        drawn_axes = [thick[(axis + 1) % 3] and thick[(axis + 2) % 3] for axis in range(3)]
         for face, face_data in (element.get("faces") or {}).items():
+            axis = {"north": 2, "south": 2, "east": 0, "west": 0, "up": 1, "down": 1}.get(face)
             if face not in FACE_CORNERS:
+                continue
+            if axis is not None and not drawn_axes[axis]:
                 continue
             ref = resolve_ref(textures, face_data.get("texture", ""))
             if ref is None or ref not in rects:
@@ -340,6 +396,8 @@ def quads_for(elements: list, textures: dict, rects: dict, atlas_size: tuple[int
             if not positions:
                 continue
             positions = rotate_corners(positions, rotation)
+            if root:
+                positions = [apply_root(point, root) for point in positions]
             if matrix is not None:
                 positions = [apply_matrix(matrix, point, CELL_CENTER) for point in positions]
             uv = uv_corners(face_data, rects[ref], atlas_size)
@@ -347,9 +405,18 @@ def quads_for(elements: list, textures: dict, rects: dict, atlas_size: tuple[int
             # 负尺寸元素是"由内向外看"的一层壳（彩灯的玻璃罩）：只画它的内表面才算对。
             # 双面补画会把靠外的那个面也糊上去，壳就变成实心块，把里面的灯芯整个盖住。
             one_sided = any(inverted_axes(element))
-            quads.append({"pos": positions, "uv": uv, "shade": factor, "oneSided": one_sided})
+            # texture / rect / atlas 是给对拍用的：uv 在片内是 0..1 的比例，乘回这张贴图的原生像素
+            # 尺寸才是"第几个纹素"，和游戏导出的 texel 才可比。缺了它只能比图集坐标，而图集是工具
+            # 自己拼的。
+            quad = {"pos": positions, "uv": uv, "shade": factor, "oneSided": one_sided,
+                    "texture": ref, "rect": list(rects[ref]), "atlas": list(atlas_size)}
+            quads.append(quad)
             if flat:
-                quads.append({"pos": list(reversed(positions)), "uv": list(reversed(uv)), "shade": factor})
+                mirror = dict(quad)
+                mirror["pos"] = list(reversed(positions))
+                mirror["uv"] = list(reversed(uv))
+                mirror["mirror"] = True
+                quads.append(mirror)
     return quads
 
 
@@ -363,6 +430,67 @@ def order_two_sided(quads: list) -> tuple[list, int]:
     two = [quad for quad in quads if not quad.get("oneSided")]
     one = [quad for quad in quads if quad.get("oneSided")]
     return two + one, 6 * len(two)
+
+
+def state_models(block_id: str) -> list[str]:
+    """Every distinct model the blockstate can point at (variants and multipart alike)."""
+    path = project_paths.assets_root() / "blockstates" / f"{block_id.split(':')[-1]}.json"
+    if not path.is_file():
+        return []
+    text = path.read_text(encoding="utf-8")
+    names = re.findall(r'"model"\s*:\s*"([^"]+)"', text)
+    seen: list[str] = []
+    for name in names:
+        if name not in seen:
+            seen.append(name)
+    return seen
+
+
+def model_quirks(block_id: str) -> dict:
+    """Report the model families that only render correctly when the special cases are kept.
+
+    Three of them combine in one asset (party_lights is the reference): elements written with
+    from > to on some axis, a texture whose pixel rows are several frames inside one image, and a
+    block that switches between two or more models (lit / unlit). None of them is an error, and
+    each is invisible to a renderer that normalises boxes, crops textures to one frame, or only
+    ever looks at the variant it loaded first.
+    """
+    negative: list[dict] = []
+    textures: list[dict] = []
+    for model_name in state_models(block_id):
+        model = load_model(model_name)
+        for index, element in enumerate(model.get("elements") or []):
+            flipped = [
+                axis for axis, low_key, high_key in (("x", "from", "to"), ("y", "from", "to"), ("z", "from", "to"))
+                if float(element[low_key][("x", "y", "z").index(axis)]) > float(element[high_key][("x", "y", "z").index(axis)])
+            ]
+            if flipped:
+                negative.append({"model": model_name, "element": index, "axes": flipped,
+                                 "from": element["from"], "to": element["to"]})
+        for ref in element_refs(model.get("elements") or [], model.get("textures") or {}):
+            path = resolve_texture(ROOT, ref)
+            if path is None or not Path(path).is_file():
+                continue
+            with Image.open(path) as handle:
+                size = handle.size
+            animated = path.with_suffix(".png.mcmeta").is_file() or Path(str(path) + ".mcmeta").is_file()
+            spans = sorted({
+                (round(float(face["uv"][1]), 4), round(float(face["uv"][3]), 4))
+                for element in model.get("elements") or []
+                for face in (element.get("faces") or {}).values()
+                if resolve_ref(model.get("textures") or {}, face.get("texture", "")) == ref
+                and isinstance(face.get("uv"), list) and len(face["uv"]) == 4
+            })
+            covered = max((max(span) - min(span) for span in spans), default=16.0)
+            entry = {"ref": ref, "size": list(size), "animated": animated,
+                     "v_spans": [list(span) for span in spans],
+                     "v_rows": round(covered * size[1] / 16.0, 2),
+                     # 一张“高图”被 uv 只取走一小段 = 几帧排在同一张图里；这不是错误，是画法
+                     "frame_sheet": (not animated) and size[1] > size[0] and covered * size[1] / 16.0 < size[1] * 0.9}
+            if entry not in textures:
+                textures.append(entry)
+    return {"models": state_models(block_id), "negative": negative, "textures": textures,
+            "multi_variant": len(state_models(block_id)) > 1}
 
 
 def build_mesh(model_id: str) -> dict:
@@ -446,6 +574,36 @@ def variant_states(block_id: str) -> list[str]:
     return ["默认"]
 
 
+def face_textures(model_id: str) -> tuple:
+    """Which sheets each face of a model actually samples, resolved through the texture map.
+
+    Two models with the same silhouette look different exactly when their faces read different
+    sheets: party lights dark/lit are that case. A texture entry that no face uses (a plugin sheet,
+    a particle alias) must not count, or every cosmetic fragment turns into a variant row.
+    """
+    if model_id in _FACE_TEXTURES:
+        return _FACE_TEXTURES[model_id]
+    try:
+        model = load_model(model_id)
+        textures = model.get("textures") or {}
+        refs = []
+        for element in model.get("elements") or []:
+            for face in (element.get("faces") or {}).values():
+                ref = face.get("texture")
+                if not ref:
+                    continue
+                seen = set()
+                key = ref[1:] if ref.startswith("#") else ref
+                while key in textures and key not in seen:
+                    seen.add(key)
+                    key = str(textures[key])
+                refs.append(key)
+        signature = tuple(sorted(refs))
+    except Exception:
+        signature = ()
+    _FACE_TEXTURES[model_id] = signature
+    return signature
+
 def model_geometry(model_id: str) -> tuple:
     """A model's silhouette, rounded — same numbers means the same look, whatever the texture.
 
@@ -498,14 +656,20 @@ def shape_variants(block_id: str) -> list[dict]:
         return [{"state": states[0] if states else "默认", "label": "默认", "states": states or ["默认"]}]
     groups: dict[tuple, dict] = {}
     for state in states:
-        signature = tuple((model_geometry(model), round(x_deg, 2))
-                          for model, x_deg, _y, _layer in blockstate_parts(block_id, state))
+        # 行 = 形状，不是贴图：格子属性在这里必须忽略（告示板 27 格不是 27 个变体），
+        # 而"同一副骨架换了贴图"（彩灯暗/亮、硬币金/银/铜）是同一行里的另一种外观——
+        # 归到 looks 里，由页面单独切换。把贴图碎片拆成行，列表就会被 240 个硬币模型淹掉。
+        parts = blockstate_parts(block_id, state, cells=False)
+        signature = tuple((model_geometry(model), round(x_deg, 2)) for model, x_deg, _y, _layer in parts)
+        look = tuple(face_textures(model) for model, _x, _y, _layer in parts)
         entry = groups.get(signature)
         if entry is None:
-            groups[signature] = {"state": state, "states": [state], "changed": variant_props(state)}
+            groups[signature] = {"state": state, "states": [state], "changed": variant_props(state),
+                                "look_groups": {look: [state]}}
         else:
             entry["states"].append(state)
-    return _label_groups(list(groups.values()))
+            entry["look_groups"].setdefault(look, []).append(state)
+    return _label_groups(block_id, list(groups.values()))
 
 
 def _multipart_variants(block_id: str, parts: list) -> list[dict]:
@@ -515,19 +679,35 @@ def _multipart_variants(block_id: str, parts: list) -> list[dict]:
         for entry in entries:
             if not isinstance(entry, dict) or "model" not in entry:
                 continue
-            # 按模型文件分组而不是按几何：金银铜堆形状相同、贴图不同，几何合并会把三种钱币并成一行。
-            signature = (entry["model"], round(float(entry.get("x", 0)), 2), round(float(entry.get("y", 0)), 2))
+            # 同样按形状分组：硬币的 241 个模型只有 34 副骨架，其余是金属配色的贴图碎片。
+            x = round(float(entry.get("x", 0)), 2)
+            y = round(float(entry.get("y", 0)), 2)
+            signature = (model_geometry(entry["model"]), x, y)
+            look = (face_textures(entry["model"]), x, y)
             state = ",".join(f"{name}={props[name]}" for name in sorted(props))
             if signature in groups:
                 groups[signature]["states"].append(state)
+                groups[signature]["look_groups"].setdefault(look, []).append(state)
                 continue
-            groups[signature] = {"state": state, "states": [state], "changed": dict(props)}
-    return sorted(_label_groups(list(groups.values())),
+            groups[signature] = {"state": state, "states": [state], "changed": dict(props),
+                                 "look_groups": {look: [state]}}
+    return sorted(_label_groups(block_id, list(groups.values())),
                   key=lambda group: (group["label"], group["state"]))
 
 
-def _label_groups(ordered: list) -> list:
-    def label_of(entry: dict, keep_numbers: bool) -> str:
+def _label_groups(block_id: str, ordered: list) -> list:
+    import project_paths
+    import variant_labels
+    table = variant_labels.words(project_paths.ROOT)
+    spec = variant_labels.spec_for(project_paths.ROOT, block_id)
+
+    def label_of(entry: dict, keep_numbers: bool, skip: set | None = None) -> str:
+        # 顺序固定：方块自己的规则 → 项目通用措辞 → name=value。反过来会让专属规则永远不生效。
+        readable = variant_labels.generic_label(entry["states"], table, skip=skip)
+        if not readable and not skip:
+            readable = variant_labels.label_for(entry["states"], spec)
+        if readable:
+            return readable
         parts = []
         for name in sorted(entry["changed"]):
             values = sorted({variant_props(state).get(name, "") for state in entry["states"]})
@@ -538,10 +718,22 @@ def _label_groups(ordered: list) -> list:
             parts.append(name + "=" + "/".join(values))
         return ",".join(parts) or "默认"
 
-    base = [label_of(entry, keep_numbers=False) for entry in ordered]
+    # 行名不重复外观已经说过的属性：彩灯的行叫"吊顶"，level 交给外观选择器。
+    def varying_of(entry: dict) -> set:
+        look_groups = list((entry.get("look_groups") or {}).values())
+        if len(look_groups) < 2:
+            return set()
+        reps = [{name: value for name, value in (part.partition("=")[::2]
+                                                for part in (states[0] if states else "").split(",")) if name}
+                for states in look_groups]
+        return {name for name in (reps[0] if reps else {})
+                if len({rep.get(name) for rep in reps}) > 1}
+
+    skips = [varying_of(entry) for entry in ordered]
+    base = [label_of(entry, keep_numbers=False, skip=skip) for entry, skip in zip(ordered, skips)]
     counts = {label: base.count(label) for label in set(base)}
-    for entry, label in zip(ordered, base):
-        entry["label"] = label_of(entry, keep_numbers=True) if counts[label] > 1 else label
+    for entry, label, skip in zip(ordered, base, skips):
+        entry["label"] = label_of(entry, keep_numbers=True, skip=skip) if counts[label] > 1 else label
         entry["count"] = len(entry["states"])
     seen: dict[str, int] = {}
     for entry in ordered:
@@ -549,6 +741,24 @@ def _label_groups(ordered: list) -> list:
         seen[label] = seen.get(label, 0) + 1
         if seen[label] > 1:
             entry["label"] = f"{label} · {seen[label]}"
+    # 一行里的"另一种外观"：形状相同、面采的贴图不同（暗/亮、金/银/铜）。
+    # 外观不参与分组长短，只决定这一行画哪一张；只有一种外观时不出选择器。
+    for entry in ordered:
+        varying = varying_of(entry)
+        look_groups = list((entry.pop("look_groups", None) or {}).values())
+        if len(look_groups) < 2:
+            entry["looks"] = []
+            continue
+        # 只念"外观之间真正不同的属性"：彩灯两副外观只差 level，就不必重复 attach/mode。
+        looks = []
+        look_seen: dict[str, int] = {}
+        for look_states in sorted(look_groups, key=lambda states: states[0]):
+            label = variant_labels.generic_label(look_states, table, only=varying or None) or "外观"
+            look_seen[label] = look_seen.get(label, 0) + 1
+            if look_seen[label] > 1:
+                label = f"{label} · {look_seen[label]}"
+            looks.append({"state": look_states[0], "states": look_states, "label": label})
+        entry["looks"] = looks
     return ordered
 
 
@@ -571,16 +781,21 @@ def blockstate(block_id: str) -> dict:
     multipart = []
     for part in data.get("multipart") or []:
         when = part.get("when") or {}
-        if any(isinstance(value, list) for value in when.values()):
-            continue
-        props = {prop: str(value) for prop, value in when.items() if not isinstance(value, bool)}
+        # when 的值有三种写法：字符串、布尔、以及 "2|3|...|16" 这种多选。多选不是"不支持"，
+        # 是原版的标准写法（glow_berry_basket 的 16 个长度共用一条条件）。丢掉它等于把一个
+        # 真实存在的状态判成"blockstate 没这一条"。
+        props = {prop: ("true" if value is True else "false" if value is False
+                        else tuple(str(item) for item in value) if isinstance(value, list)
+                        else str(value))
+                 for prop, value in when.items()}
         multipart.append((props, part.get("apply")))
     entry = {"variants": variants, "multipart": multipart, "exists": bool(data)}
     _BLOCKSTATE[name] = entry
     return entry
 
 
-def blockstate_parts(block_id: str, state: str | None = None) -> list[tuple[str, float, float, float | None]]:
+def blockstate_parts(block_id: str, state: str | None = None,
+                     cells: bool = True) -> list[tuple[str, float, float, float | None]]:
     """The parts the chosen state draws: variants pick one look, multipart picks every matching part.
 
     Multipart conditions are evaluated, not ignored: a coin pile lists 964 conditional parts covering
@@ -588,7 +803,7 @@ def blockstate_parts(block_id: str, state: str | None = None) -> list[tuple[str,
     selected properties come from the state key when one is given, otherwise from one representative
     value per property.
     """
-    cache_key = (block_id, state)
+    cache_key = (block_id, state, cells)
     if cache_key in _PARTS:
         return _PARTS[cache_key]
     data = blockstate(block_id)
@@ -610,13 +825,24 @@ def blockstate_parts(block_id: str, state: str | None = None) -> list[tuple[str,
         chosen: dict[str, str] | None = None
         if state:
             props = variant_props(state)
-            # 一个状态指的是“这件家具现在长什么样”，不是“只画这一格，也不是这一面”。
-            # 指定了状态就按它的全部非格子属性选：facing 也是这个状态的一部分，
-            # 排除掉朝向会让 east 的请求落到 north 那条变体上，模型永远朝北。
-            chosen = {name: value for name, value in props.items() if name not in CELL_PROPS}
-            if not any(all(props.get(name) == wanted for name, wanted in chosen.items())
-                       for props, _value in variants):
-                chosen = None
+            # 先按状态的全部属性选（含格子属性）：告示板/衣橱/钢琴的变体是按格列的，
+            # 忽略 layer/column/row 就把 27 个格子的模型同时画出来（一格 7 面变 216 面）。
+            def matches_found(selection: dict[str, str]) -> bool:
+                return any(all(props.get(name) in (None, wanted) for name, wanted in selection.items())
+                           for props, _value in variants)
+
+            chosen = dict(props) if (cells and matches_found(props)) else None
+            if chosen is None:
+                # 只有"变体键里根本没有格子属性"（一件家具一个模型）时才允许忽略格子再选一次。
+                # 变体键里写了 layer/column/row 却对不上，说明这个状态在 blockstate 里没有条目：
+                # 原版会给它 missing model，工具不能拿"某个差不多"的变体冒充它。
+                keyed_by_cells = any(name in CELL_PROPS for props, _value in variants for name in props)
+                if not keyed_by_cells:
+                    without_cells = {name: value for name, value in props.items() if name not in CELL_PROPS}
+                    chosen = without_cells if matches_found(without_cells) else None
+        if chosen is None and state:
+            # 状态给了却一条变体都对不上：原版给 missing model。画"整块的代表变体"是谎报。
+            return []
         if chosen is None:
             chosen = representative_props([props for props, _value in variants])
         for props, value in variants:
@@ -625,7 +851,14 @@ def blockstate_parts(block_id: str, state: str | None = None) -> list[tuple[str,
     elif data["multipart"]:
         chosen = None
         if state:
-            chosen = {name: value for name, value in variant_props(state).items()}
+            # 状态点名了哪一格就画哪一格：这些方块的 multipart 条件本身带 layer/column/row，
+            # 游戏对同一个状态只烤出那一格。cells=False 是"拼整件"视图：那时才故意忽略格子属性。
+            props = variant_props(state)
+            keyed_by_cells = any(name in CELL_PROPS for condition, _apply in data["multipart"] for name in condition)
+            chosen = {name: value for name, value in props.items()
+                      if (cells and keyed_by_cells) or name not in CELL_PROPS}
+        if chosen is None and state and keyed_by_cells:
+            return []
         if chosen is None:
             chosen = representative_multipart(data["multipart"])
         for props, value in data["multipart"]:
@@ -634,17 +867,29 @@ def blockstate_parts(block_id: str, state: str | None = None) -> list[tuple[str,
     # 同一模型在多条变体/朝向里重复出现，只保留一次。但朝向不能一律取原始那条：
     # 指定了状态时，那条状态自己的 y 旋转就是它该有的姿态（选“朝东”却画朝北，
     # 会让图上的模型和游戏里的形状对不上）；只有不指定状态（整件拼装）时才按 |y| 最小取。
-    picked: dict[str, tuple[str, float, float, float | None]] = {}
+    # 去重的键必须是"模型 + 旋转"：围栏的四条边用同一个侧板模型，只是 y 各不相同，
+    # 按模型名去重会把东/南/西三条边并成一条（一格 22 面变 14 面）。
+    picked: dict[tuple, tuple[str, float, float, float | None]] = {}
     for item in raw:
         model, x_deg, y_deg, layer = item
-        current = picked.get(model)
+        key = (model, round(x_deg, 3) % 360, round(y_deg, 3) % 360)
+        current = picked.get(key)
         if current is None:
-            picked[model] = item
+            picked[key] = item
         elif not state and abs(y_deg) < abs(current[2]):
-            picked[model] = item
+            picked[key] = item
     result = list(picked.values())
     _PARTS[cache_key] = result
     return result
+
+
+def state_covered(block_id: str, state: str) -> bool:
+    """Whether the blockstate actually has an entry for this state.
+
+    A state the blockstate does not cover gets the missing model in game. That is a data defect in
+    the assets, not a renderer difference, and the parity report has to be able to say so.
+    """
+    return bool(blockstate_parts(block_id, state))
 
 
 def multipart_matches(props: dict, chosen: dict) -> bool:
@@ -653,7 +898,13 @@ def multipart_matches(props: dict, chosen: dict) -> bool:
         wanted = chosen.get(name)
         if wanted is None:
             continue
-        if value != wanted:
+        if isinstance(value, tuple):
+            # 多选：任何一个对上都算命中
+            if wanted not in value:
+                return False
+            continue
+        alternatives = str(value).split("|")
+        if wanted not in alternatives:
             return False
     return True
 
@@ -794,22 +1045,34 @@ def obj_quads(model: dict, rects: dict, atlas_size: tuple[int, int]) -> list[dic
     quads = []
     for corners in faces:
         polygon = [corners[0], *corners[1:]]
-        for index in range(1, len(polygon) - 1):
-            tri = [polygon[0], polygon[index], polygon[index + 1]]
-            positions = [[verts[vi][axis] * scale for axis in range(3)] for vi, _ti in tri]
+        # 四边形原样出一块面：录放机的 .obj 全是 4 顶点面，三角化会变成 78 面变 156 面。
+        triangles = [polygon] if len(polygon) == 4 else [polygon[index:index + 3]
+                                                        for index in range(len(polygon) - 2)]
+        for tri in triangles:
+            # 坐标轴换算未定案：把 (x,y,z) 换成 (z,y,x) 只在前一个状态上凑巧对上，换一个状态
+            # 全错。留声机仍按文件坐标画，见 design/collision-studio.md 的 OBJ 条目。
+            positions = [[verts[vi][0] * scale, verts[vi][1] * scale, verts[vi][2] * scale]
+                         for vi, _ti in tri]
             # v 要不要翻转由模型自己声明（neoforge:obj 的 flip_v）。默认不翻：录放机的贴图内容就在
             # vt 的低 v 一侧，无条件 1-v 会把采样点全推到空白区，三角面整个被 alpha 丢掉。
             flip_v = 1.0 if model.get("flip_v") else 0.0
             uv = [[(px + (uvs[ti][0] if ti < len(uvs) else 0.0) * w) / aw,
                    (py + ((flip_v + (1.0 - 2.0 * flip_v) * (uvs[ti][1] if ti < len(uvs) else 0.0))) * h) / ah]
                   for _vi, ti in tri]
-            quads.append({"pos": positions, "uv": uv, "shade": 1.0})
+            quads.append({"pos": positions, "uv": uv, "shade": 1.0,
+                          "texture": ref, "rect": [px, py, w, h], "atlas": [aw, ah]})
     return quads
 
 
-def build_block_mesh(block_id: str, state: str | None = None) -> dict:
-    """Assemble every part of the blockstate: one piece, one atlas, cells where they belong."""
-    parts = blockstate_parts(block_id, state)
+def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = False) -> dict:
+    """One state's geometry, as the game draws it.
+
+    assemble=True is the studio's own view: it drops the cell properties from the state, picks the
+    part for each cell and lays them out at their cell offsets, so a piano reads as one object
+    instead of one sixth of it. That layout is *not* what the game draws for a state -- the parity
+    gate compares against the game, so the default has to be the per-state truth.
+    """
+    parts = blockstate_parts(block_id, state, cells=not assemble)
     if not parts:
         single = build_mesh(block_id)
         single["parts"] = 0
@@ -838,12 +1101,24 @@ def build_block_mesh(block_id: str, state: str | None = None) -> dict:
         offset = cell_offset(model_id) or (0.0, 0.0, 0.0)
         if model.get("loader"):
             produced = obj_quads(model, rects, atlas_size)
+            # OBJ 也要吃变体旋转与根变换：留声机的块状态同样带 y 旋转，跳过这两步会让整台
+            # 模型停在"没有朝向"的位置上。
+            root = root_transform(model)
+            if matrix or root:
+                for quad in produced:
+                    points = quad["pos"]
+                    if root:
+                        points = [apply_root(point, root) for point in points]
+                    if matrix:
+                        points = [apply_matrix(matrix, point, CELL_CENTER) for point in points]
+                    quad["pos"] = points
             movable = False
         else:
             # 有没有格子后缀决定它是不是“一件里的某格”：名字带后缀的按格平移；整件绝对坐标的不动。
             # 不能用 bbox 判断——告示板的檐口本来就故意伸出自己那一格（z -1.7..17.7）。
-            movable = cell_offset(model_id) is not None
-            produced = quads_for(elements, model.get("textures") or {}, rects, atlas_size, matrix)
+            movable = assemble and cell_offset(model_id) is not None
+            produced = quads_for(elements, model.get("textures") or {}, rects, atlas_size, matrix,
+                                 root_transform(model))
         for quad in produced:
             # quads_for 已经把 matrix 应用过了；这里再应用一次等于把朝向转两遍（90° 变 180°，
             # 45° 变 90°）。只保留按格平移这一步。

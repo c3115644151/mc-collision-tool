@@ -1,0 +1,4175 @@
+{
+ "namespace": "pastoral_home",
+ "entries": [
+  {
+   "block": "a_frame_ladder",
+   "state": "facing=north,half=upper",
+   "count": 62,
+   "sha1": "278cc8ddec62eb96321e664266b926400bcea5f8"
+  },
+  {
+   "block": "a_frame_ladder",
+   "state": "facing=east,half=upper",
+   "count": 62,
+   "sha1": "75a8e30545272009c300b0591c87c2062525c368"
+  },
+  {
+   "block": "a_frame_ladder",
+   "state": "facing=west,half=lower",
+   "count": 62,
+   "sha1": "c23c6b01b0a9ea6b18d3b3fac044eeccf2a496af"
+  },
+  {
+   "block": "a_frame_ladder",
+   "state": "facing=south,half=upper",
+   "count": 62,
+   "sha1": "2778b622e812b479255a95176c9a98de93a9e0d8"
+  },
+  {
+   "block": "arch",
+   "state": "facing=south,px=1,py=0",
+   "count": 216,
+   "sha1": "e343dfa18434e4c6b7736ae2232d2eb4922d702d"
+  },
+  {
+   "block": "arch",
+   "state": "facing=north,px=1,py=0",
+   "count": 216,
+   "sha1": "accc8781cfd2b5fb28023314b01aed7bd180808d"
+  },
+  {
+   "block": "arch",
+   "state": "facing=west,px=1,py=0",
+   "count": 216,
+   "sha1": "2badeea1f8b38d5738b02e4db8a56914b3e30940"
+  },
+  {
+   "block": "arch",
+   "state": "facing=east,px=1,py=0",
+   "count": 216,
+   "sha1": "109e7a99f72925a9c5fc4c175938d833061737ff"
+  },
+  {
+   "block": "bed",
+   "state": "column=1,facing=south,layer=0,occupied=false,row=1",
+   "count": 95,
+   "sha1": "4f48246ad39896a4748839157b5ffdd87f6b7c1e"
+  },
+  {
+   "block": "bed",
+   "state": "column=0,facing=west,layer=2,occupied=false,row=2",
+   "count": 95,
+   "sha1": "0011addadb52cbfcceda72943183fa77cc913d0c"
+  },
+  {
+   "block": "bed",
+   "state": "column=2,facing=east,layer=1,occupied=false,row=2",
+   "count": 95,
+   "sha1": "f4861f8f222e1af0fc1296b0c8039b94e7361e00"
+  },
+  {
+   "block": "bed",
+   "state": "column=0,facing=north,layer=1,occupied=false,row=1",
+   "count": 95,
+   "sha1": "b31d55d8690fcc74cd4a6929632d432c64873357"
+  },
+  {
+   "block": "beehive",
+   "state": "facing=north,honey_level=1",
+   "count": 36,
+   "sha1": "8144cc99bcf3be4bde58b829c305ae4417ccbb0f"
+  },
+  {
+   "block": "beehive",
+   "state": "facing=east,honey_level=4",
+   "count": 36,
+   "sha1": "d31d39078a6c76e8b14a5940cfdec5d45dfde552"
+  },
+  {
+   "block": "beehive",
+   "state": "facing=west,honey_level=0",
+   "count": 36,
+   "sha1": "4f62eae1c4f14c9ec0847158430bee5b84262c15"
+  },
+  {
+   "block": "beehive",
+   "state": "facing=south,honey_level=5",
+   "count": 36,
+   "sha1": "2c9829bd88bd87fad554778836d8baa4aba81543"
+  },
+  {
+   "block": "black_white_floor_2",
+   "state": "",
+   "count": 6,
+   "sha1": "e174a1840f23fb0643d0608bfe49b0413997c817"
+  },
+  {
+   "block": "brazier",
+   "state": "facing=east",
+   "count": 64,
+   "sha1": "b4418e62f8c5ab41716ccb253ae3a856098ef201"
+  },
+  {
+   "block": "brazier",
+   "state": "facing=south",
+   "count": 64,
+   "sha1": "579252607a943c2014e5f93a5728df088ac371c0"
+  },
+  {
+   "block": "brazier",
+   "state": "facing=north",
+   "count": 64,
+   "sha1": "080afc285b6b88d77dd34a14869ca13983954ae0"
+  },
+  {
+   "block": "brazier",
+   "state": "facing=west",
+   "count": 64,
+   "sha1": "74fa6ac46ea00fef861edc192638b47f79a0430e"
+  },
+  {
+   "block": "brewing_barrel",
+   "state": "facing=west,stage=idle",
+   "count": 93,
+   "sha1": "c0d2e7105dc278c58d0454482ce255330aaba138"
+  },
+  {
+   "block": "brewing_barrel",
+   "state": "facing=south,stage=ready",
+   "count": 93,
+   "sha1": "b3390f9319959480630cc0d6bfafedeaf838feef"
+  },
+  {
+   "block": "brewing_barrel",
+   "state": "facing=north,stage=fermenting",
+   "count": 93,
+   "sha1": "05dc43c3d9dc81bdee26f3bc7f4c6109182978f6"
+  },
+  {
+   "block": "brewing_barrel",
+   "state": "facing=east,stage=fermenting",
+   "count": 93,
+   "sha1": "da825d857627713c752c008642993064f3f0cf20"
+  },
+  {
+   "block": "bridge_deck",
+   "state": "facing=north,inherited_from=4,inherited_lanes=6,lanes=7",
+   "count": 14,
+   "sha1": "3fff210e0dbdb9df47804230929fa0fc7525f4f3"
+  },
+  {
+   "block": "bridge_post",
+   "state": "east=true,north=true,south=true,waterlogged=false,west=true",
+   "count": 6,
+   "sha1": "55f86310c66e2b56a02fc7a75a8b1d6c8b3a109c"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=east,layer=2,row=1",
+   "count": 35,
+   "sha1": "abc26a1f05f3b299d2573b58f04715cfec6300e2"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=north,layer=1,row=1",
+   "count": 7,
+   "sha1": "85d099fd6f11959ac645343822d9438b1d7a067d"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=west,layer=1,row=1",
+   "count": 2,
+   "sha1": "e3fee8ee9d592daaa3619972c9c1200ef43e17a9"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=east,layer=0,row=1",
+   "count": 3,
+   "sha1": "4583cb09df91e3206d8b62f3c852a44becce65c4"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=south,layer=0,row=1",
+   "count": 3,
+   "sha1": "6d42886e3a1439a4e8b3661bfabb4702a66aac73"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=east,layer=1,row=1",
+   "count": 7,
+   "sha1": "46efff1fd8828bebec44097793dfb46fefe1eb4c"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=south,layer=0,row=1",
+   "count": 15,
+   "sha1": "6d2c49826f7c4be16e0e29a2621b626c8436edfb"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=west,layer=2,row=1",
+   "count": 66,
+   "sha1": "a67d63b24bb2c1636ae20550a3089ead3d2df5d1"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=east,layer=1,row=1",
+   "count": 7,
+   "sha1": "2337992808f6440d98d72ea81830e4812949d386"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=west,layer=0,row=1",
+   "count": 15,
+   "sha1": "ad3e4f3cc4b911abe78516d15d745a1f67b15657"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=west,layer=0,row=1",
+   "count": 3,
+   "sha1": "5a9a8ddfe8dacfcbf2282083a502436fef8798e6"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=west,layer=2,row=1",
+   "count": 35,
+   "sha1": "a0c691e0a908e3ab7c679b1d22420605125858e4"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=east,layer=2,row=1",
+   "count": 66,
+   "sha1": "8273fa9116e64c446da0cd325daeadae371ec109"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=west,layer=1,row=1",
+   "count": 7,
+   "sha1": "99240fd70a98a28378447cb73e1165a22fefb193"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=north,layer=1,row=1",
+   "count": 7,
+   "sha1": "2586e5858dd004255fee5d2efb1a44a4b9b8db55"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=north,layer=0,row=1",
+   "count": 3,
+   "sha1": "0aee4443d2ad6d3d8ea6909cdbab98057c6f4089"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=south,layer=0,row=1",
+   "count": 15,
+   "sha1": "b16f193c99529e5ad96359f53ebd19d5d0de574d"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=west,layer=0,row=1",
+   "count": 15,
+   "sha1": "f777c393efe6cc66b7188afcdfb333006d87cdae"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=west,layer=2,row=1",
+   "count": 66,
+   "sha1": "498d3dcf1a2fcad8bc8346768648c29b60831bb0"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=north,layer=0,row=1",
+   "count": 15,
+   "sha1": "fab7058cec0e418feb2546010106ac40d11f4e22"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=south,layer=2,row=1",
+   "count": 66,
+   "sha1": "334850787cff4e9efc998b20f568d1ff343c928c"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=north,layer=2,row=1",
+   "count": 66,
+   "sha1": "c13be8bfee8c2951a0991663abb6f6281e3772d5"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=south,layer=2,row=1",
+   "count": 35,
+   "sha1": "edb433a0529b4bd8154b5cf9aa34eb4231e9e198"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=east,layer=0,row=1",
+   "count": 15,
+   "sha1": "98a8be52595c9f0603faf2585358491fd5cda6b1"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=east,layer=2,row=1",
+   "count": 66,
+   "sha1": "8da6e9b410da34e6e5edc7606823cd417ef3f350"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=north,layer=2,row=1",
+   "count": 66,
+   "sha1": "443d3ba8d062dff2504c7609f54bc465bf645e69"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=east,layer=0,row=1",
+   "count": 15,
+   "sha1": "a0ba115b61f6caa32ce37699da55ad5b3d9486bf"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=north,layer=2,row=1",
+   "count": 35,
+   "sha1": "87edb168391fd3af62f912aa55689323692cc99c"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=south,layer=1,row=1",
+   "count": 2,
+   "sha1": "678a1e67c1db8ba6ce3f0185265120df62dd2207"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=south,layer=2,row=1",
+   "count": 66,
+   "sha1": "647f152b6d8ac765406a85031e0dc978b90f961a"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=west,layer=1,row=1",
+   "count": 7,
+   "sha1": "540fabe145c5276123567c69604114894ad9d9d0"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=east,layer=1,row=1",
+   "count": 2,
+   "sha1": "0af33e759b9eb3c321f8e54a77bb8c28ed92e651"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=south,layer=1,row=1",
+   "count": 7,
+   "sha1": "9c2f18819db2339d9ebe149474537adbac709786"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=0,facing=south,layer=1,row=1",
+   "count": 7,
+   "sha1": "0c93dde7368fe2e47db3cf8d2a9952f9655bbb95"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=1,facing=north,layer=1,row=1",
+   "count": 2,
+   "sha1": "0d050d23ac7bf97e088311ef1c0bfd7f6b9119e1"
+  },
+  {
+   "block": "bulletin_board",
+   "state": "column=2,facing=north,layer=0,row=1",
+   "count": 15,
+   "sha1": "1290492e2231a853de5b2e77b40023bee208c6c1"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=south,part=single",
+   "count": 36,
+   "sha1": "7def6976db9d58a9046e7ca1615d3f4dbd9817f5"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=north,part=double_start",
+   "count": 36,
+   "sha1": "dd4b9f771fb54dae2929d95402bb0fa79861c359"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=south,part=triple_center",
+   "count": 36,
+   "sha1": "74f149bcb019d50fd27c3f5110712d694a066dff"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=west,part=double_start",
+   "count": 36,
+   "sha1": "96316ab23a1a7c00fc328a1a0ad299f9f54372ef"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=west,part=triple_center",
+   "count": 36,
+   "sha1": "9d91c76028c4eebab56eb6c15c57ec677098fc37"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=north,part=triple_center",
+   "count": 36,
+   "sha1": "3e9118a246962ee10db838872c7cc737e00ee618"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=north,part=single",
+   "count": 36,
+   "sha1": "191a6f8ea151feac6f3dfb53d6deea39fe13232b"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=east,part=single",
+   "count": 36,
+   "sha1": "4c860fc0053a02410c513b2b725afac3101fd32a"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=south,part=double_start",
+   "count": 36,
+   "sha1": "70a7f1c372f94006bc16c238dcc7d7f93d08b1a8"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=west,part=single",
+   "count": 36,
+   "sha1": "10a19b28efc8e0156b50dd12800d574b8c994d11"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=east,part=triple_center",
+   "count": 36,
+   "sha1": "7f0bdf8e1f8c2fb2345e1b2fe629f0986e697eb7"
+  },
+  {
+   "block": "cabinet",
+   "state": "facing=east,part=double_start",
+   "count": 36,
+   "sha1": "249274ac5219ac6b5acc5a15dc88a1a2ea8e71cb"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=2,facing=south,pose=upright_open",
+   "count": 7,
+   "sha1": "f12a2d00321e999e579fa74f31ac8b38a0cd7cb1"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=west,pose=ground_single",
+   "count": 9,
+   "sha1": "e8fc66c4f605f3623394da7e9f4317f77f4af844"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=1,facing=east,pose=ground_stack",
+   "count": 18,
+   "sha1": "58f24f3689a22109b5709ac47f7fa862344eac08"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=2,facing=south,pose=ground_stack",
+   "count": 18,
+   "sha1": "c06bd872c271c4880f9b412af2e7196d9ff7200a"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=east,pose=upright_stack",
+   "count": 27,
+   "sha1": "4bef8350117a911375c88a4de7d55ae61051cbc5"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=south,pose=upright_single",
+   "count": 9,
+   "sha1": "d039d2653fa224bd5fd41fcad25da961995f6718"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=2,facing=east,pose=upright_stack",
+   "count": 18,
+   "sha1": "fa4060b5bfe17ee3ac98fb7e4d924cb6593a1102"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=1,facing=north,pose=ground_single",
+   "count": 9,
+   "sha1": "8cc59af5c479ce9e9391977283705df69fda2d7e"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=west,pose=upright_single",
+   "count": 9,
+   "sha1": "80f926cd52c36c6686e30f6a35d7663cce12eb94"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=1,facing=west,pose=upright_stack",
+   "count": 18,
+   "sha1": "7276bfada7b163cf36778e2200b52a24bc6e2974"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=south,pose=ground_single",
+   "count": 9,
+   "sha1": "ffb416373eb24fed6916af5eda717e6b128ef521"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=north,pose=open",
+   "count": 7,
+   "sha1": "ccce4ffc0b52b79b4026d832d69eee62ca5cfd8f"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=1,facing=north,pose=upright_stack",
+   "count": 18,
+   "sha1": "fbd2254ca84e430c5002f1f5eb063fc401eb0718"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=north,pose=upright_open",
+   "count": 7,
+   "sha1": "6e2baa4d300a994d53b5939c9b78a2474037dc1e"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=south,pose=open",
+   "count": 7,
+   "sha1": "dd509367b0c62064349e671fc3531950454c6d2b"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=2,facing=west,pose=ground_stack",
+   "count": 18,
+   "sha1": "7ecb10144e0e69435440e1445930d22b9f4586d9"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=1,facing=east,pose=upright_single",
+   "count": 9,
+   "sha1": "7f2fec9b266a80952df57c32d48e023124e6693e"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=1,facing=east,pose=ground_single",
+   "count": 9,
+   "sha1": "2e0fad56195ffe71d598ec6f62c416a55998b583"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=2,facing=east,pose=wall_open",
+   "count": 7,
+   "sha1": "04a375f14c8a7bb4d921779e8fbcb5df6f4d6516"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=west,pose=wall_open",
+   "count": 7,
+   "sha1": "f19a48fda2675b10f3f26b37c8786952d41f6cc5"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=1,facing=west,pose=open",
+   "count": 7,
+   "sha1": "00237d1c60725a541bbd6fbe5b2441faa46d763d"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=south,pose=ground_stack",
+   "count": 27,
+   "sha1": "784a818c12fbff705318be2bee3b774d6a5852e4"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=1,facing=south,pose=wall_stack",
+   "count": 18,
+   "sha1": "5f3195721ad8444965aef3e61e5a283113f1f5b7"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=north,pose=upright_single",
+   "count": 9,
+   "sha1": "3cbbaae0e8cbdb72eed75fe34adb226da49befc1"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=2,facing=west,pose=wall_stack",
+   "count": 18,
+   "sha1": "bb16338796addaa304f107bd2e04f23449255815"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=1,facing=east,pose=wall_single",
+   "count": 9,
+   "sha1": "b02193745a8288b03ae68ee58fedfa7fd8465044"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=south,pose=ground_stack",
+   "count": 36,
+   "sha1": "fc2abd14c8e725493875c7128703348c0086f109"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=2,facing=north,pose=ground_stack",
+   "count": 18,
+   "sha1": "74741574fbb475fd2b10ef9369775fc9a0e4e8f3"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=north,pose=ground_stack",
+   "count": 27,
+   "sha1": "3028399cdcfb1fbfc4316c290378a8bd1e598459"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=west,pose=wall_single",
+   "count": 9,
+   "sha1": "d815be5fa0a151c86feb21987628b3e68bc4a122"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=east,pose=ground_stack",
+   "count": 36,
+   "sha1": "f8fe01ccd0c22b85f9ab60f558e9c1ffe5730c55"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=1,facing=north,pose=wall_stack",
+   "count": 18,
+   "sha1": "1d522b342857010d5d181fa4a9aed24b1c6669a8"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=west,pose=wall_stack",
+   "count": 36,
+   "sha1": "6e7a5946eb62d792e816cfda5a61bc25be9ef35a"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=south,pose=wall_stack",
+   "count": 27,
+   "sha1": "d405beb5ca79fac969c19709e9cc015b0f04faaf"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=south,pose=upright_stack",
+   "count": 36,
+   "sha1": "63e6c889410fc70f46eb885bbffd07fa73455d40"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=north,pose=wall_single",
+   "count": 9,
+   "sha1": "d37453af19dffada352a7e4219a2e291d87d71e6"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=east,pose=open",
+   "count": 7,
+   "sha1": "f99a4e20940398fb4c30f0416cf002771e2b5b7a"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=2,facing=east,pose=wall_stack",
+   "count": 18,
+   "sha1": "4490a426ce050a7b2ce14bb13d7579caf2ccd26f"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=west,pose=wall_stack",
+   "count": 27,
+   "sha1": "3d8a0b042e9a0f8e25a47014464a064084796552"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=west,pose=ground_stack",
+   "count": 27,
+   "sha1": "e95bf4e253398f4d9c4d59365eeb98b704141db5"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=2,facing=south,pose=upright_stack",
+   "count": 18,
+   "sha1": "65a514725b15912afb743c17edb41a1eec792ce1"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=south,pose=upright_stack",
+   "count": 27,
+   "sha1": "b471671334741c79f4d3d2518c569ce4912c4e42"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=east,pose=upright_stack",
+   "count": 36,
+   "sha1": "297a737f1e82a15652a7d7ffcd81c986d0a15f5d"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=north,pose=ground_stack",
+   "count": 36,
+   "sha1": "132cb9b9de7fefc3258f2b1704e10b8c455aa9b1"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=2,facing=south,pose=wall_single",
+   "count": 9,
+   "sha1": "68211dee92fed07a372043aef019c8203ba9a1cd"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=north,pose=wall_stack",
+   "count": 27,
+   "sha1": "9014bb8d65582f68105a449b9235e4aea24bfe83"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=north,pose=upright_stack",
+   "count": 36,
+   "sha1": "273b483db1f04bd9a05267742349bbf170fd7e4f"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=east,pose=wall_stack",
+   "count": 36,
+   "sha1": "83972be4c04118b074c2907c9b41a2d8300082dd"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=south,pose=wall_stack",
+   "count": 36,
+   "sha1": "6afe20870b4c25924a109ccb9da6282c23ac18c5"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=north,pose=wall_stack",
+   "count": 36,
+   "sha1": "981fc63e792d0f7c4b7a77bfbe62f725f27df897"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=north,pose=upright_stack",
+   "count": 27,
+   "sha1": "4e4a23ce98041a46b2bcdf0195aee437f58f60ba"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=west,pose=ground_stack",
+   "count": 36,
+   "sha1": "eeceeac32907a2b83be3476853c7728dd573e1ee"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=west,pose=upright_stack",
+   "count": 27,
+   "sha1": "0903ae051bcac8166ee6111095efd3dcf6fabb9f"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=4,facing=west,pose=upright_stack",
+   "count": 36,
+   "sha1": "0ba3483dc8ac31a5caa2eb525ea9cca436ff4089"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=east,pose=ground_stack",
+   "count": 27,
+   "sha1": "52f5fad88fca0b5190248e6c84ca90c3280b8e6f"
+  },
+  {
+   "block": "camp_book",
+   "state": "count=3,facing=east,pose=wall_stack",
+   "count": 27,
+   "sha1": "d08e76f4fdb44755ed6ba3b5e397141a0f75d7e8"
+  },
+  {
+   "block": "camp_lantern",
+   "state": "facing=north",
+   "count": 48,
+   "sha1": "4ec7fcee78e714952238316d65165d0e756ea233"
+  },
+  {
+   "block": "camp_lantern",
+   "state": "facing=east",
+   "count": 48,
+   "sha1": "df3fff3c448a7c91a90254743e00fca91bbc4c7f"
+  },
+  {
+   "block": "camp_lantern",
+   "state": "facing=west",
+   "count": 48,
+   "sha1": "8fa8744bf2cd984806b5ce5b8fb5fa772632ad7b"
+  },
+  {
+   "block": "camp_lantern",
+   "state": "facing=south",
+   "count": 48,
+   "sha1": "2f9d1ee3162b2ae7146d14ced6d753009c926f3a"
+  },
+  {
+   "block": "candle_holder",
+   "state": "lit=true",
+   "count": 110,
+   "sha1": "938310dda68ad05f9e071c4f80afd8a44889bb22"
+  },
+  {
+   "block": "candle_holder",
+   "state": "lit=false",
+   "count": 98,
+   "sha1": "ce8f39ff42ade8d2337056f081a70a6c00cf47e0"
+  },
+  {
+   "block": "chandelier",
+   "state": "column=0,facing=south,layer=2,row=2",
+   "count": 278,
+   "sha1": "d7e84773d1845b5eb447bee53eeb3662d09cde8e"
+  },
+  {
+   "block": "chandelier",
+   "state": "column=1,facing=west,layer=1,row=2",
+   "count": 278,
+   "sha1": "c4295b33aae9987393ef69f74605035ab611cccf"
+  },
+  {
+   "block": "chandelier",
+   "state": "column=0,facing=east,layer=2,row=1",
+   "count": 278,
+   "sha1": "9ebad49c3306e499cc0bb37d725a2ea5933ac342"
+  },
+  {
+   "block": "chandelier",
+   "state": "column=2,facing=north,layer=0,row=1",
+   "count": 278,
+   "sha1": "77f2c54033dcf0d1c874a72a2f9708c7ccfd1823"
+  },
+  {
+   "block": "chicken_coop",
+   "state": "facing=north,layer=1,occupancy=1",
+   "count": 97,
+   "sha1": "bf6cb8a3e015520738b9e6a459a03c46216202f9"
+  },
+  {
+   "block": "chicken_coop",
+   "state": "facing=east,layer=1,occupancy=1",
+   "count": 97,
+   "sha1": "64571bc41c294e47b9ef67d8757b7c467bc7c14b"
+  },
+  {
+   "block": "chicken_coop",
+   "state": "facing=south,layer=1,occupancy=0",
+   "count": 73,
+   "sha1": "6476611d400ecf21d20db93ce38a5a8de48cd4d4"
+  },
+  {
+   "block": "chicken_coop",
+   "state": "facing=east,layer=1,occupancy=0",
+   "count": 73,
+   "sha1": "df2763fd8e10f4cd460765b37dca09973b0af2fe"
+  },
+  {
+   "block": "chicken_coop",
+   "state": "facing=south,layer=1,occupancy=1",
+   "count": 97,
+   "sha1": "97064a08e301c4f4be5c6ff4f79102303e232325"
+  },
+  {
+   "block": "chicken_coop",
+   "state": "facing=west,layer=1,occupancy=0",
+   "count": 73,
+   "sha1": "04198f1775f2126d0d14d8e33e01e8f1842acdc3"
+  },
+  {
+   "block": "chicken_coop",
+   "state": "facing=north,layer=1,occupancy=0",
+   "count": 73,
+   "sha1": "4599c3f94eb7129b848c12d3a6b13ade09dc6ab4"
+  },
+  {
+   "block": "chicken_coop",
+   "state": "facing=west,layer=1,occupancy=1",
+   "count": 97,
+   "sha1": "6671dad691d333b6a020935ccb7253d35e10a15d"
+  },
+  {
+   "block": "clothesline",
+   "state": "facing=east,layer=0,pos=0",
+   "count": 30,
+   "sha1": "a6c4fd1fcf77032d3e8fbe7741ec26df8a10a0c2"
+  },
+  {
+   "block": "clothesline",
+   "state": "facing=south,layer=0,pos=0",
+   "count": 30,
+   "sha1": "68613002aabc876d6574847b682c59a7d0188383"
+  },
+  {
+   "block": "clothesline",
+   "state": "facing=west,layer=1,pos=1",
+   "count": 30,
+   "sha1": "cdafab6fac25adb46ef809a82530a2aad71e4a7c"
+  },
+  {
+   "block": "clothesline",
+   "state": "facing=north,layer=1,pos=1",
+   "count": 30,
+   "sha1": "d11ee4445d7228db999553c63797f1487b68a80f"
+  },
+  {
+   "block": "coat_rack",
+   "state": "column=0,facing=north,layer=0,row=0",
+   "count": 243,
+   "sha1": "51ae04bc6ca3beaa07dd60e476e7495916ca16ef"
+  },
+  {
+   "block": "coat_rack",
+   "state": "column=0,facing=west,layer=1,row=0",
+   "count": 243,
+   "sha1": "b37321c47c17237a95679cafd8154ced49f64500"
+  },
+  {
+   "block": "coat_rack",
+   "state": "column=0,facing=east,layer=0,row=0",
+   "count": 243,
+   "sha1": "3f16b9b72fa6f2ce678595e2d084fed54e0e6eee"
+  },
+  {
+   "block": "coat_rack",
+   "state": "column=0,facing=south,layer=1,row=0",
+   "count": 243,
+   "sha1": "43290c8ab3bee05d2d1f2efbc97513e90f491ceb"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver_copper,facing=west,packed=true,pouch=gold,stage=6,style=mixed_gold_silver",
+   "count": 72,
+   "sha1": "ee4a0ca0c370d71b217a86b327663a9371dce7f5"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=copper,facing=east,packed=true,pouch=silver,stage=14,style=mixed_gold_silver",
+   "count": 72,
+   "sha1": "2903efe132d655f0ec7bc24b6f326248fee27dfd"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_silver,facing=north,packed=true,pouch=gold,stage=13,style=stack_gold_a",
+   "count": 72,
+   "sha1": "f20c61f793ebb916d0023075edadfc2b3395a876"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver_copper,facing=south,packed=false,pouch=copper,stage=14,style=stack_copper_a",
+   "count": 48,
+   "sha1": "7057aa16a83f1f32dc78ef486a2071ceb1c8e2c1"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=east,packed=true,pouch=copper,stage=2,style=mixed_gold_silver",
+   "count": 72,
+   "sha1": "2903efe132d655f0ec7bc24b6f326248fee27dfd"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=east,packed=false,pouch=silver,stage=15,style=stack_silver_a",
+   "count": 48,
+   "sha1": "28c6c52a6faaf6cfe34aa32c0bb8458d80a1fc86"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold,facing=south,packed=true,pouch=copper,stage=9,style=stack_silver_a",
+   "count": 72,
+   "sha1": "28b66ae6ca2709b031b3168afab8020947360194"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=all_three,facing=west,packed=false,pouch=gold,stage=5,style=stack_copper_a",
+   "count": 36,
+   "sha1": "0358e0b917b61445d4ead1ce010f424f1e32374e"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=south,packed=false,pouch=copper,stage=10,style=stack_gold_b",
+   "count": 42,
+   "sha1": "09b64ba3fa6ab6e2d722737fac207328040c8607"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver_copper,facing=east,packed=false,pouch=copper,stage=4,style=stack_silver_a",
+   "count": 30,
+   "sha1": "86678bc20564d3ff5294301ceaac81a7e497bcbf"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_silver,facing=north,packed=false,pouch=silver,stage=9,style=stack_copper_a",
+   "count": 42,
+   "sha1": "8940d5a17ee658db299e5d2710832e6fdc1c4322"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=copper,facing=north,packed=true,pouch=silver,stage=12,style=stack_silver_b",
+   "count": 72,
+   "sha1": "f20c61f793ebb916d0023075edadfc2b3395a876"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=south,packed=false,pouch=copper,stage=2,style=stack_gold_a",
+   "count": 24,
+   "sha1": "56fe4b8248795ac6038d9799eb97cb541beea925"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=north,packed=false,pouch=copper,stage=15,style=mixed_silver_copper",
+   "count": 48,
+   "sha1": "a62ec1cbe28414455a1b63995a1c1f781269e471"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=east,packed=false,pouch=silver,stage=13,style=stack_silver_b",
+   "count": 48,
+   "sha1": "43bbc22cba6758023dc2c11ff4df672d2e420d4d"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=all_three,facing=south,packed=true,pouch=gold,stage=6,style=stack_silver_b",
+   "count": 72,
+   "sha1": "28b66ae6ca2709b031b3168afab8020947360194"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=west,packed=false,pouch=silver,stage=13,style=mixed_gold_silver",
+   "count": 48,
+   "sha1": "c8e405e46eba801f330d7cf30539b61a83ec9e7a"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver_copper,facing=north,packed=false,pouch=gold,stage=5,style=stack_silver_b",
+   "count": 36,
+   "sha1": "0358e0b917b61445d4ead1ce010f424f1e32374e"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver_copper,facing=east,packed=false,pouch=gold,stage=6,style=stack_gold_b",
+   "count": 36,
+   "sha1": "3b5bd98d10b7a0dba1209fa815b0a51899875e76"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=south,packed=false,pouch=copper,stage=3,style=mixed_silver_copper",
+   "count": 30,
+   "sha1": "4ed12e6fc9781e07f5eff2c45b791edfc9b956c7"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=north,packed=true,pouch=copper,stage=12,style=mixed_silver_copper",
+   "count": 72,
+   "sha1": "f20c61f793ebb916d0023075edadfc2b3395a876"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=copper,facing=west,packed=false,pouch=silver,stage=7,style=stack_copper_a",
+   "count": 36,
+   "sha1": "e723f707dab16519f4367eec93f231813ad4e79d"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold,facing=south,packed=false,pouch=gold,stage=7,style=stack_copper_b",
+   "count": 36,
+   "sha1": "77d03a513205e34a374496eb5b65c5d8e645aa1a"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=west,packed=false,pouch=silver,stage=7,style=mixed_gold_silver",
+   "count": 36,
+   "sha1": "77d03a513205e34a374496eb5b65c5d8e645aa1a"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold,facing=west,packed=true,pouch=silver,stage=12,style=stack_silver_b",
+   "count": 72,
+   "sha1": "ee4a0ca0c370d71b217a86b327663a9371dce7f5"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver_copper,facing=west,packed=true,pouch=copper,stage=11,style=mixed_gold_silver",
+   "count": 72,
+   "sha1": "ee4a0ca0c370d71b217a86b327663a9371dce7f5"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_silver,facing=east,packed=true,pouch=gold,stage=0,style=stack_copper_b",
+   "count": 72,
+   "sha1": "2903efe132d655f0ec7bc24b6f326248fee27dfd"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=all_three,facing=north,packed=false,pouch=silver,stage=11,style=stack_gold_b",
+   "count": 42,
+   "sha1": "38a7f5e5f87fe5460df1cc6d91ec15d129c1bb23"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=west,packed=false,pouch=gold,stage=2,style=stack_gold_b",
+   "count": 24,
+   "sha1": "932e023d61eaecd229af6971e359406e04aa8a5c"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=copper,facing=east,packed=false,pouch=gold,stage=1,style=stack_silver_b",
+   "count": 12,
+   "sha1": "fd2822bfeb4cdafa3eaf670f42ffe940028de536"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver_copper,facing=south,packed=false,pouch=gold,stage=7,style=stack_copper_b",
+   "count": 36,
+   "sha1": "77d03a513205e34a374496eb5b65c5d8e645aa1a"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=all_three,facing=east,packed=false,pouch=copper,stage=9,style=stack_silver_b",
+   "count": 42,
+   "sha1": "8940d5a17ee658db299e5d2710832e6fdc1c4322"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_silver,facing=east,packed=false,pouch=gold,stage=2,style=mixed_gold_silver",
+   "count": 24,
+   "sha1": "56fe4b8248795ac6038d9799eb97cb541beea925"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=south,packed=false,pouch=copper,stage=10,style=stack_silver_b",
+   "count": 42,
+   "sha1": "09b64ba3fa6ab6e2d722737fac207328040c8607"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=north,packed=false,pouch=silver,stage=15,style=stack_copper_b",
+   "count": 48,
+   "sha1": "28c6c52a6faaf6cfe34aa32c0bb8458d80a1fc86"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=west,packed=false,pouch=gold,stage=14,style=stack_silver_b",
+   "count": 48,
+   "sha1": "7057aa16a83f1f32dc78ef486a2071ceb1c8e2c1"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold,facing=south,packed=true,pouch=silver,stage=3,style=stack_gold_b",
+   "count": 72,
+   "sha1": "28b66ae6ca2709b031b3168afab8020947360194"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold,facing=south,packed=false,pouch=gold,stage=7,style=stack_gold_b",
+   "count": 36,
+   "sha1": "e723f707dab16519f4367eec93f231813ad4e79d"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=south,packed=false,pouch=gold,stage=3,style=stack_copper_a",
+   "count": 30,
+   "sha1": "4ed12e6fc9781e07f5eff2c45b791edfc9b956c7"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold,facing=south,packed=false,pouch=silver,stage=6,style=stack_silver_a",
+   "count": 36,
+   "sha1": "05b724fcaaff1fd48c1622b3ad92ecd2e5162287"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=west,packed=false,pouch=copper,stage=8,style=stack_copper_b",
+   "count": 36,
+   "sha1": "3918480092b52c70460e4da0e33b79b2eca80990"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=copper,facing=east,packed=false,pouch=copper,stage=13,style=stack_silver_b",
+   "count": 48,
+   "sha1": "43bbc22cba6758023dc2c11ff4df672d2e420d4d"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=all_three,facing=east,packed=false,pouch=silver,stage=12,style=stack_copper_b",
+   "count": 42,
+   "sha1": "02a46eb81663cb616a87212a01ffd804029de91c"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver_copper,facing=south,packed=false,pouch=gold,stage=3,style=stack_silver_a",
+   "count": 30,
+   "sha1": "9dab67a9ff0e66e11837f9a838c52a75b0a51a02"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=all_three,facing=south,packed=false,pouch=silver,stage=7,style=mixed_silver_copper",
+   "count": 36,
+   "sha1": "e723f707dab16519f4367eec93f231813ad4e79d"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold,facing=south,packed=false,pouch=gold,stage=2,style=mixed_gold_silver",
+   "count": 24,
+   "sha1": "56fe4b8248795ac6038d9799eb97cb541beea925"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver_copper,facing=south,packed=false,pouch=silver,stage=4,style=stack_gold_b",
+   "count": 36,
+   "sha1": "f060fd56b0442a57eafe4e00528bf51953908291"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold,facing=east,packed=false,pouch=copper,stage=3,style=stack_gold_a",
+   "count": 30,
+   "sha1": "9dab67a9ff0e66e11837f9a838c52a75b0a51a02"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=west,packed=false,pouch=silver,stage=8,style=stack_silver_b",
+   "count": 42,
+   "sha1": "a448ea807109c4eda0f38a03c9d001f605ce1ec8"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_silver,facing=north,packed=false,pouch=gold,stage=9,style=stack_silver_a",
+   "count": 42,
+   "sha1": "aca0dfe88d8cf8147869063322e9df5d95d34595"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver_copper,facing=east,packed=false,pouch=gold,stage=5,style=stack_gold_a",
+   "count": 30,
+   "sha1": "85261a0703cdd96cea5087ef2c7aba4a074f0e66"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_silver,facing=south,packed=false,pouch=gold,stage=15,style=stack_silver_a",
+   "count": 48,
+   "sha1": "28c6c52a6faaf6cfe34aa32c0bb8458d80a1fc86"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=all_three,facing=west,packed=false,pouch=silver,stage=15,style=stack_copper_a",
+   "count": 48,
+   "sha1": "a62ec1cbe28414455a1b63995a1c1f781269e471"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=south,packed=false,pouch=gold,stage=5,style=stack_silver_a",
+   "count": 30,
+   "sha1": "85261a0703cdd96cea5087ef2c7aba4a074f0e66"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=all_three,facing=east,packed=false,pouch=silver,stage=1,style=stack_silver_b",
+   "count": 12,
+   "sha1": "fd2822bfeb4cdafa3eaf670f42ffe940028de536"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=north,packed=false,pouch=silver,stage=11,style=stack_gold_b",
+   "count": 42,
+   "sha1": "38a7f5e5f87fe5460df1cc6d91ec15d129c1bb23"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=north,packed=false,pouch=copper,stage=1,style=stack_gold_a",
+   "count": 18,
+   "sha1": "0f3b815cfc72051febd008967150f52726cac422"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=south,packed=false,pouch=copper,stage=12,style=stack_silver_a",
+   "count": 42,
+   "sha1": "02a46eb81663cb616a87212a01ffd804029de91c"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold,facing=east,packed=false,pouch=copper,stage=12,style=stack_silver_a",
+   "count": 42,
+   "sha1": "02a46eb81663cb616a87212a01ffd804029de91c"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=copper,facing=west,packed=false,pouch=copper,stage=16,style=stack_gold_a",
+   "count": 48,
+   "sha1": "38ed15394fec032e9ac739480997260d2991d139"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold,facing=west,packed=false,pouch=gold,stage=5,style=mixed_gold_silver",
+   "count": 30,
+   "sha1": "85261a0703cdd96cea5087ef2c7aba4a074f0e66"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=silver,facing=west,packed=false,pouch=copper,stage=5,style=stack_silver_a",
+   "count": 30,
+   "sha1": "85261a0703cdd96cea5087ef2c7aba4a074f0e66"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=west,packed=false,pouch=silver,stage=16,style=stack_gold_a",
+   "count": 48,
+   "sha1": "38ed15394fec032e9ac739480997260d2991d139"
+  },
+  {
+   "block": "coin_pile",
+   "state": "composition=gold_copper,facing=west,packed=false,pouch=silver,stage=9,style=stack_silver_b",
+   "count": 42,
+   "sha1": "8940d5a17ee658db299e5d2710832e6fdc1c4322"
+  },
+  {
+   "block": "composter_barrel",
+   "state": "level=0",
+   "count": 52,
+   "sha1": "7b8af099daaf9ec8d9502c4f6060d372bb70bb7f"
+  },
+  {
+   "block": "composter_barrel",
+   "state": "level=6",
+   "count": 53,
+   "sha1": "4811e71e1f3bf0d78bcaf1fc5844c3f8219a97e7"
+  },
+  {
+   "block": "composter_barrel",
+   "state": "level=4",
+   "count": 53,
+   "sha1": "63cf0496df106858d9796ada0d955b9cf12f8927"
+  },
+  {
+   "block": "composter_barrel",
+   "state": "level=7",
+   "count": 53,
+   "sha1": "fe444b79a5272349414baee40912448d51aa6ff8"
+  },
+  {
+   "block": "composter_barrel",
+   "state": "level=2",
+   "count": 53,
+   "sha1": "9329b96bf1c68b982a98288a502ff8b82b8160eb"
+  },
+  {
+   "block": "composter_barrel",
+   "state": "level=5",
+   "count": 53,
+   "sha1": "f01da4ce1dad1596827ce3634638fdd5f6dbbd3e"
+  },
+  {
+   "block": "composter_barrel",
+   "state": "level=1",
+   "count": 53,
+   "sha1": "fdf7672a37f48175faca5d681a26e4f2912e189d"
+  },
+  {
+   "block": "composter_barrel",
+   "state": "level=3",
+   "count": 53,
+   "sha1": "e6722e4e5092a9a5f9a1d922a7c26c5454d6998e"
+  },
+  {
+   "block": "double_door_cabinet",
+   "state": "facing=south,open=true",
+   "count": 18,
+   "sha1": "860e6aeb7cb213403d94f1ddbcdf4e1e8807e221"
+  },
+  {
+   "block": "double_door_cabinet",
+   "state": "facing=east,open=true",
+   "count": 18,
+   "sha1": "7d3f1553dcb976b510f5a7dcc85a06e8c909f9c4"
+  },
+  {
+   "block": "double_door_cabinet",
+   "state": "facing=west,open=true",
+   "count": 18,
+   "sha1": "9c46ae8359f86728ffa8cd916cecd3a8bdc04408"
+  },
+  {
+   "block": "double_door_cabinet",
+   "state": "facing=north,open=true",
+   "count": 18,
+   "sha1": "373e30f6dc954fd0d488116a0614f33187ea96fa"
+  },
+  {
+   "block": "double_door_cabinet",
+   "state": "facing=west,open=false",
+   "count": 6,
+   "sha1": "380c30d8341a511e6acd25e72b1e877417a91bc3"
+  },
+  {
+   "block": "double_door_cabinet",
+   "state": "facing=north,open=false",
+   "count": 6,
+   "sha1": "ab2b3b7c79f15b722a88f98292b8b1d21490bd9b"
+  },
+  {
+   "block": "double_door_cabinet",
+   "state": "facing=south,open=false",
+   "count": 6,
+   "sha1": "0e1285dc4deca42105b4957b9b190cf61e832815"
+  },
+  {
+   "block": "double_door_cabinet",
+   "state": "facing=east,open=false",
+   "count": 6,
+   "sha1": "74e7ab38efb592ce47f13cbde3c1578bc48c81ac"
+  },
+  {
+   "block": "feeding_trough",
+   "state": "facing=north,has_food=false",
+   "count": 13,
+   "sha1": "4d0ce6b6f18f4e14b7c634f7a775f19896f89af5"
+  },
+  {
+   "block": "feeding_trough",
+   "state": "facing=south,has_food=true",
+   "count": 51,
+   "sha1": "dd63025f376a3dd8227aa6d119bb1365d1bd1af5"
+  },
+  {
+   "block": "feeding_trough",
+   "state": "facing=west,has_food=true",
+   "count": 51,
+   "sha1": "f9e531353619a104e4aa1dc556a183ade16aa5d1"
+  },
+  {
+   "block": "feeding_trough",
+   "state": "facing=west,has_food=false",
+   "count": 13,
+   "sha1": "83445b8ace1ac1c0def73be661619801f1ed5e15"
+  },
+  {
+   "block": "feeding_trough",
+   "state": "facing=north,has_food=true",
+   "count": 51,
+   "sha1": "acb05c0019707e64ecc2e0f4d6811bbec48fff80"
+  },
+  {
+   "block": "feeding_trough",
+   "state": "facing=south,has_food=false",
+   "count": 13,
+   "sha1": "953c1a103319658ac35863f6e4abe5d6a303f148"
+  },
+  {
+   "block": "feeding_trough",
+   "state": "facing=east,has_food=true",
+   "count": 51,
+   "sha1": "04b94b5c9a566c82560d671082cd3c425090aaad"
+  },
+  {
+   "block": "feeding_trough",
+   "state": "facing=east,has_food=false",
+   "count": 13,
+   "sha1": "0a42f03e04641f9dbea43073630d0cd94322c9b0"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=north,level=3",
+   "count": 24,
+   "sha1": "2a6f40826e81c02c9684a6e4101ee90aaf7201bb"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=north,level=0",
+   "count": 6,
+   "sha1": "a79833247b3550ef68ce1851df0f13f13ccbce00"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=west,level=3",
+   "count": 24,
+   "sha1": "e1603810c9cc87fe3d949cecb2209ff90f814c01"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=east,level=0",
+   "count": 6,
+   "sha1": "3ed491423103689227ebaa68b117f4847439e657"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=north,level=1",
+   "count": 12,
+   "sha1": "f2c19f7ab8fe0bb226e58e12f6930d160d326990"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=west,level=1",
+   "count": 12,
+   "sha1": "d1974bf0631e30648e660c0658aec95273e88cfa"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=west,level=5",
+   "count": 36,
+   "sha1": "79aa514149441117070d964da1ccf88a82d61c52"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=west,level=2",
+   "count": 18,
+   "sha1": "7ba9d489193cb13c79f17c56c08d53082adacd45"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=south,level=4",
+   "count": 30,
+   "sha1": "ab17b2da113b68b6cae0aa9cd7b9e1db72fd70f2"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=south,level=5",
+   "count": 36,
+   "sha1": "06c952a1161816d2c918bacfddc061396909e5e1"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=east,level=2",
+   "count": 18,
+   "sha1": "82d10df026c60b87fc08c2970487b8f31f01a7e1"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=east,level=4",
+   "count": 30,
+   "sha1": "1cca8e8010e1aaccf3938356a9ff1e11c30837f8"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=west,level=0",
+   "count": 6,
+   "sha1": "3a99a7893d6f9ce9d981dd4f35cb0283f006ae67"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=west,level=4",
+   "count": 30,
+   "sha1": "1097afccd2a73f7dbc73ec013f7466891bd5fd52"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=south,level=2",
+   "count": 18,
+   "sha1": "d81f4221063f4dc803af31a6418f3cab813f4d63"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=north,level=2",
+   "count": 18,
+   "sha1": "8c83f4c684b2cd5533dd17066f921902a8125c5c"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=north,level=4",
+   "count": 30,
+   "sha1": "6f2af3decba40edeed721d4e49fbaffe7997402d"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=east,level=3",
+   "count": 24,
+   "sha1": "7e68bd3eb75e91df9902dfe7a77d30dd864a57a3"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=south,level=3",
+   "count": 24,
+   "sha1": "fe811305f668147389d6362ddba06bc2048639e2"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=south,level=1",
+   "count": 12,
+   "sha1": "7da284b7b8c4536038b48a50e70a1b96047265be"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=east,level=1",
+   "count": 12,
+   "sha1": "b5618caffa86cb88ac3d05b171bf77b8abd9006b"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=east,level=5",
+   "count": 36,
+   "sha1": "7a8c7f1f09442bededb4f611288c378fa0b7a31a"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=north,level=5",
+   "count": 36,
+   "sha1": "d7ad2ad9a42d9e507e3eda8eb9eb587a0fd47a4d"
+  },
+  {
+   "block": "firewood_bundle",
+   "state": "facing=south,level=0",
+   "count": 6,
+   "sha1": "37e0b33ed5e55adc3bb2bc218d6d96f1a0e93c79"
+  },
+  {
+   "block": "floor_lamp",
+   "state": "facing=east,half=lower,lit=false",
+   "count": 52,
+   "sha1": "2655e27645adcd0c3029de4cfe3aebfebb70e909"
+  },
+  {
+   "block": "floor_lamp",
+   "state": "facing=south,half=lower,lit=false",
+   "count": 52,
+   "sha1": "40459530446bd8ba4de4881248cd241a0ecb4b18"
+  },
+  {
+   "block": "floor_lamp",
+   "state": "facing=south,half=upper,lit=true",
+   "count": 52,
+   "sha1": "40459530446bd8ba4de4881248cd241a0ecb4b18"
+  },
+  {
+   "block": "floor_lamp",
+   "state": "facing=west,half=lower,lit=false",
+   "count": 52,
+   "sha1": "ddd075c0d64154efece1c34fa9afe96041b84b72"
+  },
+  {
+   "block": "floor_lamp",
+   "state": "facing=north,half=upper,lit=false",
+   "count": 52,
+   "sha1": "e6f7e8d2a02e5887717b023401005c733f35ea87"
+  },
+  {
+   "block": "floor_lamp",
+   "state": "facing=north,half=lower,lit=true",
+   "count": 52,
+   "sha1": "e6f7e8d2a02e5887717b023401005c733f35ea87"
+  },
+  {
+   "block": "floor_lamp",
+   "state": "facing=east,half=upper,lit=true",
+   "count": 52,
+   "sha1": "2655e27645adcd0c3029de4cfe3aebfebb70e909"
+  },
+  {
+   "block": "floor_lamp",
+   "state": "facing=west,half=upper,lit=true",
+   "count": 52,
+   "sha1": "ddd075c0d64154efece1c34fa9afe96041b84b72"
+  },
+  {
+   "block": "flower_bush",
+   "state": "",
+   "count": 44,
+   "sha1": "f63ff6aff52476c1025500fb117b2ca11067b501"
+  },
+  {
+   "block": "fruit_basket",
+   "state": "facing=west",
+   "count": 154,
+   "sha1": "f32c8f16648d45662fd9ff111e3252cac5cf33bd"
+  },
+  {
+   "block": "fruit_basket",
+   "state": "facing=south",
+   "count": 154,
+   "sha1": "09e6003e464f289671e11b75a5556b105c994728"
+  },
+  {
+   "block": "fruit_basket",
+   "state": "facing=east",
+   "count": 154,
+   "sha1": "9ad3a9a2d922726b0573c9c569afe2706aec6669"
+  },
+  {
+   "block": "fruit_basket",
+   "state": "facing=north",
+   "count": 154,
+   "sha1": "4e5e6279fe8d94eb52d4c5e751db68037da5808d"
+  },
+  {
+   "block": "garden_lantern",
+   "state": "facing=east,layer=1",
+   "count": 69,
+   "sha1": "013ef5f0dfb988b38e46209b61c92c802ee51b8a"
+  },
+  {
+   "block": "garden_lantern",
+   "state": "facing=west,layer=0",
+   "count": 69,
+   "sha1": "09331e59a6c061439d9c5c49f249a616a017ab24"
+  },
+  {
+   "block": "garden_lantern",
+   "state": "facing=south,layer=0",
+   "count": 69,
+   "sha1": "63bd6ab7929d8d0aaf184eedb8f04628929dc64c"
+  },
+  {
+   "block": "garden_lantern",
+   "state": "facing=north,layer=1",
+   "count": 69,
+   "sha1": "680592aada28b4c8732600f82466bf1c38441ca1"
+  },
+  {
+   "block": "globe",
+   "state": "facing=south",
+   "count": 54,
+   "sha1": "df8fffa1610f16a19df22968902f9f189190b969"
+  },
+  {
+   "block": "globe",
+   "state": "facing=west",
+   "count": 54,
+   "sha1": "c70b4b0afe51e6bae5f46be8aa10d63b6125abcc"
+  },
+  {
+   "block": "globe",
+   "state": "facing=north",
+   "count": 54,
+   "sha1": "5d48a1cc9918ca89f838abcb45abf1e3e9ea0da9"
+  },
+  {
+   "block": "globe",
+   "state": "facing=east",
+   "count": 54,
+   "sha1": "9081dd3bd5c53bb09ac86c9d34c3779fd99d9f69"
+  },
+  {
+   "block": "glow_berry_basket",
+   "state": "berries=false,length=10",
+   "count": 22,
+   "sha1": "c1b90c8b5e4b24ac78cdc8556299ac4e705ae69f"
+  },
+  {
+   "block": "glow_berry_basket",
+   "state": "berries=true,length=16",
+   "count": 118,
+   "sha1": "6b9966d1ba879cd56e99c337bda9afbc4f604674"
+  },
+  {
+   "block": "glow_berry_basket",
+   "state": "berries=false,length=1",
+   "count": 26,
+   "sha1": "866697b1a9fa795ec12e1b027fe151323506d63b"
+  },
+  {
+   "block": "glow_berry_basket",
+   "state": "berries=true,length=1",
+   "count": 122,
+   "sha1": "d04af795f49142f316d5a5ff04831a5527c2ab69"
+  },
+  {
+   "block": "grandfather_clock",
+   "state": "column=1,facing=west,layer=1,row=1",
+   "count": 137,
+   "sha1": "f099a426c5c6771e16a6df649c89e6fbe0e866eb"
+  },
+  {
+   "block": "grandfather_clock",
+   "state": "column=1,facing=south,layer=0,row=0",
+   "count": 137,
+   "sha1": "599c822bedbc09241c335d525bd7e1c89ea637ff"
+  },
+  {
+   "block": "grandfather_clock",
+   "state": "column=2,facing=east,layer=1,row=2",
+   "count": 137,
+   "sha1": "0b89bddac32065c8caade4e42617fd69d3b6f9bb"
+  },
+  {
+   "block": "grandfather_clock",
+   "state": "column=0,facing=north,layer=0,row=0",
+   "count": 137,
+   "sha1": "167922497bd6de31610cd85147695660b251cc43"
+  },
+  {
+   "block": "greenery_2",
+   "state": "facing=east",
+   "count": 64,
+   "sha1": "0452a99586d8f9e1e4ef5c960099acb51d6d4626"
+  },
+  {
+   "block": "greenery_2",
+   "state": "facing=west",
+   "count": 64,
+   "sha1": "5695796751bfa59f33d0bed3dc92aeb84fbe0d00"
+  },
+  {
+   "block": "greenery_2",
+   "state": "facing=south",
+   "count": 64,
+   "sha1": "4095a56f0eb1d1a6a3c7cd05990af65f056bec4e"
+  },
+  {
+   "block": "greenery_2",
+   "state": "facing=north",
+   "count": 64,
+   "sha1": "e1ffb81924405954203dd24474a17d620b0a85dc"
+  },
+  {
+   "block": "grindstone",
+   "state": "facing=north",
+   "count": 72,
+   "sha1": "43f83b9782673c3d51b6779fcabc8d857543edeb"
+  },
+  {
+   "block": "grindstone",
+   "state": "facing=west",
+   "count": 72,
+   "sha1": "68b30e9074ebbbc60df9b61ee13d07dc098427e0"
+  },
+  {
+   "block": "grindstone",
+   "state": "facing=south",
+   "count": 72,
+   "sha1": "02da2134c82f2e982a3e73d08a8a70425079592f"
+  },
+  {
+   "block": "grindstone",
+   "state": "facing=east",
+   "count": 72,
+   "sha1": "99666fd94a398f3b5af8c3113749bcaa6daf1f80"
+  },
+  {
+   "block": "hanging_rope",
+   "state": "end=true,thin=true",
+   "count": 12,
+   "sha1": "a94cf55513c6105508ca1fd6bcb937378925f20a"
+  },
+  {
+   "block": "hanging_rope",
+   "state": "end=false,thin=true",
+   "count": 6,
+   "sha1": "58b19e8ea5fc17ff0541941b6ce0c30b6d3c1ac7"
+  },
+  {
+   "block": "hanging_rope",
+   "state": "end=true,thin=false",
+   "count": 12,
+   "sha1": "b3a4664190c898aefb4e97ca71dae0d2917cb256"
+  },
+  {
+   "block": "hanging_rope",
+   "state": "end=false,thin=false",
+   "count": 6,
+   "sha1": "a3937e5a5ee560b76d7cece72b576b02fae780fe"
+  },
+  {
+   "block": "hay_bale_seat",
+   "state": "facing=south,fill=1",
+   "count": 60,
+   "sha1": "657fc1e40bd5d07e24356c76f87351e726cb4dce"
+  },
+  {
+   "block": "hay_bale_seat",
+   "state": "facing=west,fill=1",
+   "count": 60,
+   "sha1": "ae04c50240511b9be4c117de70737d639d144dcd"
+  },
+  {
+   "block": "hay_bale_seat",
+   "state": "facing=north,fill=0",
+   "count": 60,
+   "sha1": "7f3cd5ee319ed08c2e099ead64e087a2e030fc30"
+  },
+  {
+   "block": "hay_bale_seat",
+   "state": "facing=east,fill=1",
+   "count": 60,
+   "sha1": "58afe1d905f0624843c3b3c6f76051963f4a5129"
+  },
+  {
+   "block": "hydrangea",
+   "state": "facing=east,seated=false",
+   "count": 102,
+   "sha1": "d3b267f52fb9334e32ba3b3dca284a2df5101b26"
+  },
+  {
+   "block": "hydrangea",
+   "state": "facing=south,seated=false",
+   "count": 102,
+   "sha1": "b1e785469132a25a2f1fbaa5c966da518b5daf2c"
+  },
+  {
+   "block": "hydrangea",
+   "state": "facing=east,seated=true",
+   "count": 102,
+   "sha1": "1d3e8749824ea63a92ad65cc9714efca665ac11f"
+  },
+  {
+   "block": "hydrangea",
+   "state": "facing=north,seated=true",
+   "count": 102,
+   "sha1": "d97847a49fc20e1f933c8dfdf858909058f2b9b0"
+  },
+  {
+   "block": "hydrangea",
+   "state": "facing=west,seated=false",
+   "count": 102,
+   "sha1": "52356392393ad51b695c8eda7fc7f0474130090e"
+  },
+  {
+   "block": "hydrangea",
+   "state": "facing=north,seated=false",
+   "count": 102,
+   "sha1": "6916330f6804db9e3bfcdcc5e724bd01b287f262"
+  },
+  {
+   "block": "hydrangea",
+   "state": "facing=south,seated=true",
+   "count": 102,
+   "sha1": "4624724a915fb7c73c1abcea5471ae33ef3db31d"
+  },
+  {
+   "block": "hydrangea",
+   "state": "facing=west,seated=true",
+   "count": 102,
+   "sha1": "b45d2a44e7795940bf23458ed567b73a5bd40b13"
+  },
+  {
+   "block": "lamp",
+   "state": "lit=true",
+   "count": 51,
+   "sha1": "d9091c0390767b92b4ca0c4f568b30610097b7d9"
+  },
+  {
+   "block": "lamp",
+   "state": "lit=false",
+   "count": 74,
+   "sha1": "b296bbd025be13eaa9a91dec54a7929b3666f490"
+  },
+  {
+   "block": "lavender",
+   "state": "facing=west,seated=false",
+   "count": 60,
+   "sha1": "b4c3fd3697e7cddefe507a4ae959bb521c32c315"
+  },
+  {
+   "block": "lavender",
+   "state": "facing=south,seated=true",
+   "count": 60,
+   "sha1": "35e290123caf49b8133b3a4b00a25e45dff958bc"
+  },
+  {
+   "block": "lavender",
+   "state": "facing=north,seated=true",
+   "count": 60,
+   "sha1": "ac5858271cce09db4e60c61adf4b48ddfc20daa6"
+  },
+  {
+   "block": "lavender",
+   "state": "facing=south,seated=false",
+   "count": 60,
+   "sha1": "f191f095b8231720c1e6fc87b7bc82c5e5ad015c"
+  },
+  {
+   "block": "lavender",
+   "state": "facing=west,seated=true",
+   "count": 60,
+   "sha1": "7da1a91018f3902029226c385b5131a90d3388e7"
+  },
+  {
+   "block": "lavender",
+   "state": "facing=east,seated=true",
+   "count": 60,
+   "sha1": "bca3670175161f3184730c91a753863c287e1860"
+  },
+  {
+   "block": "lavender",
+   "state": "facing=north,seated=false",
+   "count": 60,
+   "sha1": "4ef557d19f449c94c5db0293c3a36e6a484259cc"
+  },
+  {
+   "block": "lavender",
+   "state": "facing=east,seated=false",
+   "count": 60,
+   "sha1": "d4b23ed3d3ad5ccc06d283d27357413774d812c1"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=east,variant=2",
+   "count": 12,
+   "sha1": "8dda21f79e7dbcd88d5b245d75f1f0a8d7dfcbd6"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=west,variant=1",
+   "count": 14,
+   "sha1": "1b7bd9f25811b917e4e443331618df9c6d79cdd4"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=north,variant=2",
+   "count": 12,
+   "sha1": "5a78a3a972e81f50eb11b83f8120383a8f06c4f1"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=south,variant=1",
+   "count": 14,
+   "sha1": "bc0ce2ae38c7d8c1ed9f675ec8ccef47a83a1eb0"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=north,variant=1",
+   "count": 14,
+   "sha1": "ac8315ed534c6e2d89cd444dd2294b4adc56d922"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=east,variant=1",
+   "count": 14,
+   "sha1": "534ac4ba324b952053973a4d194bb41b29d473b3"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=west,variant=2",
+   "count": 12,
+   "sha1": "43c5f445366b8646c4af0b6d309524f1446c3601"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=south,variant=0",
+   "count": 6,
+   "sha1": "d824de2f9bda2034f2bf576419e606a0289558f6"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=south,variant=2",
+   "count": 12,
+   "sha1": "ba9a3401485a9a03a1d2a97666653255592b173e"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=west,variant=0",
+   "count": 6,
+   "sha1": "a4cdc62c0522002cfa955bed6286f9c1ba6d8973"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=north,variant=0",
+   "count": 6,
+   "sha1": "183f1d52231fdf31b63cf891d5f1bf647491b7cc"
+  },
+  {
+   "block": "log_stump",
+   "state": "facing=east,variant=0",
+   "count": 6,
+   "sha1": "099b19a6ccf81e5946e2f1ddd9c37d51433f4e4c"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=true,north=false,south=true,waterlogged=true,west=false",
+   "count": 22,
+   "sha1": "0db3109ea26393533054f7f2ead71ec72c2c2190"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=false,north=true,south=true,waterlogged=false,west=true",
+   "count": 30,
+   "sha1": "7ff33c2ee5d9ecf0c2aa2524ce61da3318da52c8"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=true,north=false,south=false,waterlogged=false,west=true",
+   "count": 22,
+   "sha1": "77856b155e5035ab1aad90bee931c1444998d77d"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=true,north=false,south=true,waterlogged=true,west=true",
+   "count": 30,
+   "sha1": "f7b917c54c22ef650d24e789f3e28c8bea90506d"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=false,north=false,south=false,waterlogged=false,west=true",
+   "count": 14,
+   "sha1": "d132bb24fabe15ba3b8aba40310d7d17a9fd72b7"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=true,north=true,south=true,waterlogged=false,west=true",
+   "count": 38,
+   "sha1": "afca0fd141c10988493b8cec21b152c3a88a0713"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=true,north=true,south=true,waterlogged=true,west=false",
+   "count": 30,
+   "sha1": "11045170a50e0b14242c9e0b85a0e44d72d92a8b"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=false,north=false,south=true,waterlogged=true,west=false",
+   "count": 14,
+   "sha1": "2544cb2ccc9342457daeaf642353069c9c0d85cc"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=true,north=false,south=false,waterlogged=false,west=false",
+   "count": 14,
+   "sha1": "7b778b8bf2f7b70c60bdf6d00f650cc7c7eaf066"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=true,north=true,south=false,waterlogged=true,west=true",
+   "count": 30,
+   "sha1": "b87622a18beb579315c5dd1ab1701d6910ee19dc"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=true,north=true,south=false,waterlogged=true,west=false",
+   "count": 22,
+   "sha1": "0fbc4fa1a789b282cabf331fb856c75320520811"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=false,north=true,south=false,waterlogged=true,west=true",
+   "count": 22,
+   "sha1": "23d19b5404e5cd45edc234d28cd6dcb214222d7c"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=false,north=true,south=false,waterlogged=true,west=false",
+   "count": 14,
+   "sha1": "b991d1a4e3bb018a737034da331548294917c847"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=false,north=false,south=true,waterlogged=false,west=true",
+   "count": 22,
+   "sha1": "64de0f6446abedb81d33bcbfbb2c93111ddfbcb8"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=false,north=true,south=true,waterlogged=true,west=false",
+   "count": 22,
+   "sha1": "51bd129ceabe935aaf4179392dffd5478e7edbab"
+  },
+  {
+   "block": "low_rustic_fence",
+   "state": "east=false,north=false,south=false,waterlogged=true,west=false",
+   "count": 6,
+   "sha1": "e9669579d78158f8a5806e3fd552c2021c91bbb6"
+  },
+  {
+   "block": "mailbox",
+   "state": "facing=north,open=false",
+   "count": 26,
+   "sha1": "19033fcf765a9d1d113b2b9c5cfc314d33179fde"
+  },
+  {
+   "block": "mailbox",
+   "state": "facing=east,open=false",
+   "count": 26,
+   "sha1": "b9a9e457564a76570c981987f27a6915e915ea79"
+  },
+  {
+   "block": "mailbox",
+   "state": "facing=south,open=false",
+   "count": 26,
+   "sha1": "7a5f97a018fe871494d59c84e55f895cb66d3766"
+  },
+  {
+   "block": "mailbox",
+   "state": "facing=east,open=true",
+   "count": 26,
+   "sha1": "c5faac6fc95436703f499a35152cff93eac95503"
+  },
+  {
+   "block": "mailbox",
+   "state": "facing=west,open=false",
+   "count": 26,
+   "sha1": "47cc25c62ad68aa6878cf0706d468b86b0b5ab22"
+  },
+  {
+   "block": "mailbox",
+   "state": "facing=south,open=true",
+   "count": 26,
+   "sha1": "a260e3640a4c10de8b6ce24d73ad3d6c913ffa35"
+  },
+  {
+   "block": "mailbox",
+   "state": "facing=north,open=true",
+   "count": 26,
+   "sha1": "20cae0ba0509e880894630a87a2c973ef80b9839"
+  },
+  {
+   "block": "mailbox",
+   "state": "facing=west,open=true",
+   "count": 26,
+   "sha1": "3e7efbf2800d13e59522248dcaf348e674cb3b51"
+  },
+  {
+   "block": "mirror",
+   "state": "column=2,facing=north,layer=0,row=1",
+   "count": 6,
+   "sha1": "6548eef00e8acc4e0e1a2ea688e2132020d34655"
+  },
+  {
+   "block": "mirror",
+   "state": "column=1,facing=west,layer=1,row=0",
+   "count": 6,
+   "sha1": "416e956c6d317b5e85c12b2ad06c4d5937c43483"
+  },
+  {
+   "block": "mirror",
+   "state": "column=2,facing=east,layer=2,row=0",
+   "count": 6,
+   "sha1": "741597caa87ba29443df03fc8443f7a1ce27df10"
+  },
+  {
+   "block": "mirror",
+   "state": "column=1,facing=south,layer=1,row=1",
+   "count": 6,
+   "sha1": "ae5a5eee0983599b938de8600ca42817b3625a94"
+  },
+  {
+   "block": "oak_high_back_chair",
+   "state": "facing=east",
+   "count": 70,
+   "sha1": "02e9def0c883522d2c3a0b5e81637a1a4a717ced"
+  },
+  {
+   "block": "oak_high_back_chair",
+   "state": "facing=north",
+   "count": 70,
+   "sha1": "7a298210db1b85654e20ad092dc598a4605974b1"
+  },
+  {
+   "block": "oak_high_back_chair",
+   "state": "facing=west",
+   "count": 70,
+   "sha1": "e73522fef3a6549afa5e8cdf07e4cd83ec5a42e3"
+  },
+  {
+   "block": "oak_high_back_chair",
+   "state": "facing=south",
+   "count": 70,
+   "sha1": "0254d955e0cd93447facafc2293063f69051650f"
+  },
+  {
+   "block": "oak_table",
+   "state": "facing=east,has_blanket=true,type=right",
+   "count": 66,
+   "sha1": "a1ab3230382954ab9e20d5415504166ad2a2443b"
+  },
+  {
+   "block": "oak_table",
+   "state": "facing=west,has_blanket=false,type=left",
+   "count": 60,
+   "sha1": "9b5b3f29e5ff97128914a53ca3cca587d836691d"
+  },
+  {
+   "block": "oak_table",
+   "state": "facing=west,has_blanket=true,type=right",
+   "count": 66,
+   "sha1": "8a5e090d0b40054fa7a7301a1684add52e252c16"
+  },
+  {
+   "block": "oak_table",
+   "state": "facing=north,has_blanket=false,type=left",
+   "count": 60,
+   "sha1": "82888e589b8446f4f87321640a985e35d64d796a"
+  },
+  {
+   "block": "oak_table",
+   "state": "facing=south,has_blanket=false,type=left",
+   "count": 60,
+   "sha1": "33dc540949ac1bbfc396fc654daa3c6f0b4644f1"
+  },
+  {
+   "block": "oak_table",
+   "state": "facing=south,has_blanket=true,type=right",
+   "count": 66,
+   "sha1": "f12d1f5b598e1c33c47a306458a47efdcdf949b0"
+  },
+  {
+   "block": "oak_table",
+   "state": "facing=north,has_blanket=true,type=single",
+   "count": 66,
+   "sha1": "122cdf8bd624d3d4b0a762000a2e1c616605eeeb"
+  },
+  {
+   "block": "oak_table",
+   "state": "facing=east,has_blanket=false,type=right",
+   "count": 60,
+   "sha1": "409abe595932b09e57f2303784e5f7503f0a03ca"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=true,connect_right=false,facing=east",
+   "count": 6,
+   "sha1": "0ee89e982d40d43e29be38e276fca20774aec3a0"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=true,connect_right=true,facing=north",
+   "count": 4,
+   "sha1": "d0d02b32e36c989dcab8eb6c0c85670370dc3963"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=false,connect_right=false,facing=west",
+   "count": 8,
+   "sha1": "9431cf18580ff8f1904ea01a3d0adff6f6246e28"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=false,connect_right=false,facing=east",
+   "count": 8,
+   "sha1": "60a3d19e7a408d2562e8c8cae4be145f9ba490e2"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=false,connect_right=true,facing=west",
+   "count": 6,
+   "sha1": "748c380ad2a9b914b962896daeebeeb3b4bf0087"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=false,connect_right=false,facing=south",
+   "count": 8,
+   "sha1": "695b984f2b63c4711009ced31201cd377c34a260"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=false,connect_right=true,facing=north",
+   "count": 6,
+   "sha1": "10600e698ad8883d6b282d99ccd917848f342240"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=false,connect_right=true,facing=east",
+   "count": 6,
+   "sha1": "448ec11fc04d93334cc55a7ecbf592c4e36f31b0"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=true,connect_right=true,facing=south",
+   "count": 4,
+   "sha1": "9555be4ee1f6ac1f6416e9495c1193956466fc67"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=false,connect_right=false,facing=north",
+   "count": 8,
+   "sha1": "0de89519a9f3d4178b89ff45d378d58ad3dc12c1"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=false,connect_right=true,facing=south",
+   "count": 6,
+   "sha1": "7750904f841d6aa3927a913fe67e28790157432b"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=true,connect_right=true,facing=west",
+   "count": 4,
+   "sha1": "6a88a66e4f0a84cef6b3cf0dc684d83e98f79303"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=true,connect_right=true,facing=east",
+   "count": 4,
+   "sha1": "35e7a32139cd397259267e59f73301c16b9fb2a8"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=true,connect_right=false,facing=north",
+   "count": 6,
+   "sha1": "ad9a45029ed69df28e122f685b2f6e11fab4b828"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=true,connect_right=false,facing=south",
+   "count": 6,
+   "sha1": "da61776b2f5ddd5eb78bd9bb0a6d1bf57f81c135"
+  },
+  {
+   "block": "one_cell_canopy",
+   "state": "connect_left=true,connect_right=false,facing=west",
+   "count": 6,
+   "sha1": "6d5a263b2f0a681d1263f53c144b9f8dfdbe6eb0"
+  },
+  {
+   "block": "parasol",
+   "state": "column=2,facing=east,fence_mounted=true,layer=2,row=1",
+   "count": 52,
+   "sha1": "9a081fe9157e4223fba7304b650e814d2d00b232"
+  },
+  {
+   "block": "parasol",
+   "state": "column=1,facing=east,fence_mounted=false,layer=0,row=0",
+   "count": 52,
+   "sha1": "94317b5f3d9ae4c76aa9cc5c5e932523971e84c3"
+  },
+  {
+   "block": "parasol",
+   "state": "column=1,facing=north,fence_mounted=true,layer=0,row=1",
+   "count": 52,
+   "sha1": "89aff3b7aa35266d6e79379e292214161a337199"
+  },
+  {
+   "block": "parasol",
+   "state": "column=0,facing=north,fence_mounted=false,layer=2,row=1",
+   "count": 52,
+   "sha1": "0f918f6942a1d85c7611ec86bb132cc5292b81cd"
+  },
+  {
+   "block": "parasol",
+   "state": "column=0,facing=west,fence_mounted=false,layer=2,row=0",
+   "count": 52,
+   "sha1": "f8451daac97f6cb42c6fa3d900c34e8c1a64f9a4"
+  },
+  {
+   "block": "parasol",
+   "state": "column=2,facing=south,fence_mounted=true,layer=2,row=0",
+   "count": 52,
+   "sha1": "cc49793f610a008bce372cd272456f611c2e29ea"
+  },
+  {
+   "block": "parasol",
+   "state": "column=2,facing=west,fence_mounted=true,layer=1,row=0",
+   "count": 52,
+   "sha1": "7dd59681e73ac0b623c32fc5b4ac3bf291d190bd"
+  },
+  {
+   "block": "parasol",
+   "state": "column=2,facing=south,fence_mounted=false,layer=0,row=2",
+   "count": 52,
+   "sha1": "bcf0ba317182a5435c406a13aa008fcde922032a"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=west,facing=south,level=9,mode=steady",
+   "count": 17,
+   "sha1": "7cfc435ce5af50e596a9c0f50308687d8aca2454"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=down,facing=west,level=2,mode=beacon",
+   "count": 17,
+   "sha1": "cd198e52ef2f8282b23c7a6ad6a2dbac834d0126"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=east,facing=south,level=4,mode=chase",
+   "count": 17,
+   "sha1": "2bc574e501b313d59ac824e4bc0ee01c4feccb8c"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=up,facing=north,level=8,mode=off",
+   "count": 17,
+   "sha1": "7006fb1680a4f0d86d1860567772b35c3c08bdb1"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=south,facing=south,level=9,mode=beacon",
+   "count": 17,
+   "sha1": "b07fadefce2ce1a8796a022354e036228fd80744"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=north,facing=north,level=2,mode=chase",
+   "count": 17,
+   "sha1": "37ffa9417135f26c5140b5dd6af4f1c36067b31a"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=north,facing=west,level=0,mode=beacon",
+   "count": 17,
+   "sha1": "37ffa9417135f26c5140b5dd6af4f1c36067b31a"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=south,facing=south,level=0,mode=off",
+   "count": 17,
+   "sha1": "b07fadefce2ce1a8796a022354e036228fd80744"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=up,facing=east,level=0,mode=off",
+   "count": 17,
+   "sha1": "7006fb1680a4f0d86d1860567772b35c3c08bdb1"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=east,facing=east,level=0,mode=off",
+   "count": 17,
+   "sha1": "2bc574e501b313d59ac824e4bc0ee01c4feccb8c"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=down,facing=west,level=0,mode=beacon",
+   "count": 17,
+   "sha1": "cd198e52ef2f8282b23c7a6ad6a2dbac834d0126"
+  },
+  {
+   "block": "party_lights",
+   "state": "attach=west,facing=east,level=0,mode=steady",
+   "count": 17,
+   "sha1": "7cfc435ce5af50e596a9c0f50308687d8aca2454"
+  },
+  {
+   "block": "party_lights_controller",
+   "state": "facing=north,powered=false,priority=1",
+   "count": 11,
+   "sha1": "aa19b7ecdc7c3dfc1d749d5ad35f1c15d1e51820"
+  },
+  {
+   "block": "party_lights_controller",
+   "state": "facing=south,powered=true,priority=2",
+   "count": 11,
+   "sha1": "19d15be2a501db32b1871b21fea9a6c4e3383264"
+  },
+  {
+   "block": "party_lights_controller",
+   "state": "facing=west,powered=true,priority=3",
+   "count": 11,
+   "sha1": "c40158654527c298989775262990cad70dbabe40"
+  },
+  {
+   "block": "party_lights_controller",
+   "state": "facing=north,powered=true,priority=3",
+   "count": 11,
+   "sha1": "aa19b7ecdc7c3dfc1d749d5ad35f1c15d1e51820"
+  },
+  {
+   "block": "party_lights_controller",
+   "state": "facing=west,powered=false,priority=2",
+   "count": 11,
+   "sha1": "c40158654527c298989775262990cad70dbabe40"
+  },
+  {
+   "block": "party_lights_controller",
+   "state": "facing=south,powered=false,priority=0",
+   "count": 11,
+   "sha1": "19d15be2a501db32b1871b21fea9a6c4e3383264"
+  },
+  {
+   "block": "party_lights_controller",
+   "state": "facing=east,powered=true,priority=1",
+   "count": 11,
+   "sha1": "49073a67cab4c751e1f836e01fa3a80d9e57f77b"
+  },
+  {
+   "block": "party_lights_controller",
+   "state": "facing=east,powered=false,priority=1",
+   "count": 11,
+   "sha1": "49073a67cab4c751e1f836e01fa3a80d9e57f77b"
+  },
+  {
+   "block": "pot_stand",
+   "state": "facing=west,stack=2",
+   "count": 84,
+   "sha1": "84bbc692fcab567293f56feec9eabae2d1cb47f6"
+  },
+  {
+   "block": "pot_stand",
+   "state": "facing=south,stack=1",
+   "count": 42,
+   "sha1": "1f333ff72330f4a481334bce808bea6d9a4f7ff2"
+  },
+  {
+   "block": "pot_stand",
+   "state": "facing=north,stack=2",
+   "count": 84,
+   "sha1": "27c66b9e8ff787e7ba2f7ae04601f08c135a3a2d"
+  },
+  {
+   "block": "pot_stand",
+   "state": "facing=east,stack=2",
+   "count": 84,
+   "sha1": "814bb9857cf554a254c62c2559143d0c461bedec"
+  },
+  {
+   "block": "pot_stand",
+   "state": "facing=north,stack=1",
+   "count": 42,
+   "sha1": "d8aba747f874aae38c8f46c7ec98bbed8bfd0737"
+  },
+  {
+   "block": "pot_stand",
+   "state": "facing=east,stack=1",
+   "count": 42,
+   "sha1": "60805a74866c55d6ccde29e52a9580e22c65b81d"
+  },
+  {
+   "block": "pot_stand",
+   "state": "facing=west,stack=1",
+   "count": 42,
+   "sha1": "338fb8123854483762a75371072644449336dd40"
+  },
+  {
+   "block": "pot_stand",
+   "state": "facing=south,stack=2",
+   "count": 84,
+   "sha1": "aafffe04c1db910fdf667ce99c5dfb5f2326873c"
+  },
+  {
+   "block": "record_player",
+   "state": "column=0,facing=south,layer=2,row=0",
+   "count": 78,
+   "sha1": "7d43b23425c006936e299f3c3d6f37543f5637f5"
+  },
+  {
+   "block": "record_player",
+   "state": "column=0,facing=north,layer=1,row=2",
+   "count": 78,
+   "sha1": "82084d62a04ea473427717ca34187147d275ab41"
+  },
+  {
+   "block": "record_player",
+   "state": "column=0,facing=east,layer=0,row=1",
+   "count": 78,
+   "sha1": "1d16b9434a1cfe914663111f039eb373052c063f"
+  },
+  {
+   "block": "record_player",
+   "state": "column=1,facing=west,layer=2,row=0",
+   "count": 78,
+   "sha1": "6b554b6134ccf72075ef89e2bd27697d58ef0e59"
+  },
+  {
+   "block": "rug",
+   "state": "east=true,north=true,south=false,west=true",
+   "count": 12,
+   "sha1": "c11fe3dddeed606b222513ead4419ec58216acf9"
+  },
+  {
+   "block": "rug",
+   "state": "east=false,north=true,south=true,west=false",
+   "count": 22,
+   "sha1": "362753ee42d39dddcd3598a5818e710ab6249025"
+  },
+  {
+   "block": "rug",
+   "state": "east=false,north=false,south=false,west=false",
+   "count": 42,
+   "sha1": "6779d96e40610a9814b5a99c8a6cda690608b475"
+  },
+  {
+   "block": "rug",
+   "state": "east=false,north=true,south=true,west=true",
+   "count": 14,
+   "sha1": "7e67bbf780ba96213b639eeaca1bf90fd66c9814"
+  },
+  {
+   "block": "rug",
+   "state": "east=false,north=true,south=false,west=false",
+   "count": 32,
+   "sha1": "bf772af1951a07b59dc46b78a7541fba1f805c20"
+  },
+  {
+   "block": "rug",
+   "state": "east=true,north=true,south=false,west=false",
+   "count": 22,
+   "sha1": "5c51ee752e4ed34c16e30ab15ece3e81587897cf"
+  },
+  {
+   "block": "rug",
+   "state": "east=true,north=false,south=true,west=true",
+   "count": 12,
+   "sha1": "98de5bff876a7a0da9d51c33742eef0e8b172f9e"
+  },
+  {
+   "block": "rug",
+   "state": "east=true,north=false,south=false,west=false",
+   "count": 30,
+   "sha1": "a4ad80e5fd4d8adbe606c4c42a9daaa899fa5e15"
+  },
+  {
+   "block": "rug",
+   "state": "east=false,north=false,south=false,west=true",
+   "count": 30,
+   "sha1": "1d3ae289a88b7b4064469c5f55d4abce3c3d84eb"
+  },
+  {
+   "block": "rug",
+   "state": "east=false,north=false,south=true,west=false",
+   "count": 32,
+   "sha1": "d43e65f6d3eda6e19bcfdaf08eff660be3f8795c"
+  },
+  {
+   "block": "rug",
+   "state": "east=true,north=true,south=true,west=true",
+   "count": 6,
+   "sha1": "a2134aac2b3324fedc71bcff3fb384bd5d2fb897"
+  },
+  {
+   "block": "rug",
+   "state": "east=true,north=false,south=true,west=false",
+   "count": 22,
+   "sha1": "654540c380112ee8057a8b533903d236f85853a9"
+  },
+  {
+   "block": "rug",
+   "state": "east=true,north=false,south=false,west=true",
+   "count": 18,
+   "sha1": "fae25e1d2834df74c8a5fb11457f48c18d6b3ab9"
+  },
+  {
+   "block": "rug",
+   "state": "east=true,north=true,south=true,west=false",
+   "count": 14,
+   "sha1": "4ef8338da6f179cf297bd68b21112f41599a517a"
+  },
+  {
+   "block": "rug",
+   "state": "east=false,north=false,south=true,west=true",
+   "count": 22,
+   "sha1": "87854c33ade0038253b378af5bf71e6989d18063"
+  },
+  {
+   "block": "rug",
+   "state": "east=false,north=true,south=false,west=true",
+   "count": 22,
+   "sha1": "a14570d0ed114794fe0e7c4bc912c348687df5b8"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=north,in_wall=false,open=true,placed_facing=south,powered=false",
+   "count": 42,
+   "sha1": "42d14b171d3c5523c9d3f69fe239485f5b27cbb8"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=north,in_wall=false,open=false,placed_facing=west,powered=true",
+   "count": 42,
+   "sha1": "52e5ecbb82e7c49a737df45d8b46b261e72eff8d"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=south,in_wall=true,open=true,placed_facing=east,powered=false",
+   "count": 42,
+   "sha1": "cc7f4ae1d6b56dd7fcdbfabee52568e74f3bd7be"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=east,in_wall=false,open=false,placed_facing=east,powered=false",
+   "count": 42,
+   "sha1": "bda10d35c44094a1bc6f112528bf50dfe43bcde2"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=east,in_wall=false,open=true,placed_facing=west,powered=false",
+   "count": 42,
+   "sha1": "ecdc5aecfe1b52b504859897edd71a4eb986dfb6"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=east,in_wall=false,open=true,placed_facing=east,powered=false",
+   "count": 42,
+   "sha1": "2fb436349a6386b53a258ba625509b66a3bd64ba"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=south,in_wall=true,open=false,placed_facing=east,powered=false",
+   "count": 42,
+   "sha1": "e9225737b2dac27f4563d64990be4432be634922"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=south,in_wall=false,open=true,placed_facing=south,powered=false",
+   "count": 42,
+   "sha1": "1a4c2d33bb444dc61703855944de59b5af980283"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=west,in_wall=false,open=true,placed_facing=north,powered=true",
+   "count": 42,
+   "sha1": "13e067d8d01b522413f4ebed6ccfbaf09009f37f"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=west,in_wall=true,open=false,placed_facing=north,powered=true",
+   "count": 42,
+   "sha1": "8ac703ae64dc6f7fd4832e35530eb68d1bcb777b"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=north,in_wall=true,open=true,placed_facing=north,powered=true",
+   "count": 42,
+   "sha1": "571c66a9805fef405dede39c4088ad3811b837e7"
+  },
+  {
+   "block": "rustic_fence_gate",
+   "state": "facing=west,in_wall=true,open=true,placed_facing=west,powered=false",
+   "count": 42,
+   "sha1": "0d9e8c8798fb0f3ace8c2c045e74ce0f2d1fe880"
+  },
+  {
+   "block": "scarecrow",
+   "state": "facing=west",
+   "count": 131,
+   "sha1": "571983c8de345790075c6cd1bd83362333115680"
+  },
+  {
+   "block": "scarecrow",
+   "state": "facing=north",
+   "count": 131,
+   "sha1": "4d030fbd829f0b0a246208bc85f94ef6d58088e5"
+  },
+  {
+   "block": "scarecrow",
+   "state": "facing=east",
+   "count": 131,
+   "sha1": "e5a13807c499b28a61764e3a3e21ad5519fe6995"
+  },
+  {
+   "block": "scarecrow",
+   "state": "facing=south",
+   "count": 131,
+   "sha1": "a12c2d7c1b8ad58dd8bd3e1bfd697229a5a96f2a"
+  },
+  {
+   "block": "scroll",
+   "state": "facing=west",
+   "count": 54,
+   "sha1": "4be06b73c70cbc727733062dd366962d006158e7"
+  },
+  {
+   "block": "scroll",
+   "state": "facing=south",
+   "count": 54,
+   "sha1": "9c5bd4e3848e54b3f6fd811ede7093f4a0ad3891"
+  },
+  {
+   "block": "scroll",
+   "state": "facing=east",
+   "count": 54,
+   "sha1": "0160e5902ee8fe1c996e5e01e9e9590c0d60dcc0"
+  },
+  {
+   "block": "scroll",
+   "state": "facing=north",
+   "count": 54,
+   "sha1": "3217685e39d491601c667349086121215cef3f7d"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=false,north=false,south=true,west=true",
+   "count": 30,
+   "sha1": "5c7de2af002fe1cb1adbe730750d1b4086fb77c4"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=false,north=false,south=false,west=false",
+   "count": 90,
+   "sha1": "c5b11f17b59128d1b8973932787158395e3a65ec"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=true,north=false,south=true,west=false",
+   "count": 30,
+   "sha1": "1449c8b2a35e48b3367682bb040b373a5d0f10b0"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=true,north=false,south=false,west=false",
+   "count": 48,
+   "sha1": "92e2528647b02e19d49ce28e75e5749b56a87d57"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=false,north=true,south=false,west=true",
+   "count": 30,
+   "sha1": "f9cb2c2ac4c0f67e08a3b0007203d14119148645"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=true,north=false,south=true,west=true",
+   "count": 6,
+   "sha1": "0f02d1083d9989e127e64f48ad9a1daf61c9922f"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=false,north=true,south=false,west=false",
+   "count": 54,
+   "sha1": "66bbe3b57d15f78749e311ee1a596548ecdc9d91"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=true,north=true,south=false,west=false",
+   "count": 30,
+   "sha1": "eda71073bb80ee7cc14a1cebe037d1ac792385c8"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=false,north=false,south=false,west=true",
+   "count": 48,
+   "sha1": "0007cfceacf0bc5165b69d8c5c671f6ef14e742f"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=false,north=true,south=true,west=false",
+   "count": 18,
+   "sha1": "7c1a6e296293f307e6153373cb7a82a68c01969c"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=false,north=false,south=true,west=false",
+   "count": 54,
+   "sha1": "b1dfbcc33b08cadd50060cb99795aaf8d6ff6ac5"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=false,north=true,south=true,west=true",
+   "count": 12,
+   "sha1": "ff5f870d4c4f26f8cf07dd74f52eec04b5f333d2"
+  },
+  {
+   "block": "seamless_table",
+   "state": "east=true,north=true,south=true,west=false",
+   "count": 12,
+   "sha1": "bf7d65aba0633fac419d237afc0d97f4c337bd6b"
+  },
+  {
+   "block": "sleeping_bag",
+   "state": "column=0,facing=north,layer=1,occupied=false,row=0",
+   "count": 6,
+   "sha1": "87a6641fbb2e61b18e1a699ed64292948f55411a"
+  },
+  {
+   "block": "sleeping_bag",
+   "state": "column=0,facing=east,layer=1,occupied=false,row=1",
+   "count": 6,
+   "sha1": "1a0f856ac8e8bf5b2f1c3214de81466af00a9144"
+  },
+  {
+   "block": "sleeping_bag",
+   "state": "column=0,facing=west,layer=1,occupied=false,row=2",
+   "count": 6,
+   "sha1": "c0fa85d86302d562651c7064feb50fc2219193f0"
+  },
+  {
+   "block": "sleeping_bag",
+   "state": "column=1,facing=south,layer=0,occupied=false,row=0",
+   "count": 6,
+   "sha1": "710ce7ae56db8d1d82473cde5620500e573d8cf0"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=east,part=single",
+   "count": 72,
+   "sha1": "90f11bc84526aa225390f16810c5a2ed2c43f5c1"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=south,part=single",
+   "count": 72,
+   "sha1": "ea027b9ed190a869ff8309399f86177f5e40a945"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=west,part=base_second",
+   "count": 84,
+   "sha1": "a646f03180d8d2658360fb4b33fe1146e47534a4"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=west,part=right_end",
+   "count": 42,
+   "sha1": "5d901c308b4b59ddf42e2387d442fa34b4cf6908"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=south,part=base",
+   "count": 84,
+   "sha1": "7faa22fa9e0d5729c01d868a377367fcbaf4f588"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=north,part=right_end",
+   "count": 42,
+   "sha1": "035ce2131db41b2c3bb9df20f39798055cdf9d33"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=east,part=right_end",
+   "count": 42,
+   "sha1": "e985107f799f641e736b807e4beb44e49a8f851a"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=north,part=connector",
+   "count": 24,
+   "sha1": "afd811bf2554804953828450deae087c7c792474"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=north,part=base_second",
+   "count": 84,
+   "sha1": "9969ed230abaf73d0a9719a3c9a5b62946a78b6f"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=east,part=base",
+   "count": 84,
+   "sha1": "39539f9ae54c60d4fd51ad93659d22f41c9eebdd"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=south,part=right_end",
+   "count": 42,
+   "sha1": "34717642d6955e1c1df3c4150a78e71ca4fde0f7"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=south,part=connector",
+   "count": 24,
+   "sha1": "db646e5bcc71c4a2fa2a6b66e7348c9c94db851a"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=west,part=connector",
+   "count": 24,
+   "sha1": "7d8f53dac12b5c1011b1975fc8d28513546293a8"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=north,part=left_end",
+   "count": 42,
+   "sha1": "bb295a127a4b3b6d2491a2e4a19b80720b6e6d9b"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=west,part=single",
+   "count": 72,
+   "sha1": "24972f178213ed73431a197472f8156ef09097c8"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=west,part=left_end",
+   "count": 42,
+   "sha1": "a3ff1c0ba2924697820a6675c094795c0f63a59c"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=east,part=connector",
+   "count": 24,
+   "sha1": "558cbf8864c911e975b47f8b30cf6c7051e79a2a"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=south,part=left_end",
+   "count": 42,
+   "sha1": "7f2a771f06da702e6d4330593f719e7e4c7b77da"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=east,part=left_end",
+   "count": 42,
+   "sha1": "05a8f193c01264962b3f67aa476f7d3e5bb46b01"
+  },
+  {
+   "block": "sofa",
+   "state": "facing=north,part=single",
+   "count": 72,
+   "sha1": "8912b98a5b76049ced31d966950e5d352bc081ab"
+  },
+  {
+   "block": "spinning_wheel",
+   "state": "facing=south",
+   "count": 168,
+   "sha1": "926969f65581385bd3fef7c8c14e90ebcf6bf84a"
+  },
+  {
+   "block": "spinning_wheel",
+   "state": "facing=east",
+   "count": 168,
+   "sha1": "3875e37ed321ffadbfa7e98733bb0ce4df52ab38"
+  },
+  {
+   "block": "spinning_wheel",
+   "state": "facing=west",
+   "count": 168,
+   "sha1": "0df086a2e37cac6bcd23efe06f51546fe063bcfc"
+  },
+  {
+   "block": "spinning_wheel",
+   "state": "facing=north",
+   "count": 168,
+   "sha1": "3408613e44e3e79fcabdff803e1a51203b2804e9"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=0,facing=south,layer=1,row=2",
+   "count": 30,
+   "sha1": "002d08dd0afd6ea3c5ca444e00d8d237e1fd2759"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=1,facing=east,layer=1,row=0",
+   "count": 30,
+   "sha1": "47ce775a68a85981461f4d89687415f24193be87"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=2,facing=west,layer=0,row=2",
+   "count": 12,
+   "sha1": "a9967d24335ff18a737971847b0de1de89b7e197"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=2,facing=east,layer=2,row=2",
+   "count": 8,
+   "sha1": "3a026360bfc05ea88ed0c511300bb06865165888"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=1,facing=north,layer=2,row=0",
+   "count": 8,
+   "sha1": "d8d94fd2aed47df68013ee7537a1b872ba51b33e"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=2,facing=north,layer=1,row=2",
+   "count": 30,
+   "sha1": "38b625803e64f208f22927f1bd12e32b9900dac8"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=2,facing=south,layer=2,row=0",
+   "count": 8,
+   "sha1": "27726ea44fe93f69657289f887d9064b7444ee6d"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=1,facing=east,layer=0,row=0",
+   "count": 12,
+   "sha1": "0249258497cf5f623af38ae8eee223b60504fed5"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=0,facing=south,layer=0,row=0",
+   "count": 12,
+   "sha1": "91d99737c0d64de4816dec630e79abb41c270fd2"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=1,facing=north,layer=0,row=1",
+   "count": 12,
+   "sha1": "b0c4158d935b05cba6391b672267415fbef40b99"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=2,facing=west,layer=2,row=2",
+   "count": 8,
+   "sha1": "bbee78fde678be8098b97b2acd7694280bd96f1a"
+  },
+  {
+   "block": "spruce_planter",
+   "state": "column=2,facing=west,layer=1,row=0",
+   "count": 30,
+   "sha1": "aeae0711366e66c5c908431554058250a7e3c29a"
+  },
+  {
+   "block": "stone_brick_3",
+   "state": "",
+   "count": 6,
+   "sha1": "e174a1840f23fb0643d0608bfe49b0413997c817"
+  },
+  {
+   "block": "stone_fire_pit",
+   "state": "facing=east,lit=false,signal_fire=false,waterlogged=true",
+   "count": 80,
+   "sha1": "c6b480a41cbbf3553254e48b970fb7e0aa197800"
+  },
+  {
+   "block": "stone_fire_pit",
+   "state": "facing=south,lit=false,signal_fire=false,waterlogged=true",
+   "count": 80,
+   "sha1": "8b9bf6ec5acbecf493267ddba87aafc8facee12a"
+  },
+  {
+   "block": "stone_fire_pit",
+   "state": "facing=east,lit=true,signal_fire=false,waterlogged=false",
+   "count": 84,
+   "sha1": "9d5c64cfa08c93d62219b5f4f02d1a1c764c067d"
+  },
+  {
+   "block": "stone_fire_pit",
+   "state": "facing=north,lit=true,signal_fire=true,waterlogged=false",
+   "count": 84,
+   "sha1": "f01b2c73e74779906b2ae36a57ce35a16db3691f"
+  },
+  {
+   "block": "stone_fire_pit",
+   "state": "facing=west,lit=false,signal_fire=true,waterlogged=false",
+   "count": 80,
+   "sha1": "f7d2b22ee40d25d0e3cb5b560d40784c4afac637"
+  },
+  {
+   "block": "stone_fire_pit",
+   "state": "facing=south,lit=true,signal_fire=true,waterlogged=false",
+   "count": 84,
+   "sha1": "502d7c1630a289287d21cdcb282195965da15fdb"
+  },
+  {
+   "block": "stone_fire_pit",
+   "state": "facing=north,lit=false,signal_fire=false,waterlogged=true",
+   "count": 80,
+   "sha1": "c1e30479d01f13417f3c4df5e7857f598146d30b"
+  },
+  {
+   "block": "stone_fire_pit",
+   "state": "facing=west,lit=true,signal_fire=true,waterlogged=false",
+   "count": 84,
+   "sha1": "211844930b49f87e4020cd22c9be10c2978ff42f"
+  },
+  {
+   "block": "stone_fireplace",
+   "state": "facing=north,layer=0,lit=true,part=center",
+   "count": 119,
+   "sha1": "3715bf0efac2e683e5fc44d61783b04fa6b019d0"
+  },
+  {
+   "block": "stone_fireplace",
+   "state": "facing=east,layer=0,lit=false,part=center",
+   "count": 115,
+   "sha1": "0968c8fb61def1462ca288860cf2a94920886968"
+  },
+  {
+   "block": "stone_fireplace",
+   "state": "facing=east,layer=0,lit=true,part=center",
+   "count": 119,
+   "sha1": "6079f91f00064f4b524cd0cd75ea7fffe1bc6968"
+  },
+  {
+   "block": "stone_fireplace",
+   "state": "facing=west,layer=0,lit=true,part=center",
+   "count": 119,
+   "sha1": "e6b0fa5711be804d7d98059294dd16ee17168263"
+  },
+  {
+   "block": "stone_fireplace",
+   "state": "facing=south,layer=0,lit=true,part=center",
+   "count": 119,
+   "sha1": "d4327155e616583fe3c61d9d78a40f1595671698"
+  },
+  {
+   "block": "stone_fireplace",
+   "state": "facing=west,layer=0,lit=false,part=center",
+   "count": 115,
+   "sha1": "0a28f804cc21443cd5ce429e25ab1c247c438c08"
+  },
+  {
+   "block": "stone_fireplace",
+   "state": "facing=north,layer=0,lit=false,part=center",
+   "count": 115,
+   "sha1": "a25a4a4e2b58f76a11457c16894e0219b79e7101"
+  },
+  {
+   "block": "stone_fireplace",
+   "state": "facing=south,layer=0,lit=false,part=center",
+   "count": 115,
+   "sha1": "71e6938bd755554af0814a8a5e2858a6fd355d80"
+  },
+  {
+   "block": "stump",
+   "state": "axe=false,facing=north",
+   "count": 30,
+   "sha1": "323175966710abacd02c3546cf994dde4121ed0b"
+  },
+  {
+   "block": "stump",
+   "state": "axe=false,facing=east",
+   "count": 30,
+   "sha1": "d47ead8c087e69225807e1731a33504594c606a5"
+  },
+  {
+   "block": "stump",
+   "state": "axe=true,facing=south",
+   "count": 50,
+   "sha1": "1ea91c97d5e8377f11b493b8c6844eed5af2d935"
+  },
+  {
+   "block": "stump",
+   "state": "axe=true,facing=north",
+   "count": 50,
+   "sha1": "d8e383b707dcc28f1204c18068c2bfddefb00548"
+  },
+  {
+   "block": "stump",
+   "state": "axe=true,facing=west",
+   "count": 50,
+   "sha1": "b6ca3aafd42a68d3e664fbad3b45439ade7a761c"
+  },
+  {
+   "block": "stump",
+   "state": "axe=false,facing=west",
+   "count": 30,
+   "sha1": "ab1cc00a14adc38dcba7de7500b3e77abe19a0dc"
+  },
+  {
+   "block": "stump",
+   "state": "axe=false,facing=south",
+   "count": 30,
+   "sha1": "e98f56bb74b768efa72bbd4bcdb4355cd816472e"
+  },
+  {
+   "block": "stump",
+   "state": "axe=true,facing=east",
+   "count": 50,
+   "sha1": "a2056730435492ec2db66619252716f7cd78645e"
+  },
+  {
+   "block": "sunflower_planter",
+   "state": "facing=east",
+   "count": 40,
+   "sha1": "dc41794210350261cadad59a86d5a16c94f018a2"
+  },
+  {
+   "block": "sunflower_planter",
+   "state": "facing=north",
+   "count": 40,
+   "sha1": "5c13bbac2680bb5082f9c3ff36d1b103ca28d1fc"
+  },
+  {
+   "block": "sunflower_planter",
+   "state": "facing=south",
+   "count": 40,
+   "sha1": "ca415cb8ece93484a02a1b281923588af1144658"
+  },
+  {
+   "block": "sunflower_planter",
+   "state": "facing=west",
+   "count": 40,
+   "sha1": "d480c545062d8934d2af56cd3e5c781f388764fc"
+  },
+  {
+   "block": "tea_cup",
+   "state": "",
+   "count": 18,
+   "sha1": "622d59e2e7fc9812ebaf969d702d1bdf3b0648d1"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=2,facing=west",
+   "count": 108,
+   "sha1": "666e04212472432566697d6a4c1cbc0726fab49d"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=2,facing=north",
+   "count": 108,
+   "sha1": "6a0c6dc045cc34de75322265c05f286fd22755d6"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=1,facing=east",
+   "count": 90,
+   "sha1": "4ebe3270948f8bdd17b911de8de74992fb70e118"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=1,facing=west",
+   "count": 90,
+   "sha1": "1e30d36c02c75135f50c49ee5641d40e909676ba"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=2,facing=south",
+   "count": 108,
+   "sha1": "1eab669eca0c1c490fc1f07b53efa646f756b0d1"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=1,facing=north",
+   "count": 90,
+   "sha1": "c4a6ff4304024ce08ed0570d7f3453b7ca39ffe7"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=2,facing=east",
+   "count": 108,
+   "sha1": "1a2b2dd0449d97da385af8dea8e7e7a07648ea4b"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=0,facing=north",
+   "count": 72,
+   "sha1": "43e066b065d623e14e37b87beba911dd8bac4cc9"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=0,facing=west",
+   "count": 72,
+   "sha1": "83850355bdf04f703e74381c3a186c8404088f2f"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=0,facing=south",
+   "count": 72,
+   "sha1": "9b40db48af484ca7445cf49c2216da7b632c3c03"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=1,facing=south",
+   "count": 90,
+   "sha1": "e2dd6195b5f17b4f2f3c13f206f4a402850aa7ec"
+  },
+  {
+   "block": "tea_pot",
+   "state": "cup_count=0,facing=east",
+   "count": 72,
+   "sha1": "8aafba4838aeab8b08eb358790872f0a2d65b1e2"
+  },
+  {
+   "block": "telescope",
+   "state": "facing=west,half=upper",
+   "count": 112,
+   "sha1": "2d13887c2bdee69734442249acfb12409879fe88"
+  },
+  {
+   "block": "telescope",
+   "state": "facing=east,half=upper",
+   "count": 112,
+   "sha1": "92b7a78ba09a16688fb9ba96bf1f936cd201a3a6"
+  },
+  {
+   "block": "telescope",
+   "state": "facing=north,half=upper",
+   "count": 112,
+   "sha1": "33b20e67b09a8e0af61b2cb509c2247179edf8e6"
+  },
+  {
+   "block": "telescope",
+   "state": "facing=south,half=upper",
+   "count": 112,
+   "sha1": "0186b3bd873730af1a95af5c375e05cc39e6d76b"
+  },
+  {
+   "block": "tent",
+   "state": "column=0,facing=south,layer=1,row=0",
+   "count": 60,
+   "sha1": "ff0ba3719fb57fbbd8f0d1cecd5da1e3657cca74"
+  },
+  {
+   "block": "tent",
+   "state": "column=2,facing=north,layer=1,row=2",
+   "count": 60,
+   "sha1": "e05db4754fa613f859cd50f1cc898ad44d3e9158"
+  },
+  {
+   "block": "tent",
+   "state": "column=1,facing=west,layer=0,row=0",
+   "count": 60,
+   "sha1": "37b03b16d6cbacf72e7951e2879f3508b43f0ad7"
+  },
+  {
+   "block": "tent",
+   "state": "column=0,facing=east,layer=1,row=2",
+   "count": 60,
+   "sha1": "9c5405d6eacd28ab3dc19a459c84e856c7ed50bb"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=3,column=0,facing=north,flipped=true,layer=2,row=1",
+   "count": 12,
+   "sha1": "1c2db9a5e58df3b3385e6f045c666f620066a340"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=1,column=0,facing=east,flipped=true,layer=1,row=1",
+   "count": 12,
+   "sha1": "6033affc6fc69e3b0f0e560ede915263133adeff"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=1,column=2,facing=north,flipped=false,layer=1,row=2",
+   "count": 12,
+   "sha1": "3e2fcee8b79293a09a963a4879d3b384e62bfed2"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=2,column=1,facing=south,flipped=true,layer=1,row=1",
+   "count": 12,
+   "sha1": "f93ebc7d49e4e1e9bd8cfbc2bd945b1b24643286"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=0,column=1,facing=south,flipped=true,layer=1,row=2",
+   "count": 12,
+   "sha1": "f93ebc7d49e4e1e9bd8cfbc2bd945b1b24643286"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=3,column=0,facing=south,flipped=true,layer=2,row=2",
+   "count": 12,
+   "sha1": "f93ebc7d49e4e1e9bd8cfbc2bd945b1b24643286"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=3,column=1,facing=north,flipped=false,layer=2,row=2",
+   "count": 12,
+   "sha1": "3e2fcee8b79293a09a963a4879d3b384e62bfed2"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=3,column=0,facing=south,flipped=false,layer=0,row=0",
+   "count": 12,
+   "sha1": "cdc513fbb57222603e4836464cc10500ae006c1c"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=0,column=1,facing=east,flipped=false,layer=1,row=2",
+   "count": 12,
+   "sha1": "a6a7c368caac63d73f022d26cafbf926e98f362b"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=1,column=1,facing=west,flipped=false,layer=2,row=1",
+   "count": 12,
+   "sha1": "0a2d1eac440901b1fb8efad3a7b43cab7b963a94"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=2,column=1,facing=north,flipped=false,layer=0,row=1",
+   "count": 12,
+   "sha1": "3e2fcee8b79293a09a963a4879d3b384e62bfed2"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=2,column=1,facing=north,flipped=true,layer=0,row=2",
+   "count": 12,
+   "sha1": "1c2db9a5e58df3b3385e6f045c666f620066a340"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=0,column=2,facing=north,flipped=false,layer=2,row=0",
+   "count": 12,
+   "sha1": "3e2fcee8b79293a09a963a4879d3b384e62bfed2"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=2,column=2,facing=east,flipped=false,layer=2,row=0",
+   "count": 12,
+   "sha1": "a6a7c368caac63d73f022d26cafbf926e98f362b"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=3,column=2,facing=east,flipped=false,layer=2,row=2",
+   "count": 12,
+   "sha1": "a6a7c368caac63d73f022d26cafbf926e98f362b"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=1,column=1,facing=east,flipped=false,layer=1,row=1",
+   "count": 12,
+   "sha1": "a6a7c368caac63d73f022d26cafbf926e98f362b"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=1,column=2,facing=south,flipped=true,layer=1,row=2",
+   "count": 12,
+   "sha1": "f93ebc7d49e4e1e9bd8cfbc2bd945b1b24643286"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=3,column=1,facing=west,flipped=false,layer=0,row=0",
+   "count": 12,
+   "sha1": "0a2d1eac440901b1fb8efad3a7b43cab7b963a94"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=1,column=0,facing=south,flipped=false,layer=0,row=0",
+   "count": 12,
+   "sha1": "cdc513fbb57222603e4836464cc10500ae006c1c"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=2,column=2,facing=west,flipped=false,layer=0,row=0",
+   "count": 12,
+   "sha1": "0a2d1eac440901b1fb8efad3a7b43cab7b963a94"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=0,column=1,facing=south,flipped=false,layer=1,row=2",
+   "count": 12,
+   "sha1": "cdc513fbb57222603e4836464cc10500ae006c1c"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=2,column=0,facing=east,flipped=true,layer=0,row=0",
+   "count": 12,
+   "sha1": "6033affc6fc69e3b0f0e560ede915263133adeff"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=0,column=2,facing=west,flipped=true,layer=1,row=1",
+   "count": 12,
+   "sha1": "8b4049f00a87f54de51d46ef163a7a68610ee248"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=1,column=1,facing=north,flipped=true,layer=0,row=0",
+   "count": 12,
+   "sha1": "1c2db9a5e58df3b3385e6f045c666f620066a340"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=2,column=1,facing=south,flipped=false,layer=0,row=1",
+   "count": 12,
+   "sha1": "cdc513fbb57222603e4836464cc10500ae006c1c"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=0,column=2,facing=west,flipped=false,layer=2,row=0",
+   "count": 12,
+   "sha1": "0a2d1eac440901b1fb8efad3a7b43cab7b963a94"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=3,column=1,facing=west,flipped=true,layer=0,row=2",
+   "count": 12,
+   "sha1": "8b4049f00a87f54de51d46ef163a7a68610ee248"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=2,column=1,facing=west,flipped=true,layer=0,row=2",
+   "count": 12,
+   "sha1": "8b4049f00a87f54de51d46ef163a7a68610ee248"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=0,column=2,facing=north,flipped=true,layer=0,row=0",
+   "count": 12,
+   "sha1": "1c2db9a5e58df3b3385e6f045c666f620066a340"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=0,column=0,facing=east,flipped=true,layer=2,row=0",
+   "count": 12,
+   "sha1": "6033affc6fc69e3b0f0e560ede915263133adeff"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=1,column=0,facing=west,flipped=true,layer=1,row=2",
+   "count": 12,
+   "sha1": "8b4049f00a87f54de51d46ef163a7a68610ee248"
+  },
+  {
+   "block": "wall_painting",
+   "state": "artwork=3,column=1,facing=east,flipped=true,layer=1,row=0",
+   "count": 12,
+   "sha1": "6033affc6fc69e3b0f0e560ede915263133adeff"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=south,variant=1",
+   "count": 12,
+   "sha1": "b04b94a207bcfdfa3c24a699a8e295ac92c15f95"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=north,variant=1",
+   "count": 12,
+   "sha1": "1625fb00c22f93fc4001a689c96d7ba7220f594d"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=west,variant=0",
+   "count": 12,
+   "sha1": "424a68de2426721eaf7484928ec7925d1e480692"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=west,variant=2",
+   "count": 12,
+   "sha1": "424a68de2426721eaf7484928ec7925d1e480692"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=north,variant=0",
+   "count": 12,
+   "sha1": "1625fb00c22f93fc4001a689c96d7ba7220f594d"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=south,variant=0",
+   "count": 12,
+   "sha1": "b04b94a207bcfdfa3c24a699a8e295ac92c15f95"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=east,variant=0",
+   "count": 12,
+   "sha1": "b76d02e849cc1a3544851ca6da8cd4fe51809754"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=south,variant=2",
+   "count": 12,
+   "sha1": "b04b94a207bcfdfa3c24a699a8e295ac92c15f95"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=east,variant=1",
+   "count": 12,
+   "sha1": "b76d02e849cc1a3544851ca6da8cd4fe51809754"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=north,variant=2",
+   "count": 12,
+   "sha1": "1625fb00c22f93fc4001a689c96d7ba7220f594d"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=east,variant=2",
+   "count": 12,
+   "sha1": "b76d02e849cc1a3544851ca6da8cd4fe51809754"
+  },
+  {
+   "block": "wall_portrait",
+   "state": "facing=west,variant=1",
+   "count": 12,
+   "sha1": "424a68de2426721eaf7484928ec7925d1e480692"
+  },
+  {
+   "block": "wall_rack",
+   "state": "facing=east",
+   "count": 38,
+   "sha1": "a29ae58721ea932bd9cf55020acb9bace515afb2"
+  },
+  {
+   "block": "wall_rack",
+   "state": "facing=south",
+   "count": 38,
+   "sha1": "873af67f4d38d72ca354aa660c6a2bd4ab4cefd3"
+  },
+  {
+   "block": "wall_rack",
+   "state": "facing=west",
+   "count": 38,
+   "sha1": "48c8ae58eaf7b953279f9b8096718003740c18c2"
+  },
+  {
+   "block": "wall_rack",
+   "state": "facing=north",
+   "count": 38,
+   "sha1": "f6dfe914f638e4c8c93927d862d3e4aeb2cf7ded"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=south,layer=1,open=false,row=0",
+   "count": 6,
+   "sha1": "c686b5e0657fff333284fabef6bc13604e7a4207"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=east,layer=1,open=true,row=0",
+   "count": 11,
+   "sha1": "5f88757473161a658b9b6cbfac794db0a034ceec"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=east,layer=0,open=true,row=2",
+   "count": 30,
+   "sha1": "e299d8e44b89a7d86af3f549f581eb97ee35a8f6"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=west,layer=2,open=false,row=1",
+   "count": 12,
+   "sha1": "536172d1790894df941913ac2b4ade2dad4778cc"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=west,layer=0,open=false,row=0",
+   "count": 30,
+   "sha1": "f15a4dc22a5a8da2b7b8c62698bbab67a4cf0a1e"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=east,layer=2,open=false,row=2",
+   "count": 12,
+   "sha1": "a7c68d4e195294eb1f73e3d13f4e3007b055c995"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=south,layer=0,open=false,row=1",
+   "count": 30,
+   "sha1": "7742e181723386781ae85963e8523930ecbbd3a6"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=north,layer=0,open=true,row=1",
+   "count": 30,
+   "sha1": "66e23115da9f48cab6df11d9d4494a42ea11a06d"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=south,layer=2,open=true,row=2",
+   "count": 12,
+   "sha1": "3f7fc0025f3644e8ad9541a11942814818e612ab"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=west,layer=0,open=true,row=0",
+   "count": 12,
+   "sha1": "a2c7861d261b41968cd3a5bd07b2d816777b3182"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=east,layer=1,open=true,row=1",
+   "count": 6,
+   "sha1": "4abb1770dcf22e707c1dd8c25ff326994de659b8"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=east,layer=0,open=false,row=0",
+   "count": 30,
+   "sha1": "b63c9edc36652055710a780d49a1d63e6627e9a4"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=north,layer=2,open=true,row=1",
+   "count": 12,
+   "sha1": "4dcfaeb7a7197c7a171b2b32d137eec4ba541e45"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=east,layer=0,open=true,row=2",
+   "count": 12,
+   "sha1": "e2817c6ac9097faa0379105f407eaecb9658bd69"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=north,layer=1,open=true,row=0",
+   "count": 11,
+   "sha1": "a45ba63aac7e17e67fb80f3f583330cf26e5cbe0"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=west,layer=0,open=true,row=1",
+   "count": 30,
+   "sha1": "910f2232d8d8e11d1630cfd9542d4fee4879d469"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=east,layer=1,open=false,row=1",
+   "count": 11,
+   "sha1": "e068829eccf1b25d3436ead2903a9c8359d97fcc"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=north,layer=1,open=false,row=2",
+   "count": 11,
+   "sha1": "76e165efe34183fe0f293c727780834aa404fe0d"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=west,layer=0,open=false,row=1",
+   "count": 12,
+   "sha1": "a2c7861d261b41968cd3a5bd07b2d816777b3182"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=west,layer=1,open=true,row=0",
+   "count": 11,
+   "sha1": "f5fc438affb597d29fb2cbb2ce96840c554db2e3"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=south,layer=2,open=false,row=1",
+   "count": 12,
+   "sha1": "3f7fc0025f3644e8ad9541a11942814818e612ab"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=west,layer=1,open=false,row=1",
+   "count": 11,
+   "sha1": "498f41e78d470acb427f3811ca2a52ae607450e8"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=north,layer=1,open=true,row=1",
+   "count": 6,
+   "sha1": "b892c0259309e067ff3091b391d3c09370b8383b"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=south,layer=0,open=true,row=2",
+   "count": 12,
+   "sha1": "bd4b25e4dc49251650432ed8006daf735502c6e2"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=west,layer=1,open=false,row=1",
+   "count": 6,
+   "sha1": "393cfe10c40ac05d30726cca13d5dcc9991d5e1b"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=south,layer=0,open=true,row=2",
+   "count": 30,
+   "sha1": "14e311d49673882b47b4a9936e1f9e1be499e3c6"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=south,layer=1,open=true,row=0",
+   "count": 11,
+   "sha1": "6ea72c582ade62044663376b5ea06cf01f1f517b"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=south,layer=1,open=true,row=0",
+   "count": 6,
+   "sha1": "75255bbcc035f815e2395e8d2cef4d64f82ad86a"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=north,layer=0,open=false,row=2",
+   "count": 12,
+   "sha1": "ae850a23dd51e5b9a850a1aa1168cf0bf5a91311"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=east,layer=2,open=true,row=0",
+   "count": 12,
+   "sha1": "a7c68d4e195294eb1f73e3d13f4e3007b055c995"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=north,layer=1,open=false,row=2",
+   "count": 6,
+   "sha1": "f2a4653ada197d1e40a29bf30440f0d3be4d6cb8"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=north,layer=0,open=false,row=2",
+   "count": 30,
+   "sha1": "33e9c470a29dc5326c19d4b9c1e7bbe77b9a97f5"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=north,layer=0,open=true,row=0",
+   "count": 12,
+   "sha1": "ae850a23dd51e5b9a850a1aa1168cf0bf5a91311"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=west,layer=2,open=true,row=1",
+   "count": 12,
+   "sha1": "536172d1790894df941913ac2b4ade2dad4778cc"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=south,layer=1,open=false,row=2",
+   "count": 11,
+   "sha1": "466fa3fe5a47ea8e9f06baf17ea0325090d2becd"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=1,facing=north,layer=2,open=false,row=1",
+   "count": 12,
+   "sha1": "4dcfaeb7a7197c7a171b2b32d137eec4ba541e45"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=west,layer=1,open=true,row=1",
+   "count": 6,
+   "sha1": "0e585c5985b4cc8d05af5019aa67fc6dea619d1c"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=east,layer=0,open=false,row=1",
+   "count": 12,
+   "sha1": "e2817c6ac9097faa0379105f407eaecb9658bd69"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=east,layer=1,open=false,row=0",
+   "count": 6,
+   "sha1": "234c271ad2df6f2bc3fc37345c8be6d1f8595074"
+  },
+  {
+   "block": "wardrobe",
+   "state": "column=0,facing=south,layer=0,open=false,row=1",
+   "count": 12,
+   "sha1": "bd4b25e4dc49251650432ed8006daf735502c6e2"
+  },
+  {
+   "block": "water_barrel",
+   "state": "amount=4,facing=north,lid=true",
+   "count": 47,
+   "sha1": "94186cb07e9545897367a1f9405e112c94969743"
+  },
+  {
+   "block": "water_barrel",
+   "state": "amount=1,facing=south,lid=false",
+   "count": 29,
+   "sha1": "e7cc6b2d9e95a79c69a6f64319e0fa336a223391"
+  },
+  {
+   "block": "water_barrel",
+   "state": "amount=4,facing=south,lid=true",
+   "count": 47,
+   "sha1": "77e8e48247b89be7b3b1dab669c20f07a986b00b"
+  },
+  {
+   "block": "water_barrel",
+   "state": "amount=4,facing=west,lid=true",
+   "count": 47,
+   "sha1": "e0fd122835a7d090840a8dfe94fc85bb45af574d"
+  },
+  {
+   "block": "water_barrel",
+   "state": "amount=1,facing=east,lid=false",
+   "count": 29,
+   "sha1": "11abb6767210be7aa1882dd9876d4d9435512153"
+  },
+  {
+   "block": "water_barrel",
+   "state": "amount=4,facing=north,lid=false",
+   "count": 29,
+   "sha1": "5312e645f41e371c140a802a2198bcdd7d3dd9e3"
+  },
+  {
+   "block": "water_barrel",
+   "state": "amount=0,facing=west,lid=false",
+   "count": 29,
+   "sha1": "d6be56424df3dac51425e4c6bac0e1d5d0cf466a"
+  },
+  {
+   "block": "water_barrel",
+   "state": "amount=3,facing=east,lid=true",
+   "count": 47,
+   "sha1": "b345d372274fd3b985e4a645419857191d994bb0"
+  },
+  {
+   "block": "water_wheel",
+   "state": "facing=east,layer=2,pos=0",
+   "count": 306,
+   "sha1": "8471bf57d38e3c577b873f0f22f3cdf85122c2d3"
+  },
+  {
+   "block": "weather_vane",
+   "state": "facing=east,layer=0",
+   "count": 134,
+   "sha1": "b963d75cf017b546c4af7ae01690a778af5f6e35"
+  },
+  {
+   "block": "weather_vane",
+   "state": "facing=north,layer=1",
+   "count": 134,
+   "sha1": "8aa581c3ce4e95c9591ed5d84cf3ff062c719f35"
+  },
+  {
+   "block": "weather_vane",
+   "state": "facing=south,layer=0",
+   "count": 134,
+   "sha1": "24ddadf4caf77e10b3b0bd813b11dc39092b3cd2"
+  },
+  {
+   "block": "weather_vane",
+   "state": "facing=west,layer=1",
+   "count": 134,
+   "sha1": "a98e69dd85c8e39a032534147699f2d8f8d16485"
+  },
+  {
+   "block": "wheat_bundle",
+   "state": "facing=south,layer=1",
+   "count": 52,
+   "sha1": "82a4a53241167c5a054168fe584e6b6d8f6fb43f"
+  },
+  {
+   "block": "wheat_bundle",
+   "state": "facing=north,layer=0",
+   "count": 52,
+   "sha1": "fdea61b65bad6a75617d7b40cd3dfd7e77eed913"
+  },
+  {
+   "block": "wheat_bundle",
+   "state": "facing=west,layer=1",
+   "count": 52,
+   "sha1": "2fe656421ba8da3e256c3be55c00a8cec903f588"
+  },
+  {
+   "block": "wheat_bundle",
+   "state": "facing=east,layer=1",
+   "count": 52,
+   "sha1": "95e76c02529423e0bac788d35a038fea7bfd5bc5"
+  },
+  {
+   "block": "wishing_well",
+   "state": "facing=west,filled=true,layer=0,part=center",
+   "count": 122,
+   "sha1": "0fd24ef381bee291618a4ac62d696be01ea3a456"
+  },
+  {
+   "block": "wishing_well",
+   "state": "facing=east,filled=true,layer=0,part=center",
+   "count": 122,
+   "sha1": "2586c6fc1bad44df46797fa88f6c48ca6f67f54c"
+  },
+  {
+   "block": "wishing_well",
+   "state": "facing=south,filled=false,layer=0,part=center",
+   "count": 122,
+   "sha1": "377bd8552f69fb29758201328cf487cbe3d11bcf"
+  },
+  {
+   "block": "wishing_well",
+   "state": "facing=north,filled=true,layer=0,part=center",
+   "count": 122,
+   "sha1": "2cbddc0ed9abd527aee4095c7405388c71518a1d"
+  },
+  {
+   "block": "wooden_pillar",
+   "state": "axis=z",
+   "count": 6,
+   "sha1": "e174a1840f23fb0643d0608bfe49b0413997c817"
+  },
+  {
+   "block": "wooden_pillar",
+   "state": "axis=y",
+   "count": 6,
+   "sha1": "e174a1840f23fb0643d0608bfe49b0413997c817"
+  },
+  {
+   "block": "wooden_pillar",
+   "state": "axis=x",
+   "count": 6,
+   "sha1": "e174a1840f23fb0643d0608bfe49b0413997c817"
+  },
+  {
+   "block": "wooden_stool",
+   "state": "facing=west",
+   "count": 42,
+   "sha1": "12e41c11a9e274cd286f86bee6220f6c7ff4104c"
+  },
+  {
+   "block": "wooden_stool",
+   "state": "facing=east",
+   "count": 42,
+   "sha1": "43feb1376994d822aa408a59fa2f5f98b9cc19e6"
+  },
+  {
+   "block": "wooden_stool",
+   "state": "facing=south",
+   "count": 42,
+   "sha1": "b5e447b425c8151de88227f67c502fe0136fb47b"
+  },
+  {
+   "block": "wooden_stool",
+   "state": "facing=north",
+   "count": 42,
+   "sha1": "52120c75dfe3987aff0734a5bb65d2b9e4827bb5"
+  }
+ ]
+}

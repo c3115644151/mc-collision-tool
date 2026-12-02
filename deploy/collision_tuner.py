@@ -224,9 +224,21 @@ def shipped_cells(name: str, state: str | None = None) -> dict[str, list] | None
     shape = shipped_shapes().get(name)
     if not shape:
         return None
-    variant = (shape.get("variants") or {}).get(normalise_state(state)) if state else None
-    if variant:
-        # A variant the game itself distinguishes: the answer for this state, not the default one.
+    variants = shape.get("variants") or {}
+    key = normalise_state(state) if state else ""
+    variant = variants.get(key) if key else None
+    if variant is None and key:
+        # A blockstate may leave a property out (its default is implied); the dump always writes
+        # every property. Match on the properties the studio actually names.
+        wanted = dict(part.split("=", 1) for part in key.split(",") if "=" in part)
+        for candidate, boxes in variants.items():
+            props = dict(part.split("=", 1) for part in candidate.split(",") if "=" in part)
+            if all(props.get(name) == value for name, value in wanted.items()):
+                variant = boxes
+                break
+    if variant is not None:
+        # A shape the game itself has for this state (empty means this state collides with nothing,
+        # which is a real answer for an open gate).
         return {"0,0,0": [list(box) for box in variant]}
     layers = shape.get("layers") or []
     if layers:
@@ -303,12 +315,22 @@ def uv_payload(name: str, threshold: float = 0.2) -> dict:
         try:
             report = uv_probe.probe(model_id, threshold)
         except Exception as error:  # a broken model must not take the inspector down
-            return {"name": name, "model": model_id, "error": str(error), "pale": [], "faces": []}
+            return {"name": name, "model": model_id, "error": str(error), "pale": [], "faces": [],
+                    "quirks": _quirks(name)}
         if report.get("faces"):
             report["name"] = name
+            report["quirks"] = _quirks(name)
             return report
     return {"name": name, "model": models[0] if models else None, "faces": [], "pale": [],
-            "note": "no model with packed textures"}
+            "quirks": _quirks(name), "note": "no model with packed textures"}
+
+
+def _quirks(name: str) -> dict:
+    """The special cases this model needs, or nothing. Never fatal: a report, not a verdict."""
+    try:
+        return block_mesh.model_quirks(name)
+    except Exception as error:
+        return {"error": str(error)}
 
 
 def state_entry(entry: dict, state: str | None) -> dict:
@@ -341,7 +363,156 @@ def _labelled_variants(name: str, placements: list) -> list[dict]:
     return [dict(row, item=_placement_item(placements, row.get("state") or "")) for row in rows]
 
 
+def resolve_state(name: str, state: str | None) -> str | None:
+    """A partial state ("composition=silver") names a look, not a full state.
+
+    The item that places a block usually pins one or two properties and lets the rest default.
+    The studio has to expand that to a real state before asking for a shape or a mesh, otherwise
+    every placement button looks like it does nothing.
+    """
+    if not state:
+        return state
+    known = variant_states(name)
+    if state in known or not known:
+        return state
+    wanted = {}
+    for part in state.split(","):
+        name_, _, value = part.partition("=")
+        if name_:
+            wanted[name_] = value
+    if not wanted:
+        return state
+    for candidate in known:
+        props = variant_props(candidate)
+        if all(props.get(key) == value for key, value in wanted.items()):
+            return candidate
+    return state
+
+
+
+# Properties that split one piece across two block positions, and where each value sits.
+# vanilla calls them half/part; a mod may add its own, and the rule is only used when the property
+# exists and both values are known.
+STACK_LEVELS = {"lower": 0, "bottom": 0, "base": 0, "single": 0,
+                "upper": 1, "top": 1}
+
+
+CELL_AXES = (("layer", "l"), ("column", "c"), ("row", "r"))
+
+
+def _state_string(props: dict) -> str:
+    return ",".join(f"{name}={props[name]}" for name in sorted(props))
+
+
+def cell_offset_of(key: str) -> list[int]:
+    layer, column, row = (int(part) for part in key.split(","))
+    return [column * 16, layer * 16, row * 16]
+
+
+def _cell_key(props: dict) -> str:
+    """Which block position a state names: layer/column/row, or half/part for stacked pieces."""
+    level = props.get("layer")
+    if level is None:
+        for prop, value in props.items():
+            if prop in ("half", "part") and value in STACK_LEVELS:
+                level = STACK_LEVELS[value]
+                break
+    column = props.get("column") or 0
+    row = props.get("row") or 0
+    try:
+        return f"{int(float(level))},{int(float(column))},{int(float(row))}"
+    except (TypeError, ValueError):
+        return "0,0,0"
+
+
+def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str, str]]:
+    """Every block position this piece covers, with the shape the game gives that position.
+
+    A multi-cell piece is not one shape: the ladder's lower half is one block and its upper half is
+    another, a wardrobe's storeys are three, a piano's columns are separate states. Each cell is owned
+    by the state that names it, so the studio can edit them one by one and save each under its own
+    state instead of pretending there is a single box.
+
+    Returns (cells, owners); boxes are in the cell's own 0..16 frame.
+    """
+    data = block_mesh.blockstate(name)
+    candidates: list[str] = []
+    for props, _value in data["variants"]:
+        candidates.append(_state_string(props))
+    for props, _apply in data["multipart"]:
+        picked = {key: (value if isinstance(value, str) else (value[0] if value else ""))
+                  for key, value in props.items()}
+        candidates.append(_state_string(picked))
+    cells: dict[str, list] = {}
+    owners: dict[str, str] = {}
+    current = variant_props(state) if state else {}
+    cell_props = {"layer", "column", "row", "half", "part"}
+
+    def affinity(candidate: str) -> int:
+        """How well a candidate matches the state on show, ignoring the cell properties."""
+        props = variant_props(candidate)
+        return sum(1 for key, value in current.items()
+                   if key not in cell_props and props.get(key) == value)
+
+    for candidate in sorted(set(candidates), key=lambda c: (-affinity(c), c)):
+        props = variant_props(candidate)
+        key = _cell_key(props)
+        if key in owners:
+            continue
+        boxes_cells = shipped_cells(name, candidate)
+        boxes = [list(box) for group in (boxes_cells or {}).values() for box in group]
+        if not boxes:
+            continue
+        offset = cell_offset_of(key)
+        cells[key] = [[box[0] - offset[0], box[1] - offset[1], box[2] - offset[2],
+                      box[3] - offset[0], box[4] - offset[1], box[5] - offset[2]] for box in boxes]
+        owners[key] = candidate
+    if state:
+        key = _cell_key(variant_props(state))
+        if key not in owners:
+            live = shipped_cells(name, state)
+            boxes = [list(box) for group in (live or {}).values() for box in group]
+            if boxes:
+                cells[key] = boxes
+                owners[key] = state
+    return cells, owners
+
+def piece_overlay(name: str, state: str | None) -> list[dict]:
+    """The other block position this piece covers, with the hitbox the game gives it there.
+
+    A human ladder is one block with half=lower and another with half=upper, and the model drawn on
+    either one spans both. Showing only the selected state's boxes read as "the upper half has no
+    collision"; drawing the companion at its offset, read-only, is what the game looks like.
+    """
+    if not state:
+        return []
+    props = variant_props(state)
+    for prop, value in sorted(props.items()):
+        if value not in STACK_LEVELS:
+            continue
+        level = STACK_LEVELS[value]
+        companions: list[dict] = []
+        for other in variant_states(name):
+            other_props = variant_props(other)
+            other_value = other_props.get(prop)
+            if other_value == value or other_value not in STACK_LEVELS:
+                continue
+            # the companion is the same piece: everything else about the state must match
+            if any(other_props.get(key) != wanted for key, wanted in props.items() if key != prop):
+                continue
+            cells = shipped_cells(name, other)
+            boxes = [list(box) for group in (cells or {}).values() for box in group]
+            if not boxes:
+                continue
+            companions.append({"state": other, "prop": prop, "value": other_value,
+                               "offset": [0, (STACK_LEVELS[other_value] - level) * 16, 0],
+                               "boxes": boxes})
+        return companions
+    return []
+
+
 def block_payload(name: str, state: str | None = None) -> dict:
+    state = resolve_state(name, state)
     states = [s for s in variant_states(name) if variant_props(s).get("facing", "north") == "north"] \
         or variant_states(name)
     if state is None and states:
@@ -352,6 +523,8 @@ def block_payload(name: str, state: str | None = None) -> dict:
         entry_index = index_blocks().get(name) or {}
         shape = shipped_shapes().get(name) or {}
         cells, entry = apply_state(name, game, state)
+        piece, owners = piece_cells(name, state)
+        cells = piece or cells
         # 游戏自己有形状的方块也一样要报差异：覆盖是叠在游戏那份之上的，叠出不同就是"没落地"。
         game_diff = diff_game(cells, game, state)
         return {
@@ -364,6 +537,8 @@ def block_payload(name: str, state: str | None = None) -> dict:
             "placements": placements,
             "entityParts": entry_index.get("entity_parts") or "",
             "cells": cells,
+            "cellStates": owners,
+            "piece": piece_overlay(name, state),
             "default": {key: [list(b) for b in boxes] for key, boxes in game.items()},
             "overridden": sorted((entry.get("cells") or {}).keys()),
             "note": entry.get("note", ""),
@@ -391,6 +566,7 @@ def block_payload(name: str, state: str | None = None) -> dict:
         "placements": placements,
         "entityParts": (index_blocks().get(name) or {}).get("entity_parts") or "",
         "cells": cells,
+        "piece": piece_overlay(name, state),
         "default": {key: [list(b) for b in boxes] for key, boxes in artifact.get("cells", {}).items()},
         "overridden": sorted((entry.get("cells") or {}).keys()),
         "note": entry.get("note", ""),
@@ -463,7 +639,8 @@ def thumb_png(item_id: str) -> bytes | None:
     return data
 
 
-def mesh_payload(name: str, state: str | None = None) -> dict:
+def mesh_payload(name: str, state: str | None = None, assemble: bool = False) -> dict:
+    state = resolve_state(name, state)
     """The whole piece, assembled from every part the blockstate can show.
 
     One model file is not the block: a piano is six per-cell models, a bulletin board is
@@ -473,9 +650,9 @@ def mesh_payload(name: str, state: str | None = None) -> dict:
     """
     entry = index_blocks().get(name) or {}
     stamp = blockstate_stamp(name)
-    cached = _MESHES.get((name, state, stamp))
+    cached = _MESHES.get((name, state, assemble, stamp))
     if cached is None:
-        cached = build_block_mesh(name, state)
+        cached = build_block_mesh(name, state, assemble)
         if not cached.get("quads") and not cached.get("obj"):
             # A blockstate we cannot assemble (missing file, or an all-parent model chain): fall
             # back to the single model that does carry elements, and say so instead of failing.
@@ -492,8 +669,9 @@ def mesh_payload(name: str, state: str | None = None) -> dict:
                                 "artifact": artifact_path(name).is_file()}
                 return {"error": f"{name}: no model with its own elements"}
             cached = build_mesh(picked[0])
-        _MESHES[(name, state, stamp)] = cached
-    return {"name": name, "model": cached["model"], "state": state, "quads": cached["quads"],
+        _MESHES[(name, state, assemble, stamp)] = cached
+    return {"name": name, "model": cached["model"], "state": state, "assemble": assemble,
+            "quads": cached["quads"],
             "twoSided": cached.get("twoSided"),
             "parts": cached.get("parts"), "obj": bool(cached.get("obj")),
             "loader": cached.get("loader"),
@@ -564,7 +742,9 @@ def label_groups(name: str, groups: list[dict]) -> list[dict]:
     spec = block_spec(name)
 
     def readable(group: dict) -> str | None:
-        return variant_labels.label_for(group.get("states") or [group.get("state", "")], spec)
+        # block_mesh 已经按「方块规则 → 通用措辞」命名过了，这里只补它没给出的（multipart 的伪状态等）。
+        return (variant_labels.label_for(group.get("states") or [group.get("state", "")], spec)
+                or group.get("label"))
 
     readable_labels = [readable(group) for group in groups]
     base = [label or variant_label(group.get("states") or [group.get("state", "")])
@@ -660,6 +840,7 @@ def blocks_payload() -> dict:
         grouped = shape_variants_for(name)
         placement = (entry.get("placements") or [])
         grouped = [{"label": g["label"], "state": g["state"], "count": g.get("count", 1),
+                    "looks": g.get("looks") or [],
                     "item": _placement_item(placement, g["state"])}
                    for g in grouped] if len(grouped) > 1 else []
         artifact_model = None
@@ -673,7 +854,8 @@ def blocks_payload() -> dict:
             "title": (entry.get("names") or {}).get("zh_cn") or (entry.get("names") or {}).get("en_us") or name,
             "names": entry.get("names") or {},
             "placements": entry.get("placements") or [],
-            "icon": bool(entry.get("icon_item")),
+            # 没有物品形态的方块（吊绳只有放置态）也要有缩略图：/api/thumb 会退回网格光栅化。
+    "icon": bool(entry.get("icon_item")) or bool(entry.get("solvable")),
             "cells": len(cells),
             "boxes": entry.get("boxes") or 0,
             "model": Path(entry["models"][0]).name if entry.get("models") else "",
@@ -951,7 +1133,8 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(200, data, "image/png")
             elif parsed.path == "/api/mesh":
                 name = (qs.get("name") or [""])[0]
-                payload = mesh_payload(name, (qs.get("state") or [""])[0] or None)
+                payload = mesh_payload(name, (qs.get("state") or [""])[0] or None,
+                               (qs.get("assemble") or [""])[0] in ("1", "true"))
                 if payload.get("error"):
                     self._json(payload, 404)
                 else:

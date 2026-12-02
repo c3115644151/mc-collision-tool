@@ -249,3 +249,20 @@ class VariantOverrideTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
+
+class PieceOverlayTests(unittest.TestCase):
+    """跨两格的东西：另一半的盒子按它自己的状态读出来，只读。"""
+
+    def test_ladder_shows_the_other_half(self):
+        lower = collision_tuner.piece_overlay("a_frame_ladder", "facing=north,half=lower")
+        self.assertEqual(len(lower), 1)
+        self.assertEqual(lower[0]["state"], "facing=north,half=upper")
+        self.assertEqual(lower[0]["offset"], [0, 16, 0])
+        self.assertTrue(lower[0]["boxes"])
+        upper = collision_tuner.piece_overlay("a_frame_ladder", "facing=north,half=upper")
+        self.assertEqual(upper[0]["offset"], [0, -16, 0])
+        self.assertNotEqual(len(upper[0]["boxes"]), 0)
+
+    def test_block_without_a_stack_prop_has_no_overlay(self):
+        self.assertEqual(collision_tuner.piece_overlay("arch", "facing=north,px=0,py=0"), [])
+

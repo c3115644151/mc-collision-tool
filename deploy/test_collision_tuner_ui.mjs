@@ -522,7 +522,8 @@ async function main() {
       await sleep(1500);
       const chips = await cdp.evaluate("Array.from(document.querySelectorAll('#insp [data-placement]')).map(b => b.textContent)");
       assert(chips.length === 3, '放置按钮应有三个（金币/银币/铜币）：' + JSON.stringify(chips));
-      const before = await cdp.evaluate("S.state");
+      const before = await cdp.evaluate("JSON.stringify([S.state, S.look])");
+      const boxesBefore = await cdp.evaluate("JSON.stringify(S.boxes)");
       await cdp.evaluate("document.querySelector('#insp [data-placement=\"composition=silver\"]').click()");
       // 切状态会重建检查器：固定 sleep 之后那一帧可能正好在重建中间，按钮还不存在。
       // 轮询到按钮出现再断言，测的是行为不是渲染时机。
@@ -531,9 +532,12 @@ async function main() {
         await sleep(200);
         on = await cdp.evaluate("(document.querySelector('#insp [data-placement=\"composition=silver\"]') || {}).className || ''");
       }
-      const after = await cdp.evaluate("S.state");
-      assert(after.includes('composition=silver'), '点“银币”没切到银币状态: ' + before + ' → ' + after);
-      assert(on.includes('primary'), '当前放置没有高亮: ' + on);
+      const after = await cdp.evaluate("String(S.look || S.state)");
+      const boxesAfter = await cdp.evaluate("JSON.stringify(S.boxes)");
+      assert(after.includes("composition=silver"), "点“银币”没切到银币外观: " + before + " → " + after);
+      // 外观是状态的一部分，不是纯贴图：硬币堆金/银层的形状本来就不同，盒子跟着状态走才是对的。
+      assert(boxesAfter && boxesAfter !== "[]", "银币这一格外貌没有盒子: " + boxesAfter);
+      assert(on.includes("primary"), "当前放置没有高亮: " + on);
       await cdp.evaluate("(function(){ S.q = ''; renderList(); })()");
       return '搜金币 → coin_pile · 3 个放置按钮 · ' + after.slice(0, 30);
     });
