@@ -36,7 +36,8 @@ def _deploy_collision():
 
 
 def cell_model(layer: int, column: int) -> Path:
-    return MODELS / f"piano_l{layer}_c{column}.json"
+    # 碰撞只关心几何：各木种的切片几何完全相同，取橡木一份即可。
+    return MODELS / f"piano_oak_l{layer}_c{column}.json"
 
 
 def boxes(layer: int, column: int):

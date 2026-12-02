@@ -954,8 +954,9 @@ def player_and_chain_checks():
     kb = rope.find("public void kill(ServerLevel level)")
     check(kb >= 0 and "discard" not in rope[kb:kb + 120] and "spawnAtLocation" not in rope[kb:kb + 120],
           "rope: kill() is a no-op so mob clearing cannot remove a tied cord")
-    check("return !holdsRope(player);" in pick,
-          "rope: the cord is targetable with any item except the rope itself")
+    check("return holdsToolFreeHand(player);" in pick
+          and "private static boolean holdsToolFreeHand(Player player)" in pick,
+          "rope: the cord takes the crosshair only for the empty hand and the lamp")
     lang_text = lang.read_text(encoding="utf-8")
     check("bridge_rope.no_lamp_targeted" in lang_text and "bridge_rope.lamp_removed" in lang_text,
           "rope: interaction feedback strings exist for aiming and removing")

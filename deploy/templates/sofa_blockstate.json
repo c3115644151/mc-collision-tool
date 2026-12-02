@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north,part=single": { "model": "pastoral_home:block/sofa_single" },
+    "facing=north,part=base": { "model": "pastoral_home:block/sofa_pair" },
+    "facing=north,part=base_second": { "model": "pastoral_home:block/sofa_pair" },
+    "facing=north,part=left_end": { "model": "pastoral_home:block/sofa_left_end" },
+    "facing=north,part=right_end": { "model": "pastoral_home:block/sofa_right_end" },
+    "facing=north,part=connector": { "model": "pastoral_home:block/sofa_connector" },
+    "facing=east,part=single": { "model": "pastoral_home:block/sofa_single", "y": 90 },
+    "facing=east,part=base": { "model": "pastoral_home:block/sofa_pair", "y": 90 },
+    "facing=east,part=base_second": { "model": "pastoral_home:block/sofa_pair", "y": 90 },
+    "facing=east,part=left_end": { "model": "pastoral_home:block/sofa_left_end", "y": 90 },
+    "facing=east,part=right_end": { "model": "pastoral_home:block/sofa_right_end", "y": 90 },
+    "facing=east,part=connector": { "model": "pastoral_home:block/sofa_connector", "y": 90 },
+    "facing=south,part=single": { "model": "pastoral_home:block/sofa_single", "y": 180 },
+    "facing=south,part=base": { "model": "pastoral_home:block/sofa_pair", "y": 180 },
+    "facing=south,part=base_second": { "model": "pastoral_home:block/sofa_pair", "y": 180 },
+    "facing=south,part=left_end": { "model": "pastoral_home:block/sofa_left_end", "y": 180 },
+    "facing=south,part=right_end": { "model": "pastoral_home:block/sofa_right_end", "y": 180 },
+    "facing=south,part=connector": { "model": "pastoral_home:block/sofa_connector", "y": 180 },
+    "facing=west,part=single": { "model": "pastoral_home:block/sofa_single", "y": 270 },
+    "facing=west,part=base": { "model": "pastoral_home:block/sofa_pair", "y": 270 },
+    "facing=west,part=base_second": { "model": "pastoral_home:block/sofa_pair", "y": 270 },
+    "facing=west,part=left_end": { "model": "pastoral_home:block/sofa_left_end", "y": 270 },
+    "facing=west,part=right_end": { "model": "pastoral_home:block/sofa_right_end", "y": 270 },
+    "facing=west,part=connector": { "model": "pastoral_home:block/sofa_connector", "y": 270 }
+  }
+}

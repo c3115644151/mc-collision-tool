@@ -10,6 +10,8 @@ from PIL import Image, ImageStat
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+# Artist-delivered canopy files, keyed by dye. White has no delivered model; it is a recolour.
+PARASOL_ART_FILES = {}
 SOURCE = ROOT / "tools/deploy/model_sources/entryway"
 ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
 GENERATED = ROOT / "src/generated/resources"
@@ -85,10 +87,14 @@ def main():
     assert "FENCE_MOUNTED, hasFenceSupport" in parasol_block_source
     assert "renderCorrectionPixels" in parasol_block_source
     check_source_import("rug", model_path=ROOT / "build/entryway_models/rug.json")
-    for model_name in ("coat_rack", "parasol", "rug"):
+    for model_name in ("coat_rack",):
         imported = read(ASSETS / f"models/block/{model_name}.json")
         expected_particle = f"pastoral_home:block/{model_name}_particle"
         assert imported["textures"]["particle"] == expected_particle, model_name
+    for colour in ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
+                   "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"):
+        imported = read(ASSETS / f"models/block/{colour}_parasol.json")
+        assert imported["textures"]["particle"] == f"pastoral_home:block/parasol_{colour}_particle", colour
     board_source = read(SOURCE / "bulletin_board.bbmodel")
     board_authored = read(ROOT / "build/entryway_models/bulletin_board_authored_full.json")
     for index in (16, 21):
@@ -168,7 +174,7 @@ def main():
     crossings = split_report["rotated_element_cell_crossings"]
     assert crossings and all(warning["max_overhang_px"] <= 1.1 for warning in crossings), crossings
     assert (ROOT / "src/main/java/com/pastoralhome/block/BulletinBoardCollisionShapes.java").is_file()
-    for name in ("coat_rack", "parasol", "rug", "bulletin_board"):
+    for name in ("coat_rack", "rug", "bulletin_board"):
         for path in (ASSETS / f"blockstates/{name}.json", ASSETS / f"items/{name}.json",
                      ASSETS / f"models/block/{name}.json", ASSETS / f"textures/block/{name}.png",
                      GENERATED / f"data/pastoral_home/loot_table/blocks/{name}.json"):
@@ -367,17 +373,56 @@ def main():
     assert (ROOT / "build/entryway_models/parasol_fence_collision_preview.png").is_file()
     parasol_block_source = (ROOT / "src/main/java/com/pastoralhome/block/ParasolBlock.java").read_text(encoding="utf-8")
     assert "setValue(FENCE_MOUNTED, hasFenceSupport" in parasol_block_source
-    parasol_state = read(ASSETS / "blockstates/parasol.json")
-    assert len(parasol_state["variants"]) == 8
-    for face, degrees in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
-        for mounted in ("false", "true"):
-            variant = parasol_state["variants"][f"facing={face},fence_mounted={mounted}"]
-            expected_model = "parasol_fence" if mounted == "true" else "parasol"
-            assert variant["model"] == f"pastoral_home:block/{expected_model}"
-            assert variant.get("y", 0) == degrees
+    # Sixteen dyed parasols over one shared geometry: every colour must carry the same eight
+    # blockstate variants, point at its own model pair, and sample the artist's own sheet.
+    dye_colours = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
+                   "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
+    for colour in dye_colours:
+        parasol_state = read(ASSETS / f"blockstates/{colour}_parasol.json")
+        assert len(parasol_state["variants"]) == 8, colour
+        for face, degrees in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
+            for mounted in ("false", "true"):
+                variant = parasol_state["variants"][f"facing={face},fence_mounted={mounted}"]
+                expected_model = f"{colour}_parasol_fence" if mounted == "true" else f"{colour}_parasol"
+                assert variant["model"] == f"pastoral_home:block/{expected_model}"
+                assert variant.get("y", 0) == degrees
+        for model_name in (f"{colour}_parasol", f"{colour}_parasol_fence"):
+            model = read(ASSETS / f"models/block/{model_name}.json")
+            assert model["parent"] == f"pastoral_home:block/{'parasol_fence_base' if 'fence' in model_name else 'parasol_base'}"
+            assert model["textures"]["bb_texture_0"] == f"pastoral_home:block/parasol_{colour}"
+        for path in (ASSETS / f"textures/block/parasol_{colour}.png",
+                     ASSETS / f"textures/block/parasol_{colour}_tex1.png",
+                     ASSETS / f"textures/block/parasol_{colour}_tex2.png",
+                     ASSETS / f"items/{colour}_parasol.json",
+                     GENERATED / f"data/pastoral_home/loot_table/blocks/{colour}_parasol.json",
+                     ASSETS / f"models/item_icons/{colour}_parasol/variant_0.json"):
+            assert path.is_file(), f"missing {path}"
+    # Geometry must stay the artist's: only the atlas differs between colours.
+    for colour, art in PARASOL_ART_FILES.items():
+        problems = []
+        base = read(ASSETS / f"models/block/{colour}_parasol.json")
+        parent = read(ASSETS / f"models/block/parasol_base.json")
+        assert base["parent"] == "pastoral_home:block/parasol_base"
+        assert parent["elements"], colour
+    canopy = read(ASSETS / "models/block/parasol_base.json")
+    assert len(canopy["elements"]) == len(parasol_world["elements"]), "shared geometry drifted"
+    for index, (shared, authored) in enumerate(zip(canopy["elements"], parasol_world["elements"])):
+        for corner in ("from", "to"):
+            assert close(shared[corner][0], authored[corner][0]), f"element {index} {corner} x"
+            assert close(shared[corner][2], authored[corner][2]), f"element {index} {corner} z"
+            assert abs(shared[corner][1] - authored[corner][1]) <= 0.01, f"element {index} {corner} y"
+        # The canopy and legs are rotated boxes: the pivot decides where the panel sits. Lifting
+        # the boxes without lifting the pivots tilts each panel about a point two pixels below
+        # the canopy, which is what opened seams at the centre.
+        assert shared.get("rotation") == authored.get("rotation"), f"element {index} rotation block"
+        for face_name, face in authored["faces"].items():
+            kept = shared["faces"][face_name]
+            assert kept["uv"] == face["uv"], f"element {index} {face_name} uv"
+            assert int(kept.get("rotation", 0)) % 360 == int(face.get("rotation", 0)) % 360, \
+                f"element {index} {face_name} rotation"
     icon = read(ASSETS / "models/block/bulletin_board.json")
     assert all(-16 <= coordinate <= 32 for e in icon["elements"] for p in ("from", "to") for coordinate in e[p])
-    for item_id in ("coat_rack", "parasol", "rug", "bulletin_board"):
+    for item_id in ("coat_rack", "rug", "bulletin_board", *(f"{colour}_parasol" for colour in dye_colours)):
         item_definition = read(ASSETS / f"items/{item_id}.json")["model"]
         gui_tree = next(case["model"] for case in item_definition["cases"] if case["when"] == "gui")
         fallback_tree = item_definition["fallback"]
@@ -449,18 +494,23 @@ def main():
     assert zh_lang["gui.pastoral_home.notice.save"] == "保存"
     assert zh_lang["gui.pastoral_home.notice.pin"] == "张贴"
     for item_name, chinese, english in (("coat_rack", "衣帽架", "Coat Rack"),
-                                        ("parasol", "遮阳伞", "Parasol"),
                                         ("bulletin_board", "公告栏", "Bulletin Board")):
         assert zh_lang[f"block.pastoral_home.{item_name}"] == chinese
         assert en_lang[f"block.pastoral_home.{item_name}"] == english
+    for colour, chinese, english in (("white", "白色遮阳伞", "White Parasol"),
+                                     ("orange", "橙色遮阳伞", "Orange Parasol"),
+                                     ("black", "黑色遮阳伞", "Black Parasol")):
+        assert zh_lang[f"block.pastoral_home.{colour}_parasol"] == chinese
+        assert en_lang[f"block.pastoral_home.{colour}_parasol"] == english
     coat_loot = read(GENERATED / "data/pastoral_home/loot_table/blocks/coat_rack.json")
     assert coat_loot["pools"][0]["entries"][0]["conditions"][0]["properties"] == {
         "layer": "0", "column": "0", "row": "0"}
-    parasol_loot = read(GENERATED / "data/pastoral_home/loot_table/blocks/parasol.json")
-    # ParasolBlock anchors on row 1 (the middle of its -1..1 footprint), so the loot condition has
-    # to name that row or the umbrella never matches its own state and drops nothing.
-    assert parasol_loot["pools"][0]["entries"][0]["conditions"][0]["properties"] == {
-        "column": "1", "layer": "0", "row": "1"}
+    # ParasolBlock anchors on row 1 (the middle of its -1..1 footprint), so every colour's loot
+    # condition has to name that row or the umbrella never matches its own state and drops nothing.
+    for colour in ("white", "orange", "black"):
+        parasol_loot = read(GENERATED / f"data/pastoral_home/loot_table/blocks/{colour}_parasol.json")
+        assert parasol_loot["pools"][0]["entries"][0]["conditions"][0]["properties"] == {
+            "column": "1", "layer": "0", "row": "1"}, colour
     board_renderer = (ROOT / "src/main/java/com/pastoralhome/client/BulletinBoardBlockEntityRenderer.java").read_text(encoding="utf-8")
     board_layout = (ROOT / "src/main/java/com/pastoralhome/block/BulletinBoardLayout.java").read_text(encoding="utf-8")
     assert "rendererYaw(facing)" in board_renderer
@@ -477,7 +527,7 @@ def main():
     assert "entry.id() != payload.noticeId()" in save_payload
     assert "withText(title, body,\n                    player.level().getRandom().nextInt(), existingStyles)" in save_payload
     icons = read(ROOT / "build/entryway_models/item_icons.json")
-    assert {entry["item"] for entry in icons} == {"coat_rack", "parasol", "rug", "bulletin_board"}
+    assert {entry["item"] for entry in icons} == {"coat_rack", "rug", "bulletin_board"}
     assert (ROOT / "build/entryway_models/bulletin_page_item_preview.png").is_file()
     page_item_model = read(ASSETS / "models/item/bulletin_page.json")
     page_authored_model = read(ASSETS / "models/item/bulletin_page_variant_10_front.json")

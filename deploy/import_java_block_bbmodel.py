@@ -85,6 +85,14 @@ def main() -> None:
         i: (args.texture_name if i == 0 else f"{texture_prefix}_tex{i}")
         for i in range(len(textures))
     }
+    # Blockbench lets each texture carry its own uv grid, independent of the project resolution:
+    # the parasol canopy is a 128 px sheet inside a 64-unit project, so its faces are authored on
+    # 0..128. Scaling every face by the project resolution halved that window and each canopy came
+    # out as four mismatched quadrants. Convert per texture, not per project.
+    uv_grid = {}
+    for index, texture in enumerate(textures):
+        uv_grid[index] = (float(texture.get("uv_width") or texture.get("width") or width),
+                          float(texture.get("uv_height") or texture.get("height") or height))
 
     model = {
         "parent": "minecraft:block/block",

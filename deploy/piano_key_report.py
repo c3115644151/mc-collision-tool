@@ -52,13 +52,13 @@ def main() -> int:
             check(abs(data[group][key] - value) < TOLERANCE, f"{group}.{key} does not match the brief")
 
     for kind in ("white", "black"):
-        path = MODELS / f"piano_{kind}_key_standalone.json"
+        path = MODELS / f"piano_{kind}_key_standalone_oak.json"
         check(path.is_file(), f"missing standalone {kind} key model")
         if not path.is_file():
             continue
         model = json.loads(path.read_text(encoding="utf-8"))
-        check(model["textures"]["bb_texture_0"] == "pastoral_home:block/piano_recolor",
-              f"{kind} key does not paint the artist sheet")
+        check(model["textures"]["bb_texture_0"] == "pastoral_home:block/piano_oak",
+              f"{kind} key does not paint its own sheet")
         check(len(model["elements"]) == 1, f"{kind} key model must be a single cuboid")
         element = model["elements"][0]
         width = data["white_face_width_px"] if kind == "white" else data["black_width_px"]
@@ -95,7 +95,7 @@ def main() -> int:
 
     for layer in range(2):
         for column in range(3):
-            model = json.loads((MODELS / f"piano_l{layer}_c{column}.json").read_text(encoding="utf-8"))
+            model = json.loads((MODELS / f"piano_oak_l{layer}_c{column}.json").read_text(encoding="utf-8"))
             self_named = {str(element.get("name", "")) for element in model["elements"]}
             check("piano_white_key" not in self_named and "piano_black_key" not in self_named,
                   f"piano_l{layer}_c{column} bakes dynamic keys")

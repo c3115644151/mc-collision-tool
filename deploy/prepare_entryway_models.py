@@ -762,18 +762,10 @@ def main():
     write(STAGE / "parasol_world_model.json", copy.deepcopy(parasol))
     parasol_fence = transform(parasol, y=-2.0)
     write(STAGE / "parasol_fence_world_model.json", copy.deepcopy(parasol_fence))
-    set_item_display(parasol, 0.18, 0.11)
-    write(block_models / "parasol.json", parasol)
-    write(block_models / "parasol_fence.json", parasol_fence)
-    parasol_variants = {}
-    for face, y in {"north": 0, "east": 90, "south": 180, "west": 270}.items():
-        for fence_mounted in (False, True):
-            model_id = "parasol_fence" if fence_mounted else "parasol"
-            parasol_variants[f"facing={face},fence_mounted={str(fence_mounted).lower()}"] = {
-                "model": f"pastoral_home:block/{model_id}", **({"y": y} if y else {})}
-    write(states / "parasol.json", {"variants": parasol_variants})
+    # Block models, blockstates and items for the parasol are written by
+    # tools/deploy/install_parasol_colors.py, one set per dye over shared geometry. This script
+    # only contributes the world geometry used for the collision shapes and previews.
     write_parasol_shape_helper(parasol)
-    write_item("parasol", "parasol")
 
     rug = import_model("rug")
     rug_original_base = copy.deepcopy(rug["elements"][0])
@@ -825,7 +817,11 @@ def main():
         # stage and derives one proxy per item id; do not pin it here or the pin is
         # silently overwritten by the full-tree icon pass.
         write(ASSETS / f"items/rug_surface_{mask:02x}.json", {"model": {
-            "type": "minecraft:model", "model": f"pastoral_home:block/{model_id}"}})
+            "type": "minecraft:select", "property": "minecraft:display_context",
+            "cases": [{"when": "gui", "model": {
+                "type": "minecraft:model",
+                "model": f"pastoral_home:item_icons/rug_surface_{mask:02x}/variant_0"}}],
+            "fallback": {"type": "minecraft:model", "model": f"pastoral_home:block/{model_id}"}}})
         key = ",".join(f"{face}={'true' if face in active else 'false'}" for face in ("north", "east", "south", "west"))
         variants[key] = {"model": f"pastoral_home:block/{model_id}"}
     write(block_models / "rug.json", copy.deepcopy(rug))
@@ -1026,7 +1022,7 @@ public final class RugSurfaceTemplates {
     ]})
 
     # Keep generated language resources in sync without rewriting unrelated entries.
-    names = {"en_us": {"coat_rack": "Coat Rack", "parasol": "Parasol", "rug": "Rug", "bulletin_board": "Bulletin Board",
+    names = {"en_us": {"coat_rack": "Coat Rack", "rug": "Rug", "bulletin_board": "Bulletin Board",
                         "item.pastoral_home.rug": "Rug", "entity.pastoral_home.rug_surface": "Rug Surface",
                         "bulletin_page": "Pinned Notice", "container.pastoral_home.bulletin_board": "Bulletin Board · Pinned Notices",
                         "gui.pastoral_home.notice.title": "A Note for the Board", "gui.pastoral_home.notice.heading": "Title",
@@ -1047,7 +1043,7 @@ public final class RugSurfaceTemplates {
                         "message.pastoral_home.rug.unsupported_surface": "A rug needs a full, level support surface.",
                         "tooltip.pastoral_home.bulletin_page.author": "Written by %s",
                         "tooltip.pastoral_home.bulletin_page.edit": "Right-click to reread or revise"},
-             "zh_cn": {"coat_rack": "衣帽架", "parasol": "遮阳伞", "rug": "地毯", "bulletin_board": "公告栏",
+             "zh_cn": {"coat_rack": "衣帽架", "rug": "地毯", "bulletin_board": "公告栏",
                         "item.pastoral_home.rug": "地毯", "entity.pastoral_home.rug_surface": "地毯",
                         "bulletin_page": "张贴公告", "container.pastoral_home.bulletin_board": "公告栏 · 张贴内容",
                         "gui.pastoral_home.notice.title": "写一张公告", "gui.pastoral_home.notice.heading": "标题",
@@ -1082,7 +1078,7 @@ public final class RugSurfaceTemplates {
     # the block itself. Hand-writing them here would let the two copies drift (parasol pointed at
     # row 0 while the block anchors on row 1, so it dropped nothing at all).
 
-    icon_items = "coat_rack,parasol,rug,bulletin_board"
+    icon_items = "coat_rack,rug,bulletin_board"
     subprocess.run([sys.executable, str(ROOT / "tools/deploy/normalize_item_icons.py"),
                     "--apply", "--items", icon_items,
                     "--report", str(STAGE / "item_icon_normalization_report.json")], check=True)
@@ -1101,12 +1097,14 @@ public final class RugSurfaceTemplates {
     # parasol_fence is a real blockstate variant (the fence-mounted pose), so it needs its own
     # preview. It reuses the ground pose's cell shapes on purpose: the mounted model is the same
     # geometry shifted two pixels, so ParasolBlock derives one shape table for both.
-    for model_id, report_id in (("coat_rack", "coat_rack"), ("parasol", "parasol"),
-                                ("parasol_fence", "parasol")):
+    for model, report_id, preview in (
+            (block_models / "coat_rack.json", "coat_rack", "coat_rack"),
+            (STAGE / "parasol_world_model.json", "parasol", "parasol"),
+            (STAGE / "parasol_fence_world_model.json", "parasol", "parasol_fence")):
         subprocess.run([sys.executable, str(ROOT / "tools/deploy/preview_multiblock_collision.py"),
-                        "--model", str(block_models / f"{model_id}.json"),
+                        "--model", str(model),
                         "--report", str(STAGE / f"{report_id}_cell_shapes.json"),
-                        "--output", str(STAGE / f"{model_id}_collision_preview.png")], check=True)
+                        "--output", str(STAGE / f"{preview}_collision_preview.png")], check=True)
     subprocess.run([sys.executable, str(ROOT / "tools/deploy/preview_bulletin_notice_screen.py")], check=True)
     subprocess.run([sys.executable, str(ROOT / "tools/deploy/preview_bulletin_posted_pages.py")], check=True)
     subprocess.run([sys.executable, str(ROOT / "tools/deploy/preview_bulletin_page_variants.py")], check=True)

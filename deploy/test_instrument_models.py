@@ -27,7 +27,8 @@ PIANO_LAYERS = 2
 PIANO_COLUMNS = 3
 FACE_ANGLES = {"north": 0, "east": 90, "south": 180, "west": 270}
 # The wood axis multiplies the multipart by one entry set per species (prepare_piano_models.py).
-PIANO_WOODS = ("spruce", "oak", "birch", "dark_oak", "acacia", "cherry")
+PIANO_WOODS = ("spruce", "oak", "birch", "dark_oak", "acacia", "cherry",
+               "jungle", "mangrove", "crimson", "warped", "pale_oak", "bamboo")
 
 
 def read(path: Path):
@@ -60,19 +61,22 @@ class InstrumentAssetTests(unittest.TestCase):
                         model = read(model_file(entry['apply']['model']))
                         self.assertTrue(model["elements"], (wood, when))
                         textures = set(model["textures"].values())
-                        self.assertIn(f"pastoral_home:block/piano_recolor_{wood}", textures,
+                        self.assertIn(f"pastoral_home:block/piano_{wood}", textures,
                                       (wood, when))
 
     def test_piano_cell_models_carry_their_own_fragments(self):
-        models = sorted((ASSETS / "models/block").glob("piano_l*_c*.json"))
-        self.assertEqual(len(models), PIANO_LAYERS * PIANO_COLUMNS)
-        signatures = set()
+        # 每木种一套切片模型，各自采样自己的画稿图集；中性模型不再出厂。
+        models = sorted((ASSETS / "models/block").glob("piano_*_l*_c*.json"))
+        self.assertEqual(len(models), PIANO_LAYERS * PIANO_COLUMNS * len(PIANO_WOODS))
+        per_wood = {}
         for path in models:
             model = read(path)
+            wood = next((name for name in PIANO_WOODS if path.name.startswith(f"piano_{name}_")), None)
+            self.assertIsNotNone(wood, path.name)
             self.assertTrue(model["elements"], path.name)
             textures = set(model["textures"].values())
-            self.assertIn("pastoral_home:block/piano_recolor_particle", textures, path.name)
-            self.assertIn("pastoral_home:block/piano_recolor", textures, path.name)
+            self.assertIn(f"pastoral_home:block/piano_particle_{wood}", textures, path.name)
+            self.assertIn(f"pastoral_home:block/piano_{wood}", textures, path.name)
             names = {str(element.get("name", "")) for element in model["elements"]}
             self.assertFalse(any(name in ("piano_white_key", "piano_black_key") for name in names),
                              f"{path.name} must not bake dynamic keys into the block model")
@@ -91,11 +95,12 @@ class InstrumentAssetTests(unittest.TestCase):
                 self.assertAlmostEqual(element["from"][1], 13.6, delta=1e-6, msg=path.name)
                 self.assertAlmostEqual(element["to"][1], 16.0, delta=1e-6, msg=path.name)
                 self.assertAlmostEqual(element["from"][2], 5.7, delta=1e-6, msg=path.name)
-            signatures.add(json.dumps(model["elements"], sort_keys=True))
-        self.assertEqual(len(signatures), len(models), "each cell must hold a distinct fragment set")
+            per_wood.setdefault(wood, set()).add(json.dumps(model["elements"], sort_keys=True))
+        self.assertEqual({len(v) for v in per_wood.values()}, {PIANO_LAYERS * PIANO_COLUMNS},
+                         "each cell must hold a distinct fragment set")
 
         for kind in ("white", "black"):
-            model = read(ASSETS / f"models/block/piano_{kind}_key_standalone.json")
+            model = read(ASSETS / f"models/block/piano_{kind}_key_standalone_oak.json")
             self.assertEqual(len(model["elements"]), 1, kind)
             element = model["elements"][0]
             self.assertEqual(element["name"], f"piano_{kind}_key", kind)
@@ -107,8 +112,8 @@ class InstrumentAssetTests(unittest.TestCase):
             faces = element["faces"]
             self.assertEqual(faces["north"]["texture"], "#bb_texture_0", msg=kind)
             self.assertEqual(set(model["textures"].values()),
-                             {"pastoral_home:block/piano_recolor",
-                              "pastoral_home:block/piano_recolor_particle"}, msg=kind)
+                             {"pastoral_home:block/piano_oak",
+                              "pastoral_home:block/piano_particle_oak"}, msg=kind)
 
     def test_piano_is_centred_on_the_middle_cell(self):
         # The shell is 43px wide inside a 48px footprint. Flush against x = 0 all 5 leftover pixels
@@ -117,7 +122,7 @@ class InstrumentAssetTests(unittest.TestCase):
         def span(column):
             lows, highs = [], []
             for layer in range(PIANO_LAYERS):
-                model = read(ASSETS / f"models/block/piano_l{layer}_c{column}.json")
+                model = read(ASSETS / f"models/block/piano_oak_l{layer}_c{column}.json")
                 lows.append(min(element["from"][0] for element in model["elements"]))
                 highs.append(max(element["to"][0] for element in model["elements"]))
             return min(lows), max(highs)
@@ -312,6 +317,8 @@ class InstrumentAssetTests(unittest.TestCase):
         values = set(read(AXE_TAG)["values"])
         for wood in PIANO_WOODS:
             self.assertIn(f"pastoral_home:{wood}_piano", values)
+        # 竹的拼接桌尚无画稿，未注册；其余 11 个木种都要在斧头标签里。
+        for wood in PIANO_WOODS:
             self.assertIn(f"pastoral_home:{wood}_seamless_table", values)
         self.assertIn("pastoral_home:scroll", values)
         self.assertIn("pastoral_home:record_player", values)

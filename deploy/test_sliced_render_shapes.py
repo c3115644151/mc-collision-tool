@@ -86,8 +86,9 @@ class SlicedRenderShapeTests(unittest.TestCase):
         # ships as one neoforge:obj file drawn by the anchor cell.
         self.assertEqual(
             sorted(found),
-            ["acacia_piano", "birch_piano", "bulletin_board", "cherry_piano", "dark_oak_piano",
-             "oak_piano", "spruce_piano", "spruce_planter", "wardrobe"],
+            ["acacia_piano", "bamboo_piano", "birch_piano", "bulletin_board", "cherry_piano",
+             "crimson_piano", "dark_oak_piano", "jungle_piano", "mangrove_piano", "oak_piano",
+             "pale_oak_piano", "spruce_piano", "spruce_planter", "wardrobe", "warped_piano"],
         )
 
     def test_every_sliced_block_draws_each_cell(self):

@@ -226,9 +226,39 @@ def write_wood_items(piece: dict, woods: tuple[str, ...]) -> list[Path]:
         stale.unlink()
     return written
 
+STANDALONE_STEMS = ("piano_white_key_standalone", "piano_black_key_standalone",
+                    "piano_soft_pedal_standalone", "piano_sustain_pedal_standalone")
+
+
+def clone_key_models(woods: tuple[str, ...]) -> list[Path]:
+    """每木种一份键/踏板网格：几何与 UV 照抄母版，只换图集引用。"""
+    written = []
+    for stem in STANDALONE_STEMS:
+        source = MODELS / f"{stem}.json"
+        if not source.is_file():
+            continue
+        neutral = json.loads(source.read_text(encoding="utf-8"))
+        for wood in woods:
+            clone = json.loads(json.dumps(neutral))
+            textures = clone.get("textures", {})
+            for key, value in list(textures.items()):
+                name = str(value)
+                if name.endswith("_particle"):
+                    name = name[: -len("_particle")] + f"_particle_{wood}"
+                else:
+                    name = f"{name}_{wood}"
+                textures[key] = name
+            path = MODELS / f"{stem}_{wood}.json"
+            path.write_text(json.dumps(clone, ensure_ascii=False, indent=2) + "\n",
+                            encoding="utf-8", newline="\n")
+            written.append(path)
+    return written
+
+
 def build_piece(name: str, bbmodel: Path | None = None, woods: tuple[str, ...] = WOODS):
     """Rebuild one piece's variants from its delivery. The only place that owns recolouring."""
     piece = PIECES[name]
+
     atlas = piece["atlas"]
     prefix = piece["model_prefix"]
     palettes = recolor.load_palettes()
@@ -301,6 +331,10 @@ def build_piece(name: str, bbmodel: Path | None = None, woods: tuple[str, ...] =
             "palette": [f"#{r:02X}{g:02X}{b:02X}" for r, g, b in (tuple(c) for c in evidence["mapped"])],
         }
 
+    # 颜色只有一条路：recolor.variant 把交付画稿的色档按序号换成 palettes.json 的原版色带。
+    # 钢琴的 11 个木种画稿已经由 install_piano_species 原样装好，这里只补竹。
+    if name == "piano":
+        written += clone_key_models(woods)
     blockstates = write_wood_blockstates(piece, woods)
     written += blockstates
     written += write_wood_items(piece, woods)

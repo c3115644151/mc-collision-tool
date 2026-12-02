@@ -199,6 +199,12 @@ def normalise_art() -> None:
             r, g, b, a = apx[x, y]
             if a and (r, g, b) == slot:
                 mpx[x, y] = (*slot, 255)
+    if not any(mpx[x, y][3] for y in range(mask.height) for x in range(mask.width)):
+        # 交付只有一张画稿（没有遮罩表）时，槽位改由元素尺寸判定：白键/黑键/书页/书面/铜件/木材。
+        # 这不是猜颜色，只是声明“这块像素属于哪一类”，颜色仍由 recolor_engine 从画稿取。
+        import recolor_engine
+        mask = recolor_engine.build_mask(data, atlas.width, atlas.height)
+        mpx = mask.load()
     mask.save(TEXTURES / "piano_recolor_mask.png")
     print(f"  mask -> {(TEXTURES / 'piano_recolor_mask.png').relative_to(ROOT)}")
 
@@ -577,9 +583,8 @@ def main() -> None:
     written.append(item_path)
     save(ASSETS / "blockstates/piano.json", piano_blockstates())
     written.append(ASSETS / "blockstates/piano.json")
-    # 木种变体只有一个归属者：recolor_pieces。这里只交出中性格与基色贴图，由它展开六种木。
-    _, variants = recolor_pieces.build_piece("piano", None, WOODS)
-    written += variants
+    # 木种变体不在这里展开：由 install_piano_species.py 逐套导入，入口见文件末尾。
+    written.append(MODELS / "piano_oak_l0_c0.json")
     # The item definition and the icon proxy belong to recolor_pieces: it writes one per wood
     # (<wood>_piano), and norm-icons turns each into its GUI proxy.
     save(BUILD / "piano_manifest.json", manifest)
@@ -592,3 +597,8 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    # 单套导入完成后，逐木种安装各自交付的画稿（独立进程，避免本模块被递归调用）。
+    if "--single" not in sys.argv[1:]:
+        subprocess.run([sys.executable, str(ROOT / "tools/deploy/install_piano_species.py")],
+                       cwd=str(ROOT), check=True)
+
