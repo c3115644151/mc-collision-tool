@@ -456,9 +456,42 @@ def facing_cell(props: dict) -> tuple[str, list[int]] | None:
 CELL_AXIS = {"layer": 1, "half": 1, "part": 1, "py": 1, "column": 0, "px": 0, "row": 2}
 
 
+def _variant_rotation(name: str, state) -> list | None:
+    """The blockstate rotation for the state on show (x/y degrees), as FaceBakery applies it."""
+    if not state or "=" not in str(state):
+        return None
+    data = block_mesh.blockstate(name)
+    wanted = variant_props(state)
+    for props, value in data.get("variants") or []:
+        if all(props.get(key, "") == wanted.get(key, "") for key in wanted):
+            return block_mesh.variant_matrix(float(value.get("x", 0) or 0), float(value.get("y", 0) or 0))
+    # multipart 件（床）的旋转写在条件里：{"facing":"west"} -> {"model":..., "y": 270}
+    for props, value in data.get("multipart") or []:
+        if not all(props.get(key) == wanted.get(key) for key in props if key in wanted):
+            continue
+        entries = value if isinstance(value, list) else [value]
+        for entry in entries:
+            if isinstance(entry, dict) and ("x" in entry or "y" in entry):
+                return block_mesh.variant_matrix(float(entry.get("x", 0) or 0),
+                                                 float(entry.get("y", 0) or 0))
+    return None
+
+
+def bbox_for(name: str, state) -> list[float] | None:
+    """model_bbox with the state's own variant rotation folded in."""
+    rotation = _variant_rotation(name, state)
+    key = tuple(tuple(row) for row in rotation) if rotation else None
+    return model_bbox(name, key)
+
+
 @functools.lru_cache(maxsize=None)
-def model_bbox(name: str) -> list[float] | None:
-    """The piece model's own corner box in block pixels, root transform included."""
+def model_bbox(name: str, rotation: tuple | None = None) -> list[float] | None:
+    """The piece model's own corner box in block pixels, root transform and variant rotation included.
+
+    The grid the cells sit on has to be the grid the model is drawn on: a bed facing west is the same
+    geometry turned a quarter turn, so its model box is turned too. Anchoring the cells on the
+    unrotated box put every non-default facing's boxes beside the model.
+    """
     models = block_mesh.state_models(name)
     if not models:
         return None
@@ -466,14 +499,21 @@ def model_bbox(name: str) -> list[float] | None:
     elements = model.get("elements") or []
     if not elements:
         return None
-    low = [min(float(e["from"][axis]) for e in elements) for axis in range(3)]
-    high = [max(float(e["to"][axis]) for e in elements) for axis in range(3)]
+    corners = []
     shift = model.get("transform") or {}
-    if isinstance(shift, dict):
-        move = shift.get("translation") or [0, 0, 0]
-        for axis in range(3):
-            low[axis] += float(move[axis]) * 16.0
-            high[axis] += float(move[axis]) * 16.0
+    move = shift.get("translation") or [0, 0, 0] if isinstance(shift, dict) else [0, 0, 0]
+    for e in elements:
+        lo = [float(e["from"][axis]) + float(move[axis]) * 16.0 for axis in range(3)]
+        hi = [float(e["to"][axis]) + float(move[axis]) * 16.0 for axis in range(3)]
+        for bits in range(8):
+            corners.append([lo[0] if not bits & 1 else hi[0],
+                            lo[1] if not bits & 2 else hi[1],
+                            lo[2] if not bits & 4 else hi[2]])
+    if rotation is not None:
+        matrix = [list(row) for row in rotation]
+        corners = [block_mesh.apply_matrix(matrix, point, block_mesh.CELL_CENTER) for point in corners]
+    low = [min(point[axis] for point in corners) for axis in range(3)]
+    high = [max(point[axis] for point in corners) for axis in range(3)]
     return [low[0], low[1], low[2], high[0], high[1], high[2]]
 
 
@@ -496,7 +536,7 @@ def property_ranges(name: str) -> dict[str, tuple[int, int]]:
     return ranges
 
 
-def grid_offset(props: dict, ranges: dict, bbox) -> list[int]:
+def grid_offset(props: dict, ranges: dict, bbox, matrix=None) -> list[int]:
     """Where a cell property value sits: the model decides the grid origin.
 
     The block's own keys say which cell a state is (layer/column/row, px/py); where that cell sits
@@ -517,6 +557,10 @@ def grid_offset(props: dict, ranges: dict, bbox) -> list[int]:
         low, _high = ranges[prop]
         origin = int(16 * math.floor(bbox[axis] / 16.0))
         offset[axis] = origin + (value - low) * 16
+    if matrix is not None:
+        # 格子之间的位移也要跟着变体转：朝西的床，行是沿 x 铺开的。
+        turned = block_mesh.apply_matrix([list(row) for row in matrix], [float(v) for v in offset], [0.0, 0.0, 0.0])
+        offset = [int(round(v)) for v in turned]
     return offset
 
 
@@ -563,6 +607,7 @@ def _cells_from_shape_table(name: str, state: str | None) -> dict[str, list] | N
         break
     current = dict(current, **nailing)
     bbox = model_bbox(name)
+    matrix = _variant_rotation(name, state)
     ranges = property_ranges(name)
     cells: dict[str, list] = {}
     for key, boxes in variants.items():
@@ -571,7 +616,7 @@ def _cells_from_shape_table(name: str, state: str | None) -> dict[str, list] | N
             continue
         if not boxes:
             continue
-        offset = grid_offset(props, ranges, bbox)
+        offset = grid_offset(props, ranges, bbox, matrix)
         cell = f"{offset[1] // 16},{offset[0] // 16},{offset[2] // 16}"
         cells[cell] = [list(box) for box in boxes]
     return cells if len(cells) > 1 else None
@@ -634,7 +679,8 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
         named = None
         if any(prop in props for prop in CELL_AXIS):
             span_bbox = model_bbox(name)
-            named = (None, grid_offset(props, property_ranges(name), span_bbox))
+            rot = _variant_rotation(name, state)
+            named = (None, grid_offset(props, property_ranges(name), span_bbox, rot))
         key = f"{named[1][1] // 16},{named[1][0] // 16},{named[1][2] // 16}" if named else _cell_key(props)
         if key in owners:
             continue

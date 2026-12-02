@@ -387,13 +387,20 @@ function renderStates(p) {
   wireAssemble();
   wireCull();
   sel.onchange = async () => {
+    const seq = (S.loadSeq = (S.loadSeq || 0) + 1);
     S.state = sel.value;
     S.look = null;
     const name = S.sel;
     if (!name) return;
-    S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
+    // 与 #look 同一条规则：两次往返都按序号校验，过期响应直接丢；否则连点变体会让旧模型和
+    // 新盒子同时留在画面上（"碰撞箱跟不上/变成一团糟"就是这么来的）。
+    const mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
+    if (seq !== S.loadSeq) return;
+    S.mesh = mesh;
     buildGeometry();
-    loadPayload(await api("/api/block?name=" + encodeURIComponent(name) + stateQuery()));
+    const payload = await api("/api/block?name=" + encodeURIComponent(name) + stateQuery());
+    if (seq !== S.loadSeq) return;
+    loadPayload(payload);
     fitView();
   };
   // 外观就是那个状态本身：骨架一样，游戏给的盒子仍可能不同（硬币堆的金/银层高不一样），
@@ -473,20 +480,26 @@ async function select(name, state) {
       ? "它在 Java 里用方法算碰撞箱，源码里读不出常量；先求解一份，或直接看游戏内表现。"
       : "它的 Java 源码和工件里都没有盒子。求解一份，之后可以在这里逐格拖拽微调。")
     : "它的 blockstate 指向的模型都继承原版几何，磁盘上没有 elements，求解器没有东西可解。切到「源模型」可以调它对应的美术源，或换一个方块。";
-  S.loadSeq = (S.loadSeq || 0) + 1;
+  const seq = (S.loadSeq = (S.loadSeq || 0) + 1);
   S.payload = null; S.mesh = null; S.cells = {}; S.cell = null; S.boxes = []; S.origin = [0, 0, 0]; S.piece = []; S.cellStates = {};
   S.states = []; S.state = S.state || null;
   S.selBox = null; S.hi = null; S.dirty = false;
   renderInspector();
   try {
-    S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
+    const mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
+    if (seq !== S.loadSeq) return;
+    S.mesh = mesh;
     // OBJ 现在能解析了：几何画出来时只留一行说明，只有解析不出面时才盖卡片。
     $("objnote").style.display = S.mesh && S.mesh.obj && !(S.mesh.quads || []).length ? "grid" : "none";
     buildGeometry();
     fitView();
   } catch (e) { toast("模型加载失败：" + e.message, true); }
   if (b.status === "artifact" || b.status === "game") {
-    try { loadPayload(await api("/api/block?name=" + encodeURIComponent(name) + stateQuery())); }
+    try {
+      const payload = await api("/api/block?name=" + encodeURIComponent(name) + stateQuery());
+      if (seq !== S.loadSeq) return;
+      loadPayload(payload);
+    }
     catch (e) { toast("工件读取失败：" + e.message, true); }
   }
   updateHud();
