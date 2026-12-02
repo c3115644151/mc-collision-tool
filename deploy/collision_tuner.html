@@ -105,6 +105,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
   repeating-linear-gradient(90deg, transparent 0 39px, rgba(255,255,255,.02) 39px 40px),
   #0b0e11}
 canvas{display:block;width:100%;height:100%}
+#axis{position:absolute;right:14px;bottom:14px;width:132px;height:132px;pointer-events:none;opacity:.95;background:rgba(10,13,17,.55);border-radius:10px}
 .hud{position:absolute;pointer-events:none;inset:0}
 .hud .corner{position:absolute;padding:6px 9px;border-radius:8px;background:rgba(13,16,19,.72);border:1px solid var(--line);font:11px/1.5 ui-monospace,monospace;color:var(--dim);backdrop-filter:blur(6px)}
 .hud .tl{left:12px;top:12px}
@@ -209,6 +210,7 @@ kbd{font:10.5px ui-monospace,monospace;border:1px solid var(--line2);border-radi
   </div>
   <div class="stage" id="stage">
     <canvas id="gl"></canvas>
+    <canvas id="axis" width="132" height="132" title="屏幕方位：蓝=北，红=东"></canvas>
     <div class="hud">
       <div class="corner tl" id="hud-tl">—</div>
       <div class="corner bl" id="hud-bl">
@@ -1192,6 +1194,38 @@ function draw() {
     }
     gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
   }
+  drawAxis();
+}
+
+// 屏幕方位玫瑰：把世界的东南西北投影到右下角。拱门、床在固定 45° 视角下换了朝向也像没动，
+// 有了这圈字，变体切换后方向到底有没有变是看得见的。
+function drawAxis() {
+  const host = document.getElementById("axis");
+  if (!host) return;
+  const ctx = host.getContext("2d");
+  const w = host.width, h = host.height;
+  ctx.clearRect(0, 0, w, h);
+  const centre = projectPoint([8, 8, 8]);
+  const dirs = [
+    { name: "北", d: [0, 0, -24], color: "#5b9cf0" },
+    { name: "东", d: [24, 0, 0], color: "#f0655a" },
+    { name: "南", d: [0, 0, 24], color: "rgba(150,160,175,0.8)" },
+    { name: "西", d: [-24, 0, 0], color: "rgba(150,160,175,0.8)" },
+  ];
+  const cx = w / 2, cy = h / 2, r = w / 2 - 20;
+  for (const dir of dirs) {
+    const tip = projectPoint([8 + dir.d[0], 8 + dir.d[1], 8 + dir.d[2]]);
+    let dx = tip[0] - centre[0], dy = tip[1] - centre[1];
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len; dy /= len;
+    ctx.strokeStyle = dir.color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + dx * r, cy + dy * r); ctx.stroke();
+    ctx.fillStyle = dir.color; ctx.font = "600 12px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(dir.name, cx + dx * (r + 11), cy + dy * (r + 11));
+  }
+  ctx.strokeStyle = "rgba(255,255,255,0.2)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.stroke();
 }
 
 /* ── picking + drag editing ── */
