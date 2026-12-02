@@ -179,9 +179,6 @@ kbd{font:10.5px ui-monospace,monospace;border:1px solid var(--line2);border-radi
 </style>
 </head>
 <body>
-<!-- 排查"整页黑"用的探针：全部走行内样式，不依赖任何类名或外部 CSS。
-     只要浏览器把这个文档当页面渲染出来，这行字就一定可见；看不见就说明问题在浏览器那一层。 -->
-<div id="probe" style="position:fixed;left:0;top:0;z-index:2147483647;background:#ffffff;color:#000000;font:13px/1.5 monospace;padding:4px 8px;border:1px solid #000">页面探针：载入中…</div>
 <aside>
   <div class="rail-head">
     <div class="brand"><div class="mark"></div><h1>模型工作室</h1><div class="sub" id="count">—</div></div>
@@ -1408,19 +1405,6 @@ async function main() {
   };
 })();
 window.__studioBooted = true;
-(function () {
-  const probe = document.getElementById("probe");
-  const paint = () => {
-    if (!probe) return;
-    probe.textContent = "页面探针：脚本已运行 · " + innerWidth + "×" + innerHeight +
-      " · dpr " + devicePixelRatio + " · 行数 " + document.querySelectorAll("#list .row").length +
-      " · 画布 " + (document.getElementById("gl") || {}).clientWidth + "×" + (document.getElementById("gl") || {}).clientHeight;
-    probe.style.background = "#0f2a16";
-    probe.style.color = "#e6ffe6";
-  };
-  paint();
-  setTimeout(paint, 2500);
-})();
 main().catch((e) => {
   if (window.showBootFail) window.showBootFail("启动失败：" + (e && e.message ? e.message : e));
 });
