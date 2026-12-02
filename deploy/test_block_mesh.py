@@ -285,6 +285,37 @@ class AssemblyTest(unittest.TestCase):
         ys = [p[1] for q in mesh["quads"] for p in q["pos"]]
         self.assertGreater(max(ys), 8, "OBJ 的单位是 0..1，要按块换算到 0..16")
 
+    def test_obj_uv_lands_in_its_own_texture_cell(self):
+        # 录放机的 uv 曾经被映射到"图集里随便第一块"，也就是粒子贴图那一格：整片透明，三角面全被
+        # alpha 丢掉，视口一片空白。uv 只能落在 OBJ 自己声明的贴图格里。
+        model = block_mesh.load_model("pastoral_home:block/record_player")
+        mesh = block_mesh.build_block_mesh("record_player")
+        if not mesh.get("obj"):
+            self.skipTest("record_player is not an OBJ model in this checkout")
+        ref = block_mesh.obj_texture_ref(model)
+        self.assertTrue(ref and ref.endswith("record_player"), "OBJ 的主贴图取错了: " + str(ref))
+        rect = mesh["rects"].get(ref)
+        self.assertIsNotNone(rect, "OBJ 的贴图没有进图集: " + str(sorted(mesh["rects"])))
+        px, py, w, h = rect
+        aw, ah = mesh["atlasSize"]
+        for quad in mesh["quads"]:
+            for u, v in quad["uv"]:
+                self.assertLessEqual(abs(u * aw - px - w / 2), w / 2 + 1, "uv 出格: " + str((u, v)))
+                self.assertLessEqual(abs(v * ah - py - h / 2), h / 2 + 1, "uv 出格: " + str((u, v)))
+
+    def test_obj_v_is_not_flipped_when_the_model_says_so(self):
+        # neoforge:obj 的 flip_v 默认 false；无条件 1-v 会把采样推到空白区（录放机就是这么整片消失的）。
+        model = block_mesh.load_model("pastoral_home:block/record_player")
+        mesh = block_mesh.build_block_mesh("record_player")
+        if not mesh.get("obj"):
+            self.skipTest("record_player is not an OBJ model in this checkout")
+        self.assertFalse(model.get("flip_v"), "这个模型的 flip_v 变了，测试前提要跟着改")
+        _, py, _, h = mesh["rects"][block_mesh.obj_texture_ref(model)]
+        ah = mesh["atlasSize"][1]
+        low = min(v for q in mesh["quads"] for _u, v in q["uv"])
+        self.assertGreaterEqual(low * ah, py - 1, "v 落在贴图下半空白区，说明 v 被翻了")
+
+
 class VariantRotationTest(unittest.TestCase):
     """A state's own y rotation is part of that state: picking east must not draw north.
 

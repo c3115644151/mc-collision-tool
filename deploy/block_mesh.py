@@ -699,6 +699,24 @@ def fits_one_cell(elements: list) -> bool:
     return all(lo[i] > -1.0 and hi[i] < 17.0 for i in range(3))
 
 
+def obj_texture_ref(model: dict) -> str | None:
+    """The one texture an OBJ's uv coordinates refer to.
+
+    OBJ models declare a single diffuse texture (texture0); 'particle' is a separate sprite that
+    only the break effect uses. Picking "any rect" from the atlas is how the record player ended up
+    sampling the particle cell: every triangle mapped into a fully transparent tile, the shader
+    discarded it, and the viewport showed nothing at all.
+    """
+    textures = model.get("textures") or {}
+    for key, value in textures.items():
+        if key == "particle":
+            continue
+        resolved = resolve_ref(textures, value) if isinstance(value, str) else None
+        if resolved:
+            return resolved
+    return None
+
+
 def obj_quads(model: dict, rects: dict, atlas_size: tuple[int, int]) -> list[dict]:
     """Parse the .obj a neoforge:obj model points at, as quads in block space."""
     if not model.get("loader") or not rects:
@@ -710,7 +728,11 @@ def obj_quads(model: dict, rects: dict, atlas_size: tuple[int, int]) -> list[dic
     path = ROOT / "src/main/resources/assets" / namespace / relative
     if not path.is_file():
         return []
-    px, py, w, h = next(iter(rects.values()))
+    ref = obj_texture_ref(model)
+    rect = rects.get(ref) if ref else None
+    if rect is None:
+        return []
+    px, py, w, h = rect
     aw, ah = atlas_size
     verts: list[list[float]] = []
     uvs: list[list[float]] = []
@@ -741,8 +763,12 @@ def obj_quads(model: dict, rects: dict, atlas_size: tuple[int, int]) -> list[dic
         for index in range(1, len(polygon) - 1):
             tri = [polygon[0], polygon[index], polygon[index + 1]]
             positions = [[verts[vi][axis] * scale for axis in range(3)] for vi, _ti in tri]
+            # v 要不要翻转由模型自己声明（neoforge:obj 的 flip_v）。默认不翻：录放机的贴图内容就在
+            # vt 的低 v 一侧，无条件 1-v 会把采样点全推到空白区，三角面整个被 alpha 丢掉。
+            flip_v = 1.0 if model.get("flip_v") else 0.0
             uv = [[(px + (uvs[ti][0] if ti < len(uvs) else 0.0) * w) / aw,
-                   (py + (1.0 - (uvs[ti][1] if ti < len(uvs) else 0.0)) * h) / ah] for _vi, ti in tri]
+                   (py + ((flip_v + (1.0 - 2.0 * flip_v) * (uvs[ti][1] if ti < len(uvs) else 0.0))) * h) / ah]
+                  for _vi, ti in tri]
             quads.append({"pos": positions, "uv": uv, "shade": 1.0})
     return quads
 
