@@ -904,9 +904,8 @@ class Handler(BaseHTTPRequestHandler):
                 skip = {part for part in parsed.path[3:].split(",") if part}
                 html = (DEPLOY / "collision_tuner.html").read_text(encoding="utf-8")
                 if "gl" in skip:
-                    html = html.replace(
-                        'const gl = $("gl").getContext("webgl", { antialias: true, alpha: false });',
-                        "const gl = null;   /* bisect: WebGL 关掉 */")
+                    html = re.sub(r"gl = \$\(\"gl\"\)\.getContext\([^;]*;",
+                                  "gl = null;   /* bisect: WebGL 关掉 */", html)
                 if "select" in skip:
                     html = html.replace("if (first) await select(first.name);", "/* bisect: 不选默认方块 */")
                 if "mesh" in skip:
