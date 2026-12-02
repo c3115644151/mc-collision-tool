@@ -616,7 +616,9 @@ def _render_projected_depth_buffer(quads, size: int, face_shade: dict[str, float
                       if face_ids_out is not None else None)
         face_id = element_index * 8 + FACE_IDS.get(face_name, 0)
 
-        for triangle in ((0, 1, 2), (0, 2, 3)):
+        # 面可以是四边形，也可以是三角形（OBJ 全是三角面）。写死 [0,2,3] 会在三角面上越界。
+        triangles = [(0, 1, 2)] if len(destination) == 3 else [(0, 1, 2), (0, 2, 3)]
+        for triangle in triangles:
             points = [destination[index] for index in triangle]
             depths = [float(vertex_depths[index]) for index in triangle]
             (x0, y0), (x1, y1), (x2, y2) = points

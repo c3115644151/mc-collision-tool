@@ -81,6 +81,20 @@ class RegisteredItemPreviewFilterTests(unittest.TestCase):
         self.assertEqual([out.getpixel((i, 0))[3] for i in range(3)], [0, 255, 255])
 
 
+class TriangleRasterTests(unittest.TestCase):
+    def test_triangle_faces_render_without_index_error(self):
+        # OBJ 模型的面全是三角面；光栅化写死 [0,2,3] 会越界，整张缩略图直接 500。
+        import mesh_icon
+        mesh = mesh_icon.block_mesh.build_block_mesh("record_player")
+        if not mesh.get("obj"):
+            self.skipTest("record_player is not an OBJ model in this checkout")
+        data = mesh_icon.render_mesh_icon("record_player", 32)
+        self.assertTrue(data and len(data) > 200, "三角面模型没渲出缩略图")
+        image = Image.open(__import__("io").BytesIO(data)).convert("RGBA")
+        opaque = sum(1 for pixel in image.get_flattened_data() if pixel[3] > 127)
+        self.assertGreater(opaque, 20, "缩略图几乎全透明: " + str(opaque))
+
+
 class WaterRenderingTests(unittest.TestCase):
     def test_water_sprite_is_tinted_blue(self):
         grey = Image.new("RGBA", (16, 16), (194, 194, 194, 180))
