@@ -285,6 +285,27 @@ class AssemblyTest(unittest.TestCase):
         ys = [p[1] for q in mesh["quads"] for p in q["pos"]]
         self.assertGreater(max(ys), 8, "OBJ 的单位是 0..1，要按块换算到 0..16")
 
+    def test_negative_size_element_keeps_its_extents(self):
+        # 美术用"负尺寸"写负透视（彩灯的纸笼：from.z 10 > to.z 6）。按轴归一等于把笼子翻成实心块，
+        # 到底是原点、朝哪边，全都变了。原版 select(from,to) 不归一，这里必须一样。
+        element = {"from": [6, 11, 10], "to": [10, 15, 6]}
+        north = block_mesh.quad_positions(element, "north")
+        south = block_mesh.quad_positions(element, "south")
+        self.assertEqual({point[2] for point in north}, {10.0})
+        self.assertEqual({point[2] for point in south}, {6.0})
+        self.assertEqual(north[0], [10.0, 15.0, 10.0])
+
+    def test_negative_size_quads_skip_the_second_pass(self):
+        # 双面补画会把壳的外表面也糊上去，笼子变实心。它们必须排在双面区之后。
+        element = {"from": [6, 11, 10], "to": [10, 15, 6],
+                   "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#x"}}}
+        quads = block_mesh.quads_for([element], {"x": "minecraft:block/stone"},
+                                     {"minecraft:block/stone": (0, 0, 16, 16)}, (16, 16))
+        self.assertTrue(all(quad.get("oneSided") for quad in quads), quads)
+        ordered, two_sided = block_mesh.order_two_sided(quads)
+        self.assertEqual(len(ordered), len(quads))
+        self.assertEqual(two_sided, 0)
+
     def test_obj_uv_lands_in_its_own_texture_cell(self):
         # 录放机的 uv 曾经被映射到"图集里随便第一块"，也就是粒子贴图那一格：整片透明，三角面全被
         # alpha 丢掉，视口一片空白。uv 只能落在 OBJ 自己声明的贴图格里。

@@ -494,6 +494,7 @@ def mesh_payload(name: str, state: str | None = None) -> dict:
             cached = build_mesh(picked[0])
         _MESHES[(name, state, stamp)] = cached
     return {"name": name, "model": cached["model"], "state": state, "quads": cached["quads"],
+            "twoSided": cached.get("twoSided"),
             "parts": cached.get("parts"), "obj": bool(cached.get("obj")),
             "loader": cached.get("loader"),
             # 贴图必须跟这份 mesh 是同一份：不同状态用到的贴图集合可以不同（许愿井满/空带不带水），

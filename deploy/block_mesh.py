@@ -194,13 +194,11 @@ def quad_positions(element: dict, face: str) -> list[list[float]] | None:
     order = FACE_CORNERS.get(face)
     if order is None:
         return None
+    # from/to 可以写成反的（美术用"负尺寸"表达镜像/翻转）。这里保持原样：原版就是按给定端点
+    # 生成面，反转的轴会让这一面的绕序反过来，看到的是盒子的内表面（彩灯的玻璃罩就是这种
+    # "负透视"写法）。按轴归一等于把它翻成普通盒子，外壳把内芯整个盖住，看上去只剩一团暗色。
     x0, y0, z0 = element.get("from", (0, 0, 0))
     x1, y1, z1 = element.get("to", (16, 16, 16))
-    # from/to 可以写成反的（美术用"负尺寸"表达镜像/翻转）。盒子本身不变，但角的顺序会反，
-    # 顶点绕序跟着反，背面剔除下整块就消失了。这里按轴归一，保持盒子语义。
-    x0, x1 = min(x0, x1), max(x0, x1)
-    y0, y1 = min(y0, y1), max(y0, y1)
-    z0, z1 = min(z0, z1), max(z0, z1)
     values = {"x0": x0, "x1": x1, "y0": y0, "y1": y1, "z0": z0, "z1": z1}
     return [[float(values[axis]) for axis in corner] for corner in order]
 
@@ -254,7 +252,24 @@ def rotate_corners(points: list[list[float]], rotation: dict | None) -> list[lis
     return [apply_matrix(matrix, list(point), origin) for point in points]
 
 
-def uv_corners(face_data: dict, rect: tuple[int, int, int, int], atlas: tuple[int, int]) -> list[list[float]]:
+FACE_AXES = {
+    "north": (0, 1), "south": (0, 1),
+    "east": (2, 1), "west": (2, 1),
+    "up": (0, 2), "down": (0, 2),
+}
+
+
+def inverted_axes(element: dict | None) -> tuple[bool, bool, bool]:
+    """Which of x/y/z this element writes back-to-front (negative size)."""
+    if not element:
+        return (False, False, False)
+    low = element.get("from") or (0, 0, 0)
+    high = element.get("to") or (16, 16, 16)
+    return tuple(high[axis] < low[axis] for axis in range(3))
+
+
+def uv_corners(face_data: dict, rect: tuple[int, int, int, int], atlas: tuple[int, int],
+               element: dict | None = None, face: str | None = None) -> list[list[float]]:
     """CuboidFace.UVs + Quadrant shift, mapped into the texture's packed rectangle."""
     # uv 的两端可以写反（u1>u2 或 v1>v2）：美术用它表达镜像，游戏会把贴图跟着翻转。
     # 以前这里取 min/max 抹平了方向，被镜像的面就翻过来采样——麦捆堆的底面正是这样。
@@ -263,7 +278,8 @@ def uv_corners(face_data: dict, rect: tuple[int, int, int, int], atlas: tuple[in
     shift = int((face_data.get("rotation") or 0) // 90) % 4
     px, py, w, h = rect
     aw, ah = atlas
-
+    # 反转轴不动 uv：原版 CuboidFace.UVs 直接收 json 的四个值，按顶点序号取值
+    # （0/1 取 u1、2/3 取 u2），几何反了采样自然跟着反，再翻一次就成了双重镜像。
     def vertex(index: int) -> list[float]:
         shifted = (index + shift) % 4
         u = u1 if shifted in (0, 1) else u2
@@ -326,10 +342,25 @@ def quads_for(elements: list, textures: dict, rects: dict, atlas_size: tuple[int
                 positions = [apply_matrix(matrix, point, CELL_CENTER) for point in positions]
             uv = uv_corners(face_data, rects[ref], atlas_size)
             factor = FACE_SHADE[face] if shade else 1.0
-            quads.append({"pos": positions, "uv": uv, "shade": factor})
+            # 负尺寸元素是"由内向外看"的一层壳（彩灯的玻璃罩）：只画它的内表面才算对。
+            # 双面补画会把靠外的那个面也糊上去，壳就变成实心块，把里面的灯芯整个盖住。
+            one_sided = any(inverted_axes(element))
+            quads.append({"pos": positions, "uv": uv, "shade": factor, "oneSided": one_sided})
             if flat:
                 quads.append({"pos": list(reversed(positions)), "uv": list(reversed(uv)), "shade": factor})
     return quads
+
+
+def order_two_sided(quads: list) -> tuple[list, int]:
+    """Put the double-sided quads first and say how many vertices they own.
+
+    The viewport draws everything once, then draws the back side of only the double-sided part
+    (mirror frames, leaves). A negative-size shell must not be painted from outside, so its quads
+    go after that boundary.
+    """
+    two = [quad for quad in quads if not quad.get("oneSided")]
+    one = [quad for quad in quads if quad.get("oneSided")]
+    return two + one, 6 * len(two)
 
 
 def build_mesh(model_id: str) -> dict:
@@ -341,8 +372,9 @@ def build_mesh(model_id: str) -> dict:
     refs = element_refs(model.get("elements") or [], model.get("textures") or {})
     atlas, rects, atlas_size = atlas_for_refs(refs)
     quads = quads_for(model.get("elements") or [], model.get("textures") or {}, rects, atlas_size)
+    quads, two_sided = order_two_sided(quads)
     return {"model": model_id, "quads": quads, "atlas": atlas, "rects": rects,
-            "atlasSize": atlas_size, "obj": False}
+            "atlasSize": atlas_size, "obj": False, "twoSided": two_sided}
 
 
 def cell_offset(model_id: str) -> tuple[float, float, float]:
@@ -821,9 +853,11 @@ def build_block_mesh(block_id: str, state: str | None = None) -> dict:
         single = build_mesh(block_id)
         single["parts"] = 0
         return single
+    quads, two_sided = order_two_sided(quads)
     return {"model": block_id, "quads": quads, "atlas": atlas, "rects": rects,
             "atlasSize": atlas_size, "parts": len(loaded), "obj": any(
-                model.get("loader") for _id, model, _x, _y in loaded)}
+                model.get("loader") for _id, model, _x, _y in loaded),
+            "twoSided": two_sided}
 
 
 def atlas_png(mesh: dict) -> bytes | None:
