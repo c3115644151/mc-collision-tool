@@ -419,6 +419,18 @@ def _cell_key(props: dict) -> str:
                 break
     column = props.get("column") or 0
     row = props.get("row") or 0
+    # 多格方块的格地址不止 layer/column/row：拱门用 px/py 说明自己在 3x3 里的位置（ArchBlock
+    # 的 SHAPES 键就是 "px,py"，中心格 px=1、py=0，py 向下），px 沿 x 以中心为 1。
+    if "px" in props:
+        try:
+            column = int(float(props["px"])) - 1
+        except (TypeError, ValueError):
+            pass
+    if "py" in props:
+        try:
+            level = -int(float(props["py"]))
+        except (TypeError, ValueError):
+            pass
     try:
         return f"{int(float(level))},{int(float(column))},{int(float(row))}"
     except (TypeError, ValueError):
@@ -454,7 +466,9 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
         return sum(1 for key, value in current.items()
                    if key not in cell_props and props.get(key) == value)
 
-    for candidate in sorted(set(candidates), key=lambda c: (-affinity(c), c)):
+    # 同样亲和的候选里，属性更多的先占格：多格方块常带一个"默认"变体（没有 px/py），
+    # 它排前面会把中心格抢走，于是那两格的盒子被丢掉。
+    for candidate in sorted(set(candidates), key=lambda c: (-affinity(c), -len(variant_props(c)), c)):
         props = variant_props(candidate)
         key = _cell_key(props)
         if key in owners:
@@ -464,8 +478,17 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
         if not boxes:
             continue
         offset = cell_offset_of(key)
-        cells[key] = [[box[0] - offset[0], box[1] - offset[1], box[2] - offset[2],
-                      box[3] - offset[0], box[4] - offset[1], box[5] - offset[2]] for box in boxes]
+        # 逐状态的形状有时是本格坐标（拱门：每格都是 0..16 里的小盒子），有时是整件坐标（衣柜
+        # layer=1 直接给 y 16..32）。判据只看数据本身：越出 0..16 就是整件坐标，减掉格偏移；
+        # 全在本格内就是本格坐标，原样保留。混着按一边处理，另一边的盒子会整体错 16px。
+        outside = any(box[0] < -1e-6 or box[1] < -1e-6 or box[2] < -1e-6
+                      or box[3] > 16.0 + 1e-6 or box[4] > 16.0 + 1e-6 or box[5] > 16.0 + 1e-6
+                      for box in boxes)
+        if outside:
+            cells[key] = [[box[0] - offset[0], box[1] - offset[1], box[2] - offset[2],
+                          box[3] - offset[0], box[4] - offset[1], box[5] - offset[2]] for box in boxes]
+        else:
+            cells[key] = [[box[0], box[1], box[2], box[3], box[4], box[5]] for box in boxes]
         owners[key] = candidate
     if state:
         key = _cell_key(variant_props(state))
