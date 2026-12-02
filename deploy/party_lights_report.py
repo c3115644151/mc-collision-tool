@@ -66,9 +66,8 @@ SCORE_DATA = ROOT / "src/main/resources/data/pastoral_home/party_lights"
 SHEET_SIZE = (32, 128)
 FRAME = 32
 STATE_FRAMES = {"unlit": 0, "lit": 2}
-# 与 prepare_party_lights_models.py 的 UNLIT_FACTOR 同值: 关着的那一档把艺术家调色板整体压暗,
-# 否则"亮度 0"在白天和"亮度 1"看起来一样, 玩家读不出关灯。
-UNLIT_FACTOR = 0.45
+# 关着的那一档就是艺术家的 unlit 帧本身: 管线不再压暗, 门也不许出现第二次压暗。
+UNLIT_FACTOR = 1.0
 # 亮暗分档后模型有四个: 贴图帧仍是源图里的两帧(unlit/lit), 但模型按 level 分档, 两者不是同一把尺。
 MODEL_TIERS = ("dark", "lit")
 # The artist's sheets carry no authored alpha: every painted texel is 255 and the rest is clear. The
@@ -342,7 +341,7 @@ def sheet_checks():
           "sheet: only the two frames per state and their particle copies ship - unexpected "
           + str(sorted(shipped - allowed)) + ", missing " + str(sorted(expected - shipped)))
     strip = source_sheet()
-    dim = darken(source_frame(STATE_FRAMES['unlit']), UNLIT_FACTOR)
+    dim = darken(source_frame(STATE_FRAMES['unlit']), UNLIT_FACTOR)  # 1.0: 逐字节等于源帧
     bright = source_frame(STATE_FRAMES['lit'])
     # Both states are static frames now: the lamp changes look only through the block state's
     # `lit` property. A shared texture animation made every lamp breathe in lockstep and kept a
@@ -376,17 +375,17 @@ def sheet_checks():
                           + str(sorted(alphas)))
             check(not (TEXTURES / (name + '.png.mcmeta')).exists(),
                   'sheet: ' + name + ' is static and carries no animation descriptor')
-    # 0 档与 1 档必须在任何光照下都分得出来: 暗档的贴图平均亮度要明显低于点亮态。
+    # 关着的那一档就是源模型的 unlit 帧: 曾经乘 0.45 让它"明显更暗", 玩家反馈是发黑发灰, 要求换回源帧。
+    # 这里反过来守住"没有第二次压暗"——暗档平均亮度和源帧必须一致, 谁再引入系数就红。
     for part in ('core', 'shell'):
         off_sheet = TEXTURES / f'party_lights_{part}_unlit.png'
-        lit_sheet = TEXTURES / f'party_lights_{part}_lit.png'
-        if not (off_sheet.exists() and lit_sheet.exists()):
+        if not off_sheet.exists():
             continue
         off_mean = mean_luminance(Image.open(off_sheet).convert('RGBA'))
-        lit_mean = mean_luminance(Image.open(lit_sheet).convert('RGBA'))
-        check(off_mean <= lit_mean * 0.6,
-              f'sheet: party_lights_{part}_unlit is clearly darker than the lit palette - '
-              + f'{off_mean:.0f} vs {lit_mean:.0f}')
+        source_mean = mean_luminance(dim)
+        check(abs(off_mean - source_mean) <= 1.0,
+              f'sheet: party_lights_{part}_unlit must stay the artist frame, not a dimmed copy - '
+              + f'{off_mean:.0f} vs source {source_mean:.0f}')
     item_sheet = TEXTURES / 'party_lights_shell_item.png'
     check(item_sheet.exists(), 'sheet: party_lights_shell_item exists')
     if item_sheet.exists():

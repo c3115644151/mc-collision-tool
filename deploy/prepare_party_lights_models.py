@@ -67,9 +67,9 @@ SHEET_SIZE = (32, 128)
 # z instead (see the module docstring), so every sheet ships exactly as painted. Anything below 255
 # here is the abandoned alpha workaround, reachable only for side-by-side comparison.
 SHELL_ALPHA = 255
-# 关着的那一档要把"灯还亮着"的感觉彻底拿掉: 艺术家的 unlit 帧只比 lit 帧暗一成, 白天看几乎一样,
-# 玩家调亮度到 0 也读不出"关了"。乘这个系数让暗档明显是只熄灭的灯泡。
-UNLIT_FACTOR = 0.45
+# 关着的那一档直接读艺术家的 unlit 帧, 不再乘系数压暗。曾经乘 0.45 让 0 档在白天也读得出"关了"，
+# 但游戏里结果是暗档发黑、灯泡像蒙了层灰，反馈里两条都是一句话：换回源模型关闭状态的那一帧。
+# 观感取舍交回美术与玩家，管线只负责把源帧原样贴上去。
 
 LAMP = (0, 1, 2)
 # The dropped twin sat at sheet x 2..6, so the kept lamp needs 4 px back to be centred.
@@ -235,13 +235,6 @@ def lamp_elements() -> list[dict]:
     return out
 
 
-def dim(image: Image.Image, factor: float) -> Image.Image:
-    """RGB 乘一个系数，alpha 原样保留：调色板变暗，透明接缝不变。"""
-    lookup = [min(255, max(0, int(round(value * factor)))) for value in range(256)]
-    red, green, blue, alpha = image.convert("RGBA").split()
-    return Image.merge("RGBA", (red.point(lookup), green.point(lookup), blue.point(lookup), alpha))
-
-
 def frosted(image: Image.Image, alpha: int = SHELL_ALPHA) -> Image.Image:
     """Set the painted shell texels to one alpha; the artist's clear seams stay fully clear."""
     out = image.copy()
@@ -264,7 +257,7 @@ def write_textures(data: dict) -> None:
     32x32 with no .mcmeta, so `lit=true` is genuinely steady.
     """
     for part in ("core", "shell"):
-        unlit = dim(frame_image(data, "unlit"), UNLIT_FACTOR)
+        unlit = frame_image(data, "unlit")
         lit = frame_image(data, "lit")
         if part == "shell" and SHELL_ALPHA < 255:
             unlit, lit = frosted(unlit), frosted(lit)
