@@ -1,5 +1,5 @@
 {
-  "name": "pastoral-home-mcpmod-dev",
+  "name": "dwelling-craft-mcpmod-dev",
   "private": true,
   "version": "1.0.0",
   "description": "Local wrapper that runs the minecraft-mod-mcp server against the isolated preview client.",

@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $capturePath = Join-Path $root $GameCapture
-$paperPath = Join-Path $root 'src/main/resources/assets/pastoral_home/textures/gui/brewing_barrel.png'
+$paperPath = Join-Path $root 'src/main/resources/assets/dwelling_craft/textures/gui/brewing_barrel.png'
 $outputPath = Join-Path $root $Output
 if (-not (Test-Path $capturePath)) { throw "Missing validated MCP screenshot: $capturePath" }
 if (-not (Test-Path $paperPath)) { throw "Missing current parchment texture: $paperPath" }

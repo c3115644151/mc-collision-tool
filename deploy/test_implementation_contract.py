@@ -3,7 +3,7 @@ from pathlib import Path
 
 CONTRACT = Path(__file__).with_name("IMPLEMENTATION_CONTRACT.md")
 PRINTER = Path(__file__).with_name("print_contract.py")
-LAMP = Path(__file__).parents[2] / "src/main/java/com/pastoralhome/block/FloorLampBlock.java"
+LAMP = Path(__file__).parents[2] / "src/main/java/com/dwellingcraft/block/FloorLampBlock.java"
 
 
 def main():

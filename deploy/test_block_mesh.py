@@ -373,7 +373,7 @@ class AssemblyTest(unittest.TestCase):
     def test_obj_uv_lands_in_its_own_texture_cell(self):
         # 录放机的 uv 曾经被映射到"图集里随便第一块"，也就是粒子贴图那一格：整片透明，三角面全被
         # alpha 丢掉，视口一片空白。uv 只能落在 OBJ 自己声明的贴图格里。
-        model = block_mesh.load_model("pastoral_home:block/record_player")
+        model = block_mesh.load_model("dwelling_craft:block/record_player")
         mesh = block_mesh.build_block_mesh("record_player")
         if not mesh.get("obj"):
             self.skipTest("record_player is not an OBJ model in this checkout")
@@ -390,7 +390,7 @@ class AssemblyTest(unittest.TestCase):
 
     def test_obj_v_is_not_flipped_when_the_model_says_so(self):
         # neoforge:obj 的 flip_v 默认 false；无条件 1-v 会把采样推到空白区（录放机就是这么整片消失的）。
-        model = block_mesh.load_model("pastoral_home:block/record_player")
+        model = block_mesh.load_model("dwelling_craft:block/record_player")
         mesh = block_mesh.build_block_mesh("record_player")
         if not mesh.get("obj"):
             self.skipTest("record_player is not an OBJ model in this checkout")
@@ -466,7 +466,7 @@ class RootTransformTest(unittest.TestCase):
     def test_arch_positions_match_the_game_after_the_root_transform(self):
         golden_path = block_mesh.project_paths.ROOT / "build/index/quads_runtime.json"
         if not golden_path.is_file():
-            self.skipTest("no quad dump: run gradlew runClient -Dpastoral.quaddump=...")
+            self.skipTest("no quad dump: run gradlew runClient -Ddwellingcraft.quaddump=...")
         import json
         import quad_parity
         golden = json.loads(golden_path.read_text(encoding="utf-8"))

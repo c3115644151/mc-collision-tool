@@ -149,7 +149,7 @@ class IconOverridesTests(unittest.TestCase):
         self.assertEqual(yaw_gui_rotation(-45.0, VANILLA_BLOCK_GUI["rotation"]), [30.0, 180.0, 0.0])
         self.assertEqual(yaw_gui_rotation(200.0, VANILLA_BLOCK_GUI["rotation"]), [30.0, 65.0, 0.0])
         model = {
-            "textures": {"t": "pastoral_home:block/cube"},
+            "textures": {"t": "dwelling_craft:block/cube"},
             "elements": [{"from": [13, 2, 13], "to": [16, 14, 16],
                           "faces": {name: {"uv": [0, 0, 16, 16], "texture": "#t"}
                                     for name in ("north", "south", "east", "west", "up", "down")}}],

@@ -1,7 +1,7 @@
 {
   "name": "redstone_m1",
   "reload": {
-    "command": "pastoral_home_preview reload",
+    "command": "dwelling_craft_preview reload",
     "settleMs": 25000
   },
   "script": "tools/deploy/probes/scenes/redstone_on.js",
@@ -23,7 +23,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights_controller[facing=north,powered=false]"
+          "blockId": "dwelling_craft:party_lights_controller[facing=north,powered=false]"
         },
         {
           "position": [
@@ -39,7 +39,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights[attach=up,facing=south,mode=off,lit=false]"
+          "blockId": "dwelling_craft:party_lights[attach=up,facing=south,mode=off,lit=false]"
         },
         {
           "position": [
@@ -55,7 +55,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights[attach=up,facing=south,mode=off,lit=false]"
+          "blockId": "dwelling_craft:party_lights[attach=up,facing=south,mode=off,lit=false]"
         },
         {
           "position": [
@@ -71,7 +71,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights[attach=up,facing=south,mode=off,lit=false]"
+          "blockId": "dwelling_craft:party_lights[attach=up,facing=south,mode=off,lit=false]"
         },
         {
           "position": [
@@ -87,7 +87,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights[attach=up,facing=south,mode=off,lit=false]"
+          "blockId": "dwelling_craft:party_lights[attach=up,facing=south,mode=off,lit=false]"
         },
         {
           "position": [
@@ -103,7 +103,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights[attach=up,facing=south,mode=off,lit=false]"
+          "blockId": "dwelling_craft:party_lights[attach=up,facing=south,mode=off,lit=false]"
         }
       ],
       "checks": [
@@ -113,7 +113,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "off"
           }
@@ -124,7 +124,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "off"
           }
@@ -154,7 +154,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights_controller",
+          "id": "dwelling_craft:party_lights_controller",
           "properties": {
             "powered": "true"
           }
@@ -165,7 +165,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "remote"
           }
@@ -176,7 +176,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "remote"
           }
@@ -187,7 +187,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "remote"
           }
@@ -198,7 +198,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "remote"
           }
@@ -209,7 +209,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "off"
           }
@@ -260,7 +260,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights[attach=up,facing=south,mode=steady,lit=true]"
+          "blockId": "dwelling_craft:party_lights[attach=up,facing=south,mode=steady,lit=true]"
         }
       ],
       "checks": [
@@ -270,7 +270,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "steady",
             "lit": "true"
@@ -282,7 +282,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "remote"
           }
@@ -346,7 +346,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights_controller",
+          "id": "dwelling_craft:party_lights_controller",
           "properties": {
             "powered": "false"
           }
@@ -357,7 +357,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "off",
             "lit": "false"
@@ -369,7 +369,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "steady",
             "lit": "true"
@@ -381,7 +381,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "off",
             "lit": "false"
@@ -393,7 +393,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "off",
             "lit": "false"
@@ -405,7 +405,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "off"
           }

@@ -10,8 +10,8 @@
     "kill @e[type=minecraft:item]",
     "setblock 119 -61 -200 oak_fence",
     "setblock 125 -61 -200 oak_fence",
-    "summon pastoral_home:bridge_rope 122.0 -61 -199.5 {start_x:119.0,start_y:-61.0,start_z:-200.0,end_x:125.0,end_y:-61.0,end_z:-200.0,lamps:\"0.2,0.5,0.8\",lamp_mode:0}",
-    "fill 110 -62 -202 132 -60 -198 air replace pastoral_home:party_lights"
+    "summon dwelling_craft:bridge_rope 122.0 -61 -199.5 {start_x:119.0,start_y:-61.0,start_z:-200.0,end_x:125.0,end_y:-61.0,end_z:-200.0,lamps:\"0.2,0.5,0.8\",lamp_mode:0}",
+    "fill 110 -62 -202 132 -60 -198 air replace dwelling_craft:party_lights"
   ],
   "waitMs": 2500,
   "steps": [
@@ -25,7 +25,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights_controller[facing=north,powered=false]"
+          "blockId": "dwelling_craft:party_lights_controller[facing=north,powered=false]"
         },
         {
           "position": [
@@ -33,7 +33,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights[attach=down,facing=north,mode=off,lit=false]"
+          "blockId": "dwelling_craft:party_lights[attach=down,facing=north,mode=off,lit=false]"
         },
         {
           "position": [
@@ -41,7 +41,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights[attach=down,facing=north,mode=off,lit=false]"
+          "blockId": "dwelling_craft:party_lights[attach=down,facing=north,mode=off,lit=false]"
         },
         {
           "position": [
@@ -49,7 +49,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights[attach=down,facing=north,mode=off,lit=false]"
+          "blockId": "dwelling_craft:party_lights[attach=down,facing=north,mode=off,lit=false]"
         },
         {
           "position": [
@@ -57,7 +57,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights[attach=down,facing=north,mode=off,lit=false]"
+          "blockId": "dwelling_craft:party_lights[attach=down,facing=north,mode=off,lit=false]"
         }
       ],
       "checks": [
@@ -67,7 +67,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "off"
           }
@@ -78,7 +78,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "off"
           }
@@ -100,7 +100,7 @@
       ],
       "entityChecks": [
         {
-          "type": "pastoral_home:bridge_rope",
+          "type": "dwelling_craft:bridge_rope",
           "position": [
             122,
             -61,
@@ -131,7 +131,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "remote"
           }
@@ -142,7 +142,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "remote"
           }
@@ -153,7 +153,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "remote"
           }
@@ -164,7 +164,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "remote"
           }
@@ -175,7 +175,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights_controller",
+          "id": "dwelling_craft:party_lights_controller",
           "properties": {
             "powered": "true"
           }
@@ -197,7 +197,7 @@
       ],
       "entityChecks": [
         {
-          "type": "pastoral_home:bridge_rope",
+          "type": "dwelling_craft:bridge_rope",
           "position": [
             122,
             -61,
@@ -207,7 +207,7 @@
           "expect": 4
         },
         {
-          "type": "pastoral_home:bridge_rope",
+          "type": "dwelling_craft:bridge_rope",
           "position": [
             122,
             -61,
@@ -228,7 +228,7 @@
             -62,
             -200
           ],
-          "blockId": "pastoral_home:party_lights[attach=down,facing=north,mode=steady,lit=true]"
+          "blockId": "dwelling_craft:party_lights[attach=down,facing=north,mode=steady,lit=true]"
         }
       ],
       "checks": [
@@ -238,7 +238,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "steady"
           }
@@ -260,7 +260,7 @@
       ],
       "entityChecks": [
         {
-          "type": "pastoral_home:bridge_rope",
+          "type": "dwelling_craft:bridge_rope",
           "position": [
             122,
             -61,
@@ -291,7 +291,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "off"
           }
@@ -302,7 +302,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "off"
           }
@@ -313,7 +313,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights",
+          "id": "dwelling_craft:party_lights",
           "properties": {
             "mode": "steady"
           }
@@ -324,7 +324,7 @@
             -62,
             -200
           ],
-          "id": "pastoral_home:party_lights_controller",
+          "id": "dwelling_craft:party_lights_controller",
           "properties": {
             "powered": "false"
           }
@@ -346,7 +346,7 @@
       ],
       "entityChecks": [
         {
-          "type": "pastoral_home:bridge_rope",
+          "type": "dwelling_craft:bridge_rope",
           "position": [
             122,
             -61,
@@ -360,7 +360,7 @@
   ],
   "entities": [
     {
-      "type": "pastoral_home:bridge_rope",
+      "type": "dwelling_craft:bridge_rope",
       "min": 1,
       "position": [
         122,

@@ -21,14 +21,14 @@ from item_icon_proxy import (
 
 class ItemIconProxyTests(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[2]
-    ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
+    ASSETS = ROOT / "src/main/resources/assets/dwelling_craft"
 
     def test_water_barrel_icon_uses_lidded_source_not_open_barrel(self):
         # The GUI icon shows a closed barrel: the open variant is only used in
         # world/blockstate for the fluid states. Using the open source in the icon
         # proxy drops the lid and makes the slot look like an empty broken barrel.
         proxy = json.loads((self.ASSETS / "models/item_icons/water_barrel/variant_0.json").read_text(encoding="utf-8"))
-        self.assertEqual(proxy["parent"], "pastoral_home:block/water_barrel")
+        self.assertEqual(proxy["parent"], "dwelling_craft:block/water_barrel")
         lidded = json.loads((self.ASSETS / "models/block/water_barrel.json").read_text(encoding="utf-8"))
         opened = json.loads((self.ASSETS / "models/block/water_barrel_open.json").read_text(encoding="utf-8"))
         self.assertGreater(len(lidded["elements"]), len(opened["elements"]))
@@ -162,25 +162,25 @@ class ItemIconProxyTests(unittest.TestCase):
         self.assertTrue(all(-16.0 <= v <= 32.0 for v in gb), gb)
 
     def test_generated_display_context_wrapper_is_idempotently_unwrapped(self):
-        original = {"type": "minecraft:model", "model": "pastoral_home:block/teacup"}
-        gui = {"type": "minecraft:model", "model": "pastoral_home:item_icons/teacup/variant_0"}
+        original = {"type": "minecraft:model", "model": "dwelling_craft:block/teacup"}
+        gui = {"type": "minecraft:model", "model": "dwelling_craft:item_icons/teacup/variant_0"}
         wrapped = wrap_gui_only(gui, original)
-        self.assertEqual(unwrap_generated_gui_select(wrapped, "pastoral_home"), original)
+        self.assertEqual(unwrap_generated_gui_select(wrapped, "dwelling_craft"), original)
         self.assertEqual(wrapped["cases"][0]["when"], "gui")
 
     def test_normalizer_replaces_nested_gui_models_but_preserves_world_fallback(self):
         source = {
             "type": "minecraft:select", "property": "minecraft:display_context",
             "cases": [{"when": "gui", "model": {
-                "type": "minecraft:model", "model": "pastoral_home:block/board"}}],
-            "fallback": {"type": "minecraft:model", "model": "pastoral_home:block/board"},
+                "type": "minecraft:model", "model": "dwelling_craft:block/board"}}],
+            "fallback": {"type": "minecraft:model", "model": "dwelling_craft:block/board"},
         }
         updated = replace_gui_case_model_ids(source, {
-            "pastoral_home:block/board": "pastoral_home:item_icons/board/variant_0"})
+            "dwelling_craft:block/board": "dwelling_craft:item_icons/board/variant_0"})
         self.assertEqual(collect_model_ids(updated["cases"][0]["model"]),
-                         ["pastoral_home:item_icons/board/variant_0"])
-        self.assertEqual(collect_model_ids(updated["fallback"]), ["pastoral_home:block/board"])
-        self.assertEqual(unwrap_generated_gui_select(updated, "pastoral_home"), source["fallback"])
+                         ["dwelling_craft:item_icons/board/variant_0"])
+        self.assertEqual(collect_model_ids(updated["fallback"]), ["dwelling_craft:block/board"])
+        self.assertEqual(unwrap_generated_gui_select(updated, "dwelling_craft"), source["fallback"])
 
 
 if __name__ == "__main__":

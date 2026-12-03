@@ -10,7 +10,7 @@ from PIL import Image
 
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
+ASSETS = ROOT / "src/main/resources/assets/dwelling_craft"
 
 
 def read_json(path: Path) -> dict:
@@ -82,8 +82,8 @@ def main() -> None:
         raise AssertionError("The placed post must be bare; its rope collar is rendered separately")
 
     for locale in ("en_us", "zh_cn"):
-        translations = read_json(ROOT / f"src/generated/resources/assets/pastoral_home/lang/{locale}.json")
-        for key in ("block.pastoral_home.bridge_deck", "item.pastoral_home.bridge_deck"):
+        translations = read_json(ROOT / f"src/generated/resources/assets/dwelling_craft/lang/{locale}.json")
+        for key in ("block.dwelling_craft.bridge_deck", "item.dwelling_craft.bridge_deck"):
             if key not in translations:
                 raise AssertionError(f"{locale}: missing display name {key}")
     print("Shallow bridge assets pass: lane geometry, connector caps/UVs, single-slat icon, bare post/collar split, and names.")

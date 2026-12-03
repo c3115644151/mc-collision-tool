@@ -80,7 +80,7 @@ class RiderPlacementPreviewTests(unittest.TestCase):
         }
         for name, (java_name, expected) in cases.items():
             with self.subTest(profile=name):
-                source = (ROOT / "src/main/java/com/pastoralhome/block" / java_name).read_text(encoding="utf-8")
+                source = (ROOT / "src/main/java/com/dwellingcraft/block" / java_name).read_text(encoding="utf-8")
                 match = re.search(r"SeatEntity\.sit\(level,\s*pos,\s*player,\s*([0-9.]+)\s*/\s*16\.0\)", source)
                 self.assertIsNotNone(match)
                 self.assertAlmostEqual(float(match.group(1)) / 16.0,
@@ -88,7 +88,7 @@ class RiderPlacementPreviewTests(unittest.TestCase):
                 self.assertAlmostEqual(expected, profile(name)["seat_height_blocks"])
 
     def test_bed_preview_matches_the_java_sleep_anchor_and_both_spots(self):
-        source = (ROOT / "src/main/java/com/pastoralhome/block/BedBlock.java").read_text(encoding="utf-8")
+        source = (ROOT / "src/main/java/com/dwellingcraft/block/BedBlock.java").read_text(encoding="utf-8")
         match = re.search(r"SLEEPING_Y\s*=\s*([0-9.]+)\s*/\s*16\.0", source)
         self.assertIsNotNone(match)
         cfg = profile("bed")
@@ -96,21 +96,21 @@ class RiderPlacementPreviewTests(unittest.TestCase):
         self.assertEqual(cfg["sleep_spots_px"][0][1], float(match.group(1)))
 
     def test_telescope_profile_matches_java_rear_offset_and_seat_height(self):
-        source = (ROOT / "src/main/java/com/pastoralhome/entity/SeatEntity.java").read_text(encoding="utf-8")
+        source = (ROOT / "src/main/java/com/dwellingcraft/entity/SeatEntity.java").read_text(encoding="utf-8")
         self.assertIn("TELESCOPE_REAR_OFFSET_BLOCKS = 0.98", source)
         self.assertAlmostEqual(profile("telescope")["behind_offset_blocks"], 0.98)
         self.assertIn("TELESCOPE_CAMERA_FORWARD_OFFSET_BLOCKS = 0.43", source)
         self.assertAlmostEqual(profile("telescope")["camera_forward_offset_blocks"], 0.43)
-        mod_entities = (ROOT / "src/main/java/com/pastoralhome/registry/ModEntities.java").read_text(encoding="utf-8")
+        mod_entities = (ROOT / "src/main/java/com/dwellingcraft/registry/ModEntities.java").read_text(encoding="utf-8")
         self.assertIn(".sized(0.01f, 0.01f)", mod_entities)
-        seat_source = (ROOT / "src/main/java/com/pastoralhome/entity/SeatEntity.java").read_text(encoding="utf-8")
+        seat_source = (ROOT / "src/main/java/com/dwellingcraft/entity/SeatEntity.java").read_text(encoding="utf-8")
         self.assertIn("add(passenger.getVehicleAttachmentPoint(this))", seat_source)
 
     def test_telescope_renderer_restores_centered_item_model_to_block_coordinates(self):
         cfg = profile("telescope")
         model = json.loads((ROOT / cfg["model"]).read_text(encoding="utf-8-sig"))
         min_model_y = min(box[1] for box in preview.model_boxes(model, "north"))
-        renderer = (ROOT / "src/main/java/com/pastoralhome/client/TelescopeBlockEntityRenderer.java")\
+        renderer = (ROOT / "src/main/java/com/dwellingcraft/client/TelescopeBlockEntityRenderer.java")\
             .read_text(encoding="utf-8")
         self.assertIn("poseStack.translate(0.5F, 0.5F, 0.5F)", renderer)
         self.assertIn("23.46821F / 16.0F - 0.5F", renderer)

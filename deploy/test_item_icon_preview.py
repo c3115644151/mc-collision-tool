@@ -17,7 +17,7 @@ from PIL import Image
 class RegisteredItemPreviewFilterTests(unittest.TestCase):
     def test_preview_filter_keeps_only_creative_tab_items(self):
         with tempfile.TemporaryDirectory() as temp:
-            registry = Path(temp) / "src/main/java/com/pastoralhome/registry/ModItems.java"
+            registry = Path(temp) / "src/main/java/com/dwellingcraft/registry/ModItems.java"
             registry.parent.mkdir(parents=True)
             registry.write_text(
                 'public static final DeferredItem<BlockItem> WEATHER_VANE = '
@@ -28,7 +28,7 @@ class RegisteredItemPreviewFilterTests(unittest.TestCase):
                 'ITEMS.registerSimpleItem("wheelbarrow_wheel");\n',
                 encoding="utf-8",
             )
-            tabs = Path(temp) / "src/main/java/com/pastoralhome/registry/ModCreativeTabs.java"
+            tabs = Path(temp) / "src/main/java/com/dwellingcraft/registry/ModCreativeTabs.java"
             tabs.write_text(
                 'output.accept(ModItems.WEATHER_VANE.get());\n'
                 'output.accept(ModItems.WHEELBARROW.get());\n',
@@ -107,8 +107,8 @@ class WaterRenderingTests(unittest.TestCase):
     def test_sprite_named_water_is_not_water(self):
         """桶板叫 water_barrel、轮辐叫 water_wheel，名字带 water 不等于水面。"""
         grey = Image.new("RGBA", (4, 4), (120, 120, 120, 255))
-        for ref in ("pastoral_home:block/water_barrel", "pastoral_home:block/water_wheel",
-                    "pastoral_home:block/water_barrel_planks"):
+        for ref in ("dwelling_craft:block/water_barrel", "dwelling_craft:block/water_wheel",
+                    "dwelling_craft:block/water_barrel_planks"):
             out = tinted_water_sprite(grey, ref)
             self.assertEqual(out.getpixel((0, 0)), (120, 120, 120, 255), ref)
 
@@ -167,7 +167,7 @@ class RasterizerSamplingTests(unittest.TestCase):
             sprite_path = Path(temp) / "panel.png"
             Image.new("RGBA", (16, 16), (40, 160, 60, 255)).save(sprite_path)
             model = {
-                "textures": {"panel": "pastoral_home:block/panel"},
+                "textures": {"panel": "dwelling_craft:block/panel"},
                 "elements": [{
                     "from": [8.0, 1.0, 1.0], "to": [8.0, 15.0, 15.0],
                     "faces": {
@@ -203,7 +203,7 @@ class ShadeProfileTests(unittest.TestCase):
             sprite_path = Path(temp) / "sprite.png"
             Image.new("RGBA", (16, 16), (200, 200, 200, 255)).save(sprite_path)
             model = {
-                "textures": {"t": "pastoral_home:block/cube"},
+                "textures": {"t": "dwelling_craft:block/cube"},
                 "elements": [{"from": [0, 0, 0], "to": [16, 16, 16],
                               "faces": {name: {"uv": [0, 0, 16, 16], "texture": "#t"}
                                         for name in ("north", "east", "up")}}],

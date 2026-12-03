@@ -59,7 +59,7 @@ function locate(path, region) {
 }
 
 const opts = argsOf(process.argv.slice(2));
-if (!opts.item) throw new Error('usage: item_view.mjs --item pastoral_home:party_lights [--out build/shots/name]');
+if (!opts.item) throw new Error('usage: item_view.mjs --item dwelling_craft:party_lights [--out build/shots/name]');
 
 const player = call('get_player', { player: 'Dev' });
 const chest = { x: Math.round(player.x) + 1, y: Math.round(player.y), z: Math.round(player.z) - 1 };

@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import quad_parity as qp
 
 
-def quad(pos, texel, sprite="pastoral_home:block/x", mirror=False):
+def quad(pos, texel, sprite="dwelling_craft:block/x", mirror=False):
     return {"sprite": sprite, "pos": pos, "texel": texel, "mirror": mirror}
 
 

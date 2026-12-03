@@ -62,7 +62,7 @@ function command(text) { return call('run_command', { command: text }); }
 function containerContents(response) {
   const text = typeof response === 'string' ? response : JSON.stringify(response);
   const ids = [];
-  for (const match of text.matchAll(/(?:pastoral_home|minecraft):([a-z0-9_]+)/g)) ids.push(match[1]);
+  for (const match of text.matchAll(/(?:dwelling_craft|minecraft):([a-z0-9_]+)/g)) ids.push(match[1]);
   return ids;
 }
 
@@ -86,7 +86,7 @@ function catalogIds(all) {
 
 // Only items that actually ship a generated GUI proxy can be photographed as icons.
 function itemsWithProxy(ids) {
-  const dir = join(ROOT, 'src/main/resources/assets/pastoral_home/models/item_icons');
+  const dir = join(ROOT, 'src/main/resources/assets/dwelling_craft/models/item_icons');
   let dirs = [];
   try { dirs = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); }
   catch { return []; }
@@ -98,8 +98,8 @@ let ids = itemsWithProxy(catalogIds(opts.all));
 const requested = opts.items ? opts.items.split(',').map((value) => value.trim()).filter(Boolean) : [];
 if (requested.length) ids = requested;
 // Probe captures may name vanilla items ("minecraft:stone") to compare against the
-// engine's own rendering; they never own a pastoral_home proxy.
-const qualified = (id) => (id.includes(':') ? id : `pastoral_home:${id}`);
+// engine's own rendering; they never own a dwelling_craft proxy.
+const qualified = (id) => (id.includes(':') ? id : `dwelling_craft:${id}`);
 if (opts.limit > 0) ids = ids.slice(0, opts.limit);
 if (ids.length === 0) throw new Error('no registered items with a GUI proxy found');
 console.log('[icon_sheet] ' + ids.length + ' items');

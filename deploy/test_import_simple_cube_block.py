@@ -33,8 +33,8 @@ class ImportSimpleCubeBlockTests(unittest.TestCase):
             root = Path(temp)
             source = root / "source.bbmodel"
             source.write_text(json.dumps(self._source()), encoding="utf-8")
-            assets = root / "assets/pastoral_home"
-            result = import_simple_cube(source, assets, "test_cube", namespace="pastoral_home")
+            assets = root / "assets/dwelling_craft"
+            result = import_simple_cube(source, assets, "test_cube", namespace="dwelling_craft")
             model = json.loads((assets / "models/block/test_cube.json").read_text(encoding="utf-8"))
             self.assertEqual(result["face_texture_slots"], {face: "all" for face in ("north", "east", "south", "west", "up", "down")})
             self.assertEqual(model["elements"][0]["from"], [0, 0, 0])
@@ -49,8 +49,8 @@ class ImportSimpleCubeBlockTests(unittest.TestCase):
             root = Path(temp)
             source = root / "source.bbmodel"
             source.write_text(json.dumps(self._source()), encoding="utf-8")
-            assets = root / "assets/pastoral_home"
-            import_simple_cube(source, assets, "test_pillar", pillar_axis=True, namespace="pastoral_home")
+            assets = root / "assets/dwelling_craft"
+            import_simple_cube(source, assets, "test_pillar", pillar_axis=True, namespace="dwelling_craft")
             blockstate = json.loads((assets / "blockstates/test_pillar.json").read_text(encoding="utf-8"))
             self.assertEqual(blockstate["variants"]["axis=x"]["x"], 90)
             self.assertEqual(blockstate["variants"]["axis=x"]["y"], 90)
