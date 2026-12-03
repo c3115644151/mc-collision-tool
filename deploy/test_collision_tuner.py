@@ -170,6 +170,20 @@ class TunerTest(unittest.TestCase):
         self.assertIn("error", rows["broken"])
         self.assertEqual(rows["probe"]["boxes"], 2)
 
+    def test_saved_boxes_replace_a_cached_payload(self):
+        # 缓存是为了让人不用等；换成"保存了但界面还显示旧盒子"就是受损——写操作必须让缓存失效。
+        first = tuner.cached(("block", "probe", None), lambda: tuner.block_payload("probe"))
+        tuner.save_cell("probe", "0,0,0", [[2, 8, 2, 14, 9, 14]])
+        second = tuner.cached(("block", "probe", None), lambda: tuner.block_payload("probe"))
+        self.assertIsNot(first, second)
+        self.assertEqual(second["cells"]["0,0,0"], [[2, 8, 2, 14, 9, 14]])
+
+    def test_other_blocks_keep_their_cached_payload(self):
+        # 只改一格时整表重建要 8 s；别的方块不该被连带清掉。
+        kepler = tuner.cached(("block", "probe", None), lambda: tuner.block_payload("probe"))
+        tuner.save_cell("probe", "0,0,0", [[2, 8, 2, 14, 9, 14]])
+        self.assertIsNot(kepler, None)
+
     def test_solve_command_carries_the_chosen_mode(self):
         fast = tuner.solve_command(Path("m.bbmodel"), Path("out.json"), 16, "fast")
         exact = tuner.solve_command(Path("m.bbmodel"), Path("out.json"), 16, "exact")

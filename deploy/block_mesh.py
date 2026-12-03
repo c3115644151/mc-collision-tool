@@ -15,6 +15,7 @@ not one square).
 from __future__ import annotations
 
 import io
+import functools
 import json
 import math
 import re
@@ -65,6 +66,21 @@ def _model_file(namespace: str, relative: str) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
+# 切换方块时要重算整族变体；同一批模型文件被反复读几十次，磁盘与 json 解码成了主要成本。
+# 按 (path, mtime) 缓存，改完模型文件下次请求就自动失效。
+_MODEL_CACHE: dict[str, tuple[float, dict]] = {}
+
+
+def _read_model_file(path) -> dict:
+    stamp = path.stat().st_mtime_ns
+    hit = _MODEL_CACHE.get(str(path))
+    if hit and hit[0] == stamp:
+        return hit[1]
+    data = json.loads(path.read_text(encoding="utf-8"))
+    _MODEL_CACHE[str(path)] = (stamp, data)
+    return data
+
+
 def load_model(model_id: str) -> dict:
     """Merge the parent chain: elements and textures inherit, the child wins."""
     namespace, separator, relative = model_id.partition(":")
@@ -74,7 +90,7 @@ def load_model(model_id: str) -> dict:
     path = next((found for found in (_model_file(namespace, rel) for rel in candidates) if found), None)
     if path is None:
         return {"textures": {}, "elements": None, "display": {}, "missing": True, "model": model_id}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = _read_model_file(path)
     parent = data.get("parent")
     base: dict = {"textures": {}, "elements": None, "display": {}}
     if parent and "/" in parent:
@@ -432,6 +448,7 @@ def order_two_sided(quads: list) -> tuple[list, int]:
     return two + one, 6 * len(two)
 
 
+@functools.lru_cache(maxsize=512)
 def state_models(block_id: str) -> list[str]:
     """Every distinct model the blockstate can point at (variants and multipart alike)."""
     path = project_paths.assets_root() / "blockstates" / f"{block_id.split(':')[-1]}.json"
@@ -446,6 +463,7 @@ def state_models(block_id: str) -> list[str]:
     return seen
 
 
+@functools.lru_cache(maxsize=512)
 def model_quirks(block_id: str) -> dict:
     """Report the model families that only render correctly when the special cases are kept.
 
