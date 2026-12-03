@@ -373,8 +373,13 @@ function renderStates(p) {
   // 下拉按形状组给选项：同一个几何的好几个状态合成一个名字，选它就代表那一组。
   const variants = (p && p.variants && p.variants.length) ? p.variants : states.map((s) => ({ label: s, state: s, count: 1 }));
   if (!S.state && states.length) S.state = (p && p.state) || states[0];
+  // 传进来的是局部状态（facing=east）时，服务端会补全成真实状态；行匹配必须用补全后的那个，
+  // 否则选项里找不到匹配值，下拉会跳回第一行（朝北），看起来就像"切了方向但没生效"。
+  const current = (p && p.state) || S.state;
+  if (p && p.state && !S.look) S.state = p.state;
   // 行代表 = 形状组的代表态；外观只决定画哪张贴图，不改这一行。
-  const inRow = (v) => v.state === S.state || (v.looks || []).some((l) => l.state === S.state || (l.states || []).includes(S.state));
+  const inRow = (v) => v.state === current || (v.states || []).includes(current)
+    || (v.looks || []).some((l) => l.state === current || (l.states || []).includes(current));
   const row = variants.find(inRow) || variants[0] || null;
   sel.innerHTML = variants.map((v) => '<option value="' + esc(v.state) + '"' + (v === row ? " selected" : "") + '>' + esc(v.label + (v.count > 1 ? "  (" + v.count + " 个状态)" : "")) + "</option>").join("");
   sel.style.display = variants.length > 1 ? "" : "none";
@@ -993,10 +998,9 @@ const rotateBox = (b, m) => {
   const r = (v) => Math.round(v * 1e6) / 1e6;
   return [r(lo[0]), r(lo[1]), r(lo[2]), r(hi[0]), r(hi[1]), r(hi[2])];
 };
-const lift = (b, o) => {
-  const w = [b[0] + o[0], b[1] + o[1], b[2] + o[2], b[3] + o[0], b[4] + o[1], b[5] + o[2]];
-  return S.matrix ? rotateBox(w, S.matrix) : w;
-};
+// 盒子本身已经是"转过的那一格"的本地坐标（Java 的 getShape 会 Shapes.rotate），
+// 服务端的格偏移也已经转好了：这里只做加法。再乘一次矩阵就是转两遍。
+const lift = (b, o) => [b[0] + o[0], b[1] + o[1], b[2] + o[2], b[3] + o[0], b[4] + o[1], b[5] + o[2]];
 function boxEdges(b) {
   const [x0, y0, z0, x1, y1, z1] = b;
   const p = [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]];

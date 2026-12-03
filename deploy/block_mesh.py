@@ -1299,9 +1299,10 @@ def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = F
             # 有没有格子后缀决定它是不是“一件里的某格”：名字带后缀的按格平移；整件绝对坐标的不动。
             # 不能用 bbox 判断——告示板的檐口本来就故意伸出自己那一格（z -1.7..17.7）。
             movable = assemble and cell_offset(model_id) is not None
+            # 每格部件绕自己那一格的中心转（游戏里就是这样：每个方块各自转自己的模型），
+            # 格与格之间的位置由下面的 offset 负责；offset 已经按变体转好了。
             produced = quads_for(elements, model.get("textures") or {}, rects, atlas_size, matrix,
-                                 root_transform(model),
-                                 origin=(0.0, 0.0, 0.0) if movable else CELL_CENTER)
+                                 root_transform(model), origin=CELL_CENTER)
         if movable and matrix and any(offset):
             # 整件在转，格子也在转：位移要绕整件原点转一次，部件本身也必须绕同一个原点转。
             # 各转各的（部件绕自己那格的中心）等于给每格加了一次不同方向的平移——

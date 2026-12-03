@@ -446,21 +446,7 @@ def drawn_cells(name: str, state: str | None, cells: dict) -> dict[str, bool]:
     boxes: dict[str, list[float]] = {}
     for key in cells:
         ox, oy, oz = offsets[key]
-        cube = [ox, oy, oz, ox + 16, oy + 16, oz + 16]
-        if matrix is not None:
-            # 格子的本地 16³ 也跟着变体转：不转的话，伸出一格的檐口转完落在格子外面，
-            # "这格有没有模型"就会误判成无模型。
-            lo = [float("inf")] * 3
-            hi = [float("-inf")] * 3
-            for x in (cube[0], cube[3]):
-                for y in (cube[1], cube[4]):
-                    for z in (cube[2], cube[5]):
-                        point = block_mesh.apply_matrix([list(row) for row in matrix], [x, y, z], (0.0, 0.0, 0.0))
-                        for axis in range(3):
-                            lo[axis] = min(lo[axis], point[axis])
-                            hi[axis] = max(hi[axis], point[axis])
-            cube = lo + hi
-        boxes[key] = cube
+        boxes[key] = [ox, oy, oz, ox + 16, oy + 16, oz + 16]
     drawn: dict[str, bool] = {}
     for key, box in boxes.items():
         hit = False
