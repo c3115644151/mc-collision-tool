@@ -1242,56 +1242,62 @@ def obj_quads(model: dict, rects: dict, atlas_size: tuple[int, int]) -> list[dic
 
 
 
-PARTS_SUFFIX = "_parts.json"
-MESH_SOURCE_SUFFIX = "_mesh_source.json"
+def parts_spec(block_id: str) -> dict | None:
+    """方块实体渲染器的几何声明（artwork/index/renderer_parts.json）。
 
-# 源模型：桥面长度沿 +x、三条车道沿 z（lane0 在 z0..5）。形状表给的朝向是：north 长度沿 x、
-# east 长度沿 z 且 lane0 落到 x11..16 —— 依次是 0/90/180/270（绕格子中心的 y 旋转）。
-FACING_DEGREES = {"north": 0, "east": 90, "south": 180, "west": 270}
-
-
-def parts_source(block_id: str) -> tuple[dict, dict] | None:
-    """方块的几何直接写在 Java 里、用 model_sources 的两份数据拼出来（浅桥木板）。
-
-    blockstate 只有一枚物品图标占位，真正的桥面是 BridgeDeckBlockEntityRenderer 读
-    `<name>_mesh_source.json`（元素表）与 `<name>_parts.json`（车道 → 元素下标的映射）现拼的。
-    视口要画它，只能读这两份数据，按 lanes 位掩码挑元素。
+    "渲染器自己拼几何"是一类方块（浅桥木板、以后的桥/栏杆），不是一块。所以常量不写在代码里：
+    数据源文件名、长度轴与车道轴、边板宽度、抬升高度、朝向→旋转角，都从这里读。
     """
-    relative = block_id.split(":")[-1]
+    path = project_paths.ROOT / "artwork/index/renderer_parts.json"
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return (data.get("blocks") or {}).get(block_id.split(":")[-1])
+
+
+def parts_source(block_id: str) -> tuple[dict, dict, dict] | None:
+    """元素表 + 车道→元素下标表 + 该方块的声明。两块数据都在 assets/<ns>/model_sources/ 下。"""
+    spec = parts_spec(block_id)
+    if not spec:
+        return None
     base = project_paths.assets_root() / "model_sources"
-    source = base / (relative + MESH_SOURCE_SUFFIX)
-    parts = base / (relative + PARTS_SUFFIX)
+    source = base / spec["source"]
+    parts = base / spec["parts"]
     if not source.is_file() or not parts.is_file():
         return None
-    return json.loads(source.read_text(encoding="utf-8")), json.loads(parts.read_text(encoding="utf-8"))
+    return (json.loads(source.read_text(encoding="utf-8")),
+            json.loads(parts.read_text(encoding="utf-8")), spec)
 
 
-def _crop_element_x(element: dict, x_from: float, x_to: float) -> dict:
-    """把元素沿 x 裁到 [x_from, x_to]，uv 跟着按比例缩。
+def _crop_element(block_id: str, element: dict, low: float, high: float) -> dict:
+    """把元素沿长度轴裁到 [low, high]，uv 跟着按比例缩。
 
-    Java 的 renderElement 接收 cropFromX/cropToX：base 底板在被边板盖住的那段要裁掉，否则
-    底板和边板在 0..3 / 13..16 重叠加花。这里做同一件事：位置裁剪 + 该面 u 方向按比例取子段。
+    Java 的 renderElement 接收 cropFromX/cropToX：底板在被边板盖住的那段要裁掉，否则两者在
+    0..3 / 13..16 重叠加花。这里做同一件事：位置裁剪 + 该面 u 方向按比例取子段。
     """
-    low = [float(v) for v in (element.get("from") or [0, 0, 0])]
-    high = [float(v) for v in (element.get("to") or [16, 16, 16])]
-    span = high[0] - low[0]
+    spec = parts_spec(block_id) or {}
+    axis = {"x": 0, "y": 1, "z": 2}.get(spec.get("length", "x"), 0)
+    uv_axis = {(0, f): 0 for f in ("north", "south", "up", "down")}
+    low_v = [float(v) for v in (element.get("from") or [0, 0, 0])]
+    high_v = [float(v) for v in (element.get("to") or [16, 16, 16])]
+    span = high_v[axis] - low_v[axis]
     if span <= 1e-9:
         return element
-    frac_from = (x_from - low[0]) / span
-    frac_to = (x_to - low[0]) / span
-    frac_from = min(max(frac_from, 0.0), 1.0)
-    frac_to = min(max(frac_to, 0.0), 1.0)
+    frac_from = min(max((low - low_v[axis]) / span, 0.0), 1.0)
+    frac_to = min(max((high - low_v[axis]) / span, 0.0), 1.0)
     if frac_from <= 1e-9 and frac_to >= 1 - 1e-9:
         return element
     cropped = json.loads(json.dumps(element))
-    cropped["from"][0] = x_from
-    cropped["to"][0] = x_to
+    cropped["from"][axis] = low
+    cropped["to"][axis] = high
     for face, data in (cropped.get("faces") or {}).items():
         uv = data.get("uv")
         if not uv:
             continue
-        # north/south/up/down 的 u 轴对应 x；east/west 的 u 轴对应 z，不裁。
-        if face in ("east", "west"):
+        # u 轴跟长度轴一致的面才裁：长度轴 x 时是 north/south/up/down；长度轴 z 时是 east/west/up/down。
+        u_follows_length = (axis == 0 and face in ("north", "south", "up", "down")) or \
+                           (axis == 2 and face in ("east", "west", "up", "down"))
+        if not u_follows_length:
             continue
         u0, v0, u1, v1 = [float(v) for v in uv]
         data["uv"] = [u0 + (u1 - u0) * frac_from, v0,
@@ -1300,20 +1306,19 @@ def _crop_element_x(element: dict, x_from: float, x_to: float) -> dict:
 
 
 def parts_model(block_id: str, state: str | None, neighbors: str = "isolated") -> dict | None:
-    """按状态与"哪一端接了邻块"拼出桥面。四种相邻情况各是一套互斥补块。
+    """按状态与"哪一端接了邻块"拼出几何。逐端判定：接了补延伸件，没接补边板。
 
-    Java（BridgeDeckMesh.render）逐端算：
-    - 这一端接了邻块（连接件存在）：base 铺到格子边（0 / 16），补一块连接件，这一端**没有边板**；
-    - 这一端没接（边板外露）：base 让出 3px（3 / 13），补一块边板——**钉子画在边板上**。
-    所以"_左边接了"时钉子自然跑到右端去，不会两端重复。相邻掩码不在 blockstate 里，
-    由 `neighbors` 显式声明：isolated / left / right / both。
-
-    车道相邻的两条之间，base 朝对方的那一面不画（连续板面不该有接缝）。
+    Java（BridgeDeckMesh.render）逐端算 showWestEdge/showEastEdge：接上的那端 base 铺到格子边、
+    补延伸件、不画边板；没接的那端 base 让出 crop 宽度、补边板（钉子画在边板上）。
+    相邻掩码不在 blockstate 里（ownsConnector 要读世界），由 neighbors 显式声明：
+    isolated / left / right / both。
     """
     found = parts_source(block_id)
     if not found:
         return None
-    source, parts = found
+    source, parts, spec = found
+    roles = spec.get("roles") or {}
+    crop = float(spec.get("crop", 3))
     elements = source.get("elements") or []
     props = variant_props(state or "")
     try:
@@ -1329,29 +1334,23 @@ def parts_model(block_id: str, state: str | None, neighbors: str = "isolated") -
     linked_right = neighbors in ("right", "both")
     picked: list[dict] = []
     for lane in lanes_list:
-        base_index = lane.get("base")
+        base_index = lane.get(roles.get("base", "base"))
         if not isinstance(base_index, int) or not 0 <= base_index < len(elements):
             continue
         base = elements[base_index]
         if linked_left and linked_right:
             picked.append(base)
         else:
-            picked.append(_crop_element_x(base, 0.0 if linked_left else 3.0,
-                                          16.0 if linked_right else 13.0))
-        if not linked_left:
-            index = (lane.get("edges") or {}).get("west")
-            if isinstance(index, int) and 0 <= index < len(elements):
-                picked.append(elements[index])
-        if not linked_right:
-            index = (lane.get("edges") or {}).get("east")
-            if isinstance(index, int) and 0 <= index < len(elements):
-                picked.append(elements[index])
-        if linked_left:
-            index = (lane.get("connectors") or {}).get("west")
-            if isinstance(index, int) and 0 <= index < len(elements):
-                picked.append(elements[index])
-        if linked_right:
-            index = (lane.get("connectors") or {}).get("east")
+            picked.append(_crop_element(block_id, base,
+                                        0.0 if linked_left else crop,
+                                        16.0 if linked_right else 16.0 - crop))
+        ends = roles.get("end_pieces") or {}
+        extends = roles.get("extensions") or {}
+        for side, linked in (("west", linked_left), ("east", linked_right)):
+            if linked:
+                index = (lane.get(extends.get(side, "connectors")) or {}).get(side)
+            else:
+                index = (lane.get(ends.get(side, "edges")) or {}).get(side)
             if isinstance(index, int) and 0 <= index < len(elements):
                 picked.append(elements[index])
     if not picked:
@@ -1412,7 +1411,8 @@ def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = F
     if sourced is not None:
         loaded = [(f"{block_id}#parts", sourced,
                    int((sourced.get("rotation") or {}).get("x", 0)),
-                   FACING_DEGREES.get(variant_props(state or "").get("facing", ""), 0))]
+                   int((parts_spec(block_id) or {}).get("facing", {}).get(
+                       variant_props(state or "").get("facing", ""), 0)))]
         refs: list[str] = []
         for _mid, model, _x, _y in loaded:
             for ref in element_refs(model.get("elements") or [], model.get("textures") or {}):
