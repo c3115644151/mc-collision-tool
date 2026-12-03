@@ -482,73 +482,55 @@ class RootTransformTest(unittest.TestCase):
 
 
 
-class PartsSourceTest(unittest.TestCase):
-    """浅桥木板：几何在 model_sources 的两份数据里，按 lanes 选车道、按相邻情况选补块。"""
+class PluginGeometryTest(unittest.TestCase):
+    """渲染器拼几何的方块由项目插件声明：引擎只认契约，不认任何方块。"""
 
-    def test_isolated_keeps_the_end_trims(self):
-        # Java：孤立时 base 裁到 3..13，两端补边板（钉子在这两块上）。只画 base 会变成纯木板。
-        model = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1")
-        self.assertEqual(model["parts"], 3)   # base + west/east 边板
-        self.assertEqual(model["elements"][0]["from"][0], 3.0)
-        self.assertEqual(model["elements"][0]["to"][0], 13.0)
+    PLUGIN = '''def describe(block_id):
+    if block_id != "demo":
+        return None
+    return {"options": [{"key": "ends", "label": "ends", "default": "a",
+                         "values": [{"value": "a", "label": "A"}, {"value": "b", "label": "B"}]}]}
 
-    def test_each_end_is_decided_on_its_own(self):
-        # 逐端独立：接上的一端补连接件（base 铺到格子边），没接的一端补边板与钉子。
-        both = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1",
-                                      neighbors="both")
-        xs = [v for e in both["elements"] for v in (e["from"][0], e["to"][0])]
-        self.assertAlmostEqual(min(xs), -5.0)
-        self.assertAlmostEqual(max(xs), 21.0)
-        left = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1",
-                                      neighbors="left")
-        xs = [v for e in left["elements"] for v in (e["from"][0], e["to"][0])]
-        self.assertAlmostEqual(min(xs), -5.0)
-        self.assertAlmostEqual(max(xs), 16.0)   # 只接了前段：后段仍是边板，不外伸
-        right = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1",
-                                       neighbors="right")
-        xs = [v for e in right["elements"] for v in (e["from"][0], e["to"][0])]
-        self.assertAlmostEqual(min(xs), 0.0)
-        self.assertAlmostEqual(max(xs), 21.0)
 
-    def test_no_block_specific_constants_in_the_reader(self):
-        # 渲染器拼几何是一类方块，不是一块：常量必须在 artwork/index/renderer_parts.json，
-        # 代码里出现方块 id 或写死的朝向角度就说明又给单个模型做了特调。
-        source = Path(block_mesh.__file__).read_text(encoding='utf-8')
-        self.assertNotIn('bridge_deck', source)
-        self.assertNotIn('FACING_DEGREES', source)
-        self.assertIsNone(block_mesh.parts_source('no_such_block'))
+def mesh(block_id, state, options):
+    if block_id != "demo":
+        return None
+    lift = [0, 3, 0] if options.get("ends") == "b" else [0, 0, 0]
+    return {"elements": [{"from": [0, 0, 0], "to": [16, 0, 16],
+                          "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#t"}}}],
+            "textures": {"t": "minecraft:block/stone"}, "lift": lift}
+'''
 
-    def test_adjacent_lanes_hide_the_seam(self):
-        # 两条相邻车道之间不该多画一个面：lanes=3（车道 0+1）比两条独立车道少两面。
-        # Java 对 base 与两端的补块都传了 northNeighborLane/southNeighborLane，
-        # 所以接缝处每条车道的三个元素各少一面（base + 两个边板 = 3 对）。
-        pair = block_mesh.build_block_mesh("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=3")
-        single = block_mesh.build_block_mesh("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1")
-        self.assertEqual(len(pair["quads"]), 2 * len(single["quads"]) - 6)
+    def test_plugin_contract_round_trip(self):
+        import tempfile
+        import geometry_plugin
+        import project_paths
+        with tempfile.TemporaryDirectory() as tmp:
+            module = Path(tmp) / "studio_geometry.py"
+            module.write_text(self.PLUGIN, encoding="utf-8")
+            geometry_plugin._CACHE.clear()
+            old = getattr(project_paths, "geometry_plugin_path", None)
+            project_paths.geometry_plugin_path = str(module)
+            try:
+                self.assertEqual(geometry_plugin.describe("demo")["options"][0]["key"], "ends")
+                plain = block_mesh.build_block_mesh("demo")
+                lifted = block_mesh.build_block_mesh("demo", options={"ends": "b"})
+                self.assertTrue(plain["quads"], "插件几何应当被拼成四边形")
+                self.assertAlmostEqual(min(p[1] for q in plain["quads"] for p in q["pos"]), 0.0)
+                self.assertAlmostEqual(min(p[1] for q in lifted["quads"] for p in q["pos"]), 3.0)
+            finally:
+                if old is None:
+                    del project_paths.geometry_plugin_path
+                else:
+                    project_paths.geometry_plugin_path = old
+                geometry_plugin._CACHE.clear()
 
-    def test_each_facing_hugs_the_shape_boxes(self):
-        # 形状表（运行时 dump）是判据：north lanes=1 → z0..5；east lanes=1 → x11..16；等 7 组。
-        expected = {
-            ("north", 1): (0.0, 16.0, 0.0, 5.0),
-            ("north", 4): (0.0, 16.0, 11.0, 16.0),
-            ("east", 1): (11.0, 16.0, 0.0, 16.0),
-            ("east", 4): (0.0, 5.0, 0.0, 16.0),
-            ("south", 1): (0.0, 16.0, 11.0, 16.0),
-            ("west", 1): (0.0, 5.0, 0.0, 16.0),
-            ("west", 4): (11.0, 16.0, 0.0, 16.0),
-        }
-        for (facing, lanes), (xmin, xmax, zmin, zmax) in expected.items():
-            mesh = block_mesh.build_block_mesh(
-                "bridge_deck", f"facing={facing},inherited_from=0,inherited_lanes=0,lanes={lanes}")
-            xs = [p[0] for q in mesh["quads"] for p in q["pos"]]
-            zs = [p[2] for q in mesh["quads"] for p in q["pos"]]
-            ys = [p[1] for q in mesh["quads"] for p in q["pos"]]
-            self.assertAlmostEqual(min(xs), xmin, places=3, msg=f"{facing} lanes={lanes} x")
-            self.assertAlmostEqual(max(xs), xmax, places=3, msg=f"{facing} lanes={lanes} x")
-            self.assertAlmostEqual(min(zs), zmin, places=3, msg=f"{facing} lanes={lanes} z")
-            self.assertAlmostEqual(max(zs), zmax, places=3, msg=f"{facing} lanes={lanes} z")
-            self.assertAlmostEqual(min(ys), 0.0, places=3)
-            self.assertAlmostEqual(max(ys), 3.0, places=3)
+    def test_engine_has_no_block_knowledge(self):
+        import re
+        source = Path(block_mesh.__file__).read_text(encoding="utf-8")
+        for word in ("bridge", "pastoral", "neighbors", "connector", "lane"):
+            self.assertIsNone(re.search(r"\b" + word, source, re.IGNORECASE), word)
+
 
 
 if __name__ == "__main__":

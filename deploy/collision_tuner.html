@@ -208,7 +208,7 @@ kbd{font:10.5px ui-monospace,monospace;border:1px solid var(--line2);border-radi
     <select id="state" class="state" title="变体：同一种形状调一份碰撞盒，贴图不同的外观不另起一行"></select>
     <select id="look" class="state" title="外观：同一副骨架、不同的贴图（暗/亮、金/银/铜），只影响画什么"></select>
         <label class="asm" title="开=把各格拼成整件（玩家在游戏里看到的样子）；关=只画当前状态那一格（与原版逐状态一致）"><input type="checkbox" id="assemble" checked> 拼整件</label>
-      <label class="asm" title="相邻情况不在 blockstate 里（连接件要读世界）。逐端决定：接上的一端补连接件，没接的一端补边板与钉子"><select id="neighbors" title="哪一端接上了栅栏/柱子：接上的那端补连接件（伸出格子），没接的那端补边板（钉子）"><option value="isolated">两端都空</option><option value="left">只接前段</option><option value="right">只接后段</option><option value="both">两端都接</option></select> 相邻</label>
+      <span id="opts"></span>
     <label class="asm" title="开=按原版剔背面（RenderPipeline 默认 cull，1.21+ 起 terrain/cutout 都剔）；关=两面全画，等于美术在 Blockbench 里看到的样子。负尺寸元素（彩灯的壳）两种看法完全不同。"><input type="checkbox" id="cull" checked> 剔背面</label>
     <button class="btn" id="btn-solve-top" title="按这个方块自己的模型重新解一份碰撞盒">求解</button>
   </div>
@@ -365,9 +365,9 @@ function renderList() {
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 S.assemble = true;
-S.neighbors = "isolated";
+S.options = {};
 const queryFor = (state) => (state ? "&state=" + encodeURIComponent(state) : "") + (S.assemble ? "&assemble=1" : "") +
-  (S.neighbors && S.neighbors !== "isolated" ? "&neighbors=" + S.neighbors : "");
+  Object.entries(S.options).map(([k, v]) => "&opt." + encodeURIComponent(k) + "=" + encodeURIComponent(v)).join("");
 // 画哪张外观是渲染问题；盒子按形状（S.state，行代表）存，两种外观共用一份。
 const meshQuery = () => queryFor(S.look || S.state);
 const stateQuery = () => queryFor(S.state);
@@ -450,7 +450,6 @@ function wireCull() {
 
 function wireAssemble() {
   const box = $("assemble");
-  const pickN = $("neighbors");
   if (!box || box._wired) return;
   box._wired = true;
   box.onchange = async () => {
@@ -461,17 +460,7 @@ function wireAssemble() {
     buildGeometry();
     fitView();
   };
-  if (pickN) {
-    pickN.value = S.neighbors;
-    pickN.onchange = async () => {
-      S.neighbors = pickN.value;
-      const name = S.sel;
-      if (!name) return;
-      S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
-      buildGeometry();
-      fitView();
-    };
-  }
+
 }
 
 function renderChips(b) {
@@ -936,7 +925,44 @@ function highlightSelection() {
     el.classList.toggle("on", S.selBox !== null && +el.dataset.box === S.selBox);
   });
 }
+// 视口选项由几何插件声明（/api/mesh 的 options），页面不认识任何具体方块的概念：
+// 每个选项渲染成一个下拉，改动后把 opt.<key>=<value> 带回服务端重新取网格。
+function renderOptions(mesh) {
+  const box = $("opts");
+  if (!box) return;
+  const opts = (mesh && mesh.options) || [];
+  const sig = opts.map((o) => o.key + "=" + (S.options[o.key] || o.default || "")).join("|");
+  if (box._sig === sig) return;
+  box._sig = sig;
+  box.innerHTML = "";
+  for (const o of opts) {
+    const label = document.createElement("label");
+    label.className = "asm";
+    label.title = o.title || o.label || "";
+    const sel = document.createElement("select");
+    for (const v of o.values || []) {
+      const op = document.createElement("option");
+      op.value = v.value;
+      op.textContent = v.label;
+      sel.appendChild(op);
+    }
+    S.options[o.key] = S.options[o.key] || o.default || ((o.values || [{}])[0] || {}).value;
+    sel.value = S.options[o.key];
+    sel.onchange = async () => {
+      S.options[o.key] = sel.value;
+      if (!S.sel) return;
+      S.mesh = await api("/api/mesh?name=" + encodeURIComponent(S.sel) + meshQuery());
+      buildGeometry();
+      fitView();
+    };
+    label.appendChild(sel);
+    label.appendChild(document.createTextNode(" " + (o.label || o.key)));
+    box.appendChild(label);
+  }
+}
+
 async function buildGeometry() {
+  renderOptions(S.mesh);
   if (!gl) return;
   const m = S.mesh || { quads: [] };
   const verts = [];
