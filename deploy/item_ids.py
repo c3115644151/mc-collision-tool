@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Which registered items are real inventory items, and which are internal parts.
 
-ModItems.java registers both player-facing items and internal render parts
-(globe_sphere_render, wheelbarrow_wheel, weather_vane_base, ...). A registered id is
+The items registry declares both player-facing items and internal render parts
+(render parts, panel pieces, ...). A registered id is
 not proof that the item belongs in a GUI icon sheet, so the creative tab list is the
-source of truth for "official": ModCreativeTabs.java is what the player can actually
+source of truth for "official": the creative tab is what the player can actually
 pick, and anything registered but absent there is a component.
 
 Usage: python tools/deploy/item_ids.py [--root DIR] [--all]
@@ -13,38 +13,37 @@ from __future__ import annotations
 
 import argparse
 import re
+
+import project_paths
 import sys
 from pathlib import Path
 
 REGISTRATION = re.compile(
     r"DeferredItem<\w+>\s+(\w+)\s*=\s*ITEMS\.register\w*\(\s*\"([a-z0-9_]+)\"")
-TAB_ENTRY = re.compile(r"ModItems\.(\w+)")
+TAB_ENTRY = re.compile(r"\w+\.(\w+)")
 SECTION = re.compile(r"//\s*==\s*(\d{2})\s+(.+?)\s*$", re.M)
 
 
-def _java_source(root: Path, filename: str) -> Path:
-    """Find one registration file without assuming the project's package name.
+def _java_source(root: Path, kind: str) -> Path:
+    """The project's items or tabs registry, resolved by shape rather than by file name.
 
-    The path used to be hardcoded to this project's package. Any mod that keeps the conventional
-    file name under src/main/java works instead, and an ambiguous or missing file fails with the
-    file name in the message rather than a bare FileNotFoundError.
+    A project may pin the names in artwork/index/java_sources.json; otherwise the file is found
+    by what it declares, so the toolkit never assumes a package or a class name.
     """
-    matches = sorted((root / "src" / "main" / "java").rglob(filename))
-    if not matches:
-        raise SystemExit(f"{filename} not found under src/main/java: the item order has no source")
-    if len(matches) > 1:
-        raise SystemExit(f"{filename} found {len(matches)} times under src/main/java; keep one")
-    return matches[0]
+    path = project_paths.java_source(kind, root)
+    if path is None:
+        raise SystemExit(f"no {kind} registry found under src/main/java: the item order has no source")
+    return path
 
 
 def registered_items(root: Path) -> dict[str, str]:
-    """constant name -> item id, for every ITEMS.register* call in ModItems.java."""
-    source = _java_source(root, "ModItems.java").read_text(encoding="utf-8")
+    """constant name -> item id, for every registration in the project items registry."""
+    source = _java_source(root, "items").read_text(encoding="utf-8")
     return {name: item_id for name, item_id in REGISTRATION.findall(source)}
 
 
 def _tab_source(root: Path) -> str:
-    return _java_source(root, "ModCreativeTabs.java").read_text(encoding="utf-8")
+    return _java_source(root, "tabs").read_text(encoding="utf-8")
 
 
 def tab_items(root: Path) -> set[str]:

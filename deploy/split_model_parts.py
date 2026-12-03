@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Split exported Java block model elements into reusable multipart assets.
 
-Example: split a table into its common body and four hideable edge strips.
-  python tools/deploy/split_model_parts.py table.json out_dir \
+Example: split a piece into its common body and four hideable edge strips.
+  python tools/deploy/split_model_parts.py piece.json out_dir \
       --part base=0,1,2,3,4 --part edge_east=5 --part edge_west=6 \
       --part edge_south=7 --part edge_north=8
 """

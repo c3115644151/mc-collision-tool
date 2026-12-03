@@ -6,7 +6,7 @@ The studio draws both, so a box far from the geometry is the one defect a user c
 knowing anything about Java. This walks every block and every representative state, splits the
 model and the boxes into the same cells, and reports the cells where the two do not touch.
 
-    python -m mcmodel collision-audit [--only bed,arch] [--json build/audit.json]
+    python -m mcmodel collision-audit [--only A,B] [--json build/audit.json]
 """
 from __future__ import annotations
 
@@ -95,6 +95,11 @@ def audit_state(name: str, state: str | None) -> list[dict]:
         if keep:
             cells = keep
     mesh = tuner.mesh_payload(name, payload.get("state"), assemble=True)
+    if mesh.get("entityOnly"):
+        # 本体由方块实体渲染器画（镜面、分件等）。blockstate 里只剩占位或静态框，
+        # 拿它比盒子会把"渲染器画的格"误报成"模型缺失"。
+        return [{"block": name, "state": payload.get("state"), "cell": None, "gap": None,
+                 "kind": "entity-drawn"}]
     quads = mesh.get("quads") or []
     if not quads:
         return [{"block": name, "state": payload.get("state"), "cell": None, "gap": None,
@@ -164,7 +169,7 @@ def main(argv=None) -> int:
             checked += 1
             problems.extend(found)
     # "问题 38" 会让人以为有 38 处错位：把"缺陷"和"记账"分开念，缺陷才决定退出码。
-    notes = {"invisible-cells", "no-artifact"}
+    notes = {"invisible-cells", "no-artifact", "entity-drawn"}
     # 记账类 kind 后面带计数（"invisible-cells 21"），按首词归类。
     defects = [row for row in problems if row["kind"].split()[0] not in notes]
     counted = [row for row in problems if row["kind"].split()[0] in notes]

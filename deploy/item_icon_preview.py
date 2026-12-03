@@ -38,7 +38,7 @@ GUI_VIEW_DIR = (1.0, math.sqrt(2.0) * math.tan(math.radians(30.0)), -1.0)
 # 镂空（cutout）渲染类型的丢弃阈值是 alpha < 0.1，不是 0.5：原版
 # rendertype_cutout 的片元着色器写的是 "if (color.a < 0.1) discard;"，保留下来的
 # 像素以原色直接写入（cutout 不开混合，所以半透明像素显示为全色）。阈值取 128
-# 会把 0.1–0.5 之间的像素整片丢掉，地毯、灯罩和花架的边缘因此比游戏里窄一圈。
+# 会把 0.1–0.5 之间的像素整片丢掉，贴地件、灯罩和支架件的边缘因此比游戏里窄一圈。
 ALPHA_CUTOUT = 26
 
 # GUI 物品图标没有任何方向明暗：ItemFeatureRenderer.renderItem 把烘焙 quad 直接
@@ -279,12 +279,12 @@ def load_sprite(path: Path, frame: int = 0) -> Image.Image | None:
 def _load_sprite_uncached(path: Path, frame: int = 0) -> Image.Image | None:
     """Load a texture as one sprite frame.
 
-    An animated sprite ships as a vertical strip (the 彩灯 shell is 32x128 with four
+An animated sprite ships as a vertical strip (a negative-size shell is 32x128 with four
     32x32 frames) whose height is the frame count times the frame height. Face UVs are
     measured against the frame, so sampling the whole strip stretched every face
     window four times too tall and the icon read as horizontal amber bands instead
-    of a lamp. The frame height comes from the sprite's .mcmeta, falling back to the
-    sprite width, which is the frame shape for every strip this project ships.
+    of a lit part. The frame height comes from the sprite's .mcmeta, falling back to the
+    sprite width, which is the frame shape every strip sheet of this kind carries.
     """
     path = Path(path)
     if not path.is_file():
@@ -346,7 +346,7 @@ def tinted_water_sprite(texture: Image.Image | None, texture_ref: str | None) ->
     """
     if texture is None or not texture_ref:
         return texture
-    # 判据是"这张精灵是水面"，不是"名字里有 water"：water_barrel 的桶板、water_wheel 的轮辐
+    # 判据是"这张精灵是水面"，不是"名字里有 water"：木桶的桶板、轮子的轮辐
     # 都叫 water，按子串判会把它们整块染成蓝的。水面精灵名单是工程数据（artwork/index/
     # water_textures.json），缺省值就是三个已知的水面。
     if sprite_name(texture_ref) not in WATER_SPRITES | project_water_sprites():
@@ -522,7 +522,7 @@ def render_projected_icon(model: dict, texture_resolver: Callable[[str], Path | 
 
     # GUI 等轴测默认走逐像素 z-buffer：Minecraft 用深度缓冲决定遮挡，与 quad
     # 顺序无关；painter/元素顺序都无法同时正确处理所有模型（床要元素顺序、
-    # 彩灯要深度顺序）。其它正交视图（公告板/碰撞预览）有 art-directed 叠放
+# 负尺寸壳要深度顺序）。其它正交视图（公告板/碰撞预览）有 art-directed 叠放
     # 语义，保留 painter 深度排序。numpy 缺失时自动回退 painter。
     if depth_buffer is None:
         depth_buffer = view == "isometric"
@@ -547,7 +547,7 @@ def render_projected_icon(model: dict, texture_resolver: Callable[[str], Path | 
     pixels_per_unit = pixels_per_unit or (size / 16.0)
     # Minecraft 的方块模型没有逐 quad 深度排序：同一 render type 内就是按
     # 元素（再按面）的声明顺序绘制，后画的盖住先画的。GUI 等轴测必须照此，
-    # 否则按深度排序会让白色床垫盖住床的绿色被子（实测），与游戏内不符。
+# 否则按深度排序会让白色软垫盖住底座的颜色（实测），与游戏内不符。
     # quads 已经按元素顺序 append，所以等轴测视图直接按插入顺序绘制即可。
     # front/side/top 是公告板/碰撞预览用的正交视图，仍按深度排序让贴纸类
     # 前层可见。

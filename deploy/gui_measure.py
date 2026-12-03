@@ -144,7 +144,7 @@ def measure(model, scale=1.0, ty=0.0):
         'recommended_scale': round(14.1 / max(w, h) * 1.022, 4) if max(w, h) > 0 else 0.625,
         # ty is positive-up while projected screen Y is positive-down; use the
         # visible-alpha centering pipeline for final placement, not box bounds.
-        # 实测基准: 同类扁平模型 (wooden_stool=+0.3, firewood_bundle=+0.6) 均远小于居中值,
+        # 实测基准: 同类扁平模型的偏移值均远小于居中值,
         # 视觉对齐以同类模型实测点为准, 勿直接套用居中公式。
         'recommended_ty': round(cy - 8, 3),  # center projected box on the GUI cell's y=8 line
     }

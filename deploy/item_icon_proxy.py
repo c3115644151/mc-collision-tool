@@ -37,7 +37,7 @@ fitted to this edge; a genuinely smaller model gets a proportional target
 via ``gui_icon_target_px`` so it is not inflated to a full slot.
 """
 # 满格方块经 GUI 相机投影后的可见下边缘(投影单位, 未乘 0.625 scale)。
-# 矮模型(<1格)贴底时把可见下边缘对齐到这里, 等于原版地毯的贴地表现。
+# 矮模型(<1格)贴底时把可见下边缘对齐到这里, 等于原版贴地件的贴地表现。
 GUI_FLOOR_Y = 12.5625
 
 
@@ -397,7 +397,7 @@ def fit_gui_projection(model: dict[str, Any], texture_resolver,
     # the residual removes that bias. Use the visible-alpha bounding-box centre
     # here, the same measure the first pass used, so both passes agree on what
     # "centred" means; the alpha-weighted centre would fight it on asymmetric
-    # shapes (a lamp with a heavy base and a thin stem, for example).
+    # shapes (a piece with a heavy base and a thin stem, for example).
     final_box = final["bounds"]
     residual_x = (final_box[0] + final_box[2]) * 0.5
     if floor_anchor:

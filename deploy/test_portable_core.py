@@ -23,15 +23,21 @@ sys.path.insert(0, str(TOOLS))
 
 from mcmodel.registry import engine_commands  # noqa: E402
 
-# The names that make a file project-bound. Assembled so this gate does not match itself.
-# The id is the obvious one; the rest are content words - a family name, a currency, a model id -
-# which bind the engine to this mod just as hard, even though they are not the mod's name.
-PROJECT_LITERALS = (
-    "pastoral" + "_home", "pastoral" + "home", "pastoral" + "-home",
-    "横" + "放", "竖" + "放", "摊" + "开",
-    "金" + "币", "银" + "币", "铜" + "币",
-    "coin" + "_pile", "camp" + "_book", "book" + "_open", "stack" + "_gold",
-)
+# The names that make a file project-bound come from the project, not from this file: the
+# same list the purity gate uses (artwork/index/engine_purity_terms.json). A toolkit with no
+# project has nothing to match against and skips.
+sys.path.insert(0, str(DEPLOY))
+sys.path.insert(0, str(TOOLS / "common"))
+import json  # noqa: E402
+from project_paths import artwork_root  # noqa: E402
+
+_terms_path = artwork_root() / "index" / "engine_purity_terms.json"
+if not _terms_path.is_file():
+    print("no project terms file in this checkout: the engine closure has nothing to match")
+    raise SystemExit(0)
+_data = json.loads(_terms_path.read_text(encoding="utf-8"))
+PROJECT_LITERALS = tuple([str(_data.get("mod_id") or "")] + [str(t) for t in _data.get("terms") or []] if _data.get("mod_id") else [str(t) for t in _data.get("terms") or []])
+
 
 IMPORT = re.compile(r"^\s*(?:from\s+([A-Za-z0-9_]+)\s+import|import\s+([A-Za-z0-9_]+))", re.M)
 
@@ -70,7 +76,7 @@ for name in graph:
     text = path.read_text(encoding="utf-8", errors="replace")
     for number, line in enumerate(text.splitlines(), start=1):
         lowered = line.lower()
-        if any(literal in lowered for literal in PROJECT_LITERALS):
+        if any(literal and literal.lower() in lowered for literal in PROJECT_LITERALS):
             problems.append(f"deploy/{name}.py:{number}: {line.strip()[:100]}")
 
 print(f"engine closure: {len(graph)} files from {len(roots)} engine commands")

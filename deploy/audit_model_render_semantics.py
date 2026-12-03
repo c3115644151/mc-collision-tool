@@ -16,7 +16,7 @@ Every rule here is a failure that actually shipped and had to be diagnosed from 
    A plain ascending box with six opaque faces and no rotation really does bury what it holds.
 2. Draw order. Inside one block model all quads share a render type, so a translucent shell and an
    opaque core are submitted in the order the elements are listed. Shell first buries the core and
-   the lamp reads as a cream brick (build/shots/pl_v8.png).
+   the icon reads as one flat colour (build/shots/...).
 3. "render_type" in the model JSON. It does not exist in 26.1.2 - the decompiled sources have zero
    hits - and the render type is chosen from the texture's alpha at bake time
    (BlockModelRenderState.java:57-59). Writing the field looks authoritative and does nothing.

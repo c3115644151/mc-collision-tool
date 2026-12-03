@@ -69,6 +69,46 @@ def artwork_root(override: str | None = None, root: Path | None = None) -> Path:
     return base / get_artwork_dir(override)
 
 
+def java_source(kind: str, root: Path | None = None) -> Path | None:
+    """The Java file that declares one registry, found by shape rather than by name.
+
+    kind is items, blocks or tabs. A project may pin the filenames in
+    artwork/index/java_sources.json; otherwise the file is found by what it contains, so the
+    toolkit never has to know what a project calls its registry classes.
+    """
+    import json
+    import re
+
+    base = Path(root) if root is not None else ROOT
+    pinned = artwork_root(root=base) / "index" / "java_sources.json"
+    if pinned.is_file():
+        try:
+            name = json.loads(pinned.read_text(encoding="utf-8")).get(kind)
+        except (OSError, ValueError):
+            name = None
+        if name:
+            path = base / "src" / "main" / "java" / name
+            if path.is_file():
+                return path
+    pattern = {
+        "items": r"DeferredRegister\.Items|DeferredItem<",
+        "blocks": r"DeferredRegister\.Blocks|DeferredBlock<",
+        "tabs": r"output\.accept\(",
+    }.get(kind)
+    if pattern is None:
+        return None
+    start = base / "src" / "main" / "java"
+    best: tuple[int, Path] | None = None
+    if start.is_dir():
+        for path in start.rglob("*.java"):
+            try:
+                hits = len(re.findall(pattern, path.read_text(encoding="utf-8", errors="replace")))
+            except OSError:
+                continue
+            if hits and (best is None or hits > best[0]):
+                best = (hits, path)
+    return best[1] if best else None
+
 def model_sources(override: str | None = None, root: Path | None = None) -> Path:
     return artwork_root(override, root) / "model_sources"
 
@@ -89,5 +129,19 @@ def icon_overrides(override: str | None = None, root: Path | None = None) -> Pat
     return overrides_root(override, root) / "item_icon_overrides.json"
 
 
-def piano_keys(override: str | None = None, root: Path | None = None) -> Path:
-    return artwork_root(override, root) / "piano_keys.json"
+def recolor_root(override: str | None = None, root: Path | None = None) -> Path:
+    """Reference ramps and per-piece registries: project art decisions, not engine constants."""
+    return artwork_root(override, root) / "index" / "recolor"
+
+
+def palettes(override: str | None = None, root: Path | None = None) -> Path:
+    return recolor_root(override, root) / "palettes.json"
+
+
+def palette_shading(override: str | None = None, root: Path | None = None) -> Path:
+    return recolor_root(override, root) / "palette_shading.json"
+
+
+def recolor_overrides(override: str | None = None, root: Path | None = None) -> Path:
+    return recolor_root(override, root) / "recolor_overrides.json"
+

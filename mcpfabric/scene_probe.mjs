@@ -12,10 +12,10 @@ import { RESOURCE_COMMAND } from './project.mjs';
 //
 // Job shape (only name is required):
 // {
-//   "name": "rope_lamps",
+//   "name": "<scene>",
 //   "reload": {"command": "<project reload command>", "settleMs": 25000},
 //   "reset":  ["kill @e[type=<mod>:<entity>]"],
-//   "script": "build/scenes/rope_lamps.js",
+//   "script": "build/scenes/<scene>.js",
 //   "after":  ["tp Dev 119.5 -61 -196 180 15"],
 //   "waitMs": 500,
 //   "commands": ["data get entity @e[type=<mod>:<entity>,limit=1]"],
@@ -198,10 +198,10 @@ function main() {
   }
 
   // A scene script fires mc.call('command.run') without a receipt, and a dropped setblock looks
-  // exactly like a block that never existed: the lamp simply is not there when the probe reads it.
+  // exactly like a block that never existed: the part simply is not there when the probe reads it.
   // Anything that must exist goes through set_block, which echoes the resulting state.
   //
-  // A circuit has stages (power on, take a lamp back, cut power) and each stage has to be read
+  // A circuit has stages (power on, remove a part, cut power) and each stage has to be read
   // before the next one runs, so a job is a list of stages rather than one flat snapshot. A job
   // without steps is still one stage holding the old flat keys.
   report.stages = [];
@@ -220,7 +220,7 @@ function main() {
     checkAll(stage.checks ?? [], bag.stateChecks);
     entityCheckAll(stage.entityChecks ?? [], bag.entityChecks);
     blockNbtCheckAll(stage.blockNbtChecks ?? [], bag.blockNbtChecks);
-    // A circuit stage is worth a photo too: "powered" needs the lamps lit in the frame, while
+    // A circuit stage is worth a photo too: "powered" needs the parts lit in the frame, while
     // "released" needs them dim, and both belong to the same run.
     bag.shots = {};
     for (const shot of stage.shots ?? []) bag.shots[shot.name ?? shot.out] = shoot(shot);

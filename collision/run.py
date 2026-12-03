@@ -387,7 +387,7 @@ def main():
         if args.json:
             _write_artifact(args.json, args.model, args.res, local_by_cell)
 
-        # 属性映射：调用方此前只能手推 gx/gy -> PART/LAYER，壁炉就是这样错位的
+        # 属性映射：调用方此前只能手推 gx/gy -> PART/LAYER，多格件就是这样错位的
         anchor = tuple(int(v) for v in args.anchor.split(','))
         property_map = cell_property_map(grid, anchor)
         print("\n=== 多格属性映射 (可直接粘进 DecorativeStructureBlock 子类) ===")

@@ -232,7 +232,7 @@ def shipped_cells(name: str, state: str | None = None) -> dict[str, list] | None
         # A blockstate may leave a property out (its default is implied); the dump always writes
         # every property. Match on the properties the studio actually names.
         wanted = dict(part.split("=", 1) for part in key.split(",") if "=" in part)
-        # 形状表可能只按朝向列（衣帽架只剩 facing），而状态里带 layer/column/row：先按全部属性找，
+        # 形状表可能只按朝向列（挂件只剩 facing），而状态里带 layer/column/row：先按全部属性找，
         # 找不到再丢掉格子属性找一次——否则同一格会被报成"游戏里 0 盒"。
         for selection in (wanted, {k: v for k, v in wanted.items() if k not in CELL_PROP_NAMES}):
             if not selection:
@@ -284,7 +284,7 @@ def java_payload(name: str) -> dict:
         ("array", re.compile(r"\bVoxelShape\[\]\s+(\w+)")),
         ("switch", re.compile(r"shapeFor\s*\(|switch\s*\(\s*state\.getValue")),
     )
-    # 形状常常不住在方块类里：*CollisionShapes.java 才是常量表（公告栏、衣帽架、遮阳伞都是这样）。
+    # 形状常常不住在方块类里：*CollisionShapes.java 才是常量表（公告栏、挂件、细高件都是这样）。
     base = klass[:-len("Block")] if klass.endswith("Block") else klass
     sources = [path] + sorted(p for p in source_root.rglob(f"{base}*Shapes.java"))
     seen = set()
@@ -376,7 +376,7 @@ def default_state(name: str) -> str | None:
 
     Two views were picking differently: the row list fell back to its first group (朝东),
     while the mesh fell back to the blockstate's own first entry (朝北). Same block, same
-    second, two orientations - so the bed looked "wrong until you switch a variant and come
+    second, two orientations - so the piece looked "wrong until you switch a variant and come
     back". Both now ask this one function.
     """
     known = variant_states(name)
@@ -465,8 +465,8 @@ def cell_offsets(name: str, state: str | None, cells: dict) -> dict[str, list[in
 
     The game measures a cell from the anchor and then turns it with the facing
     (DecorativeStructureBlock.rotateOffset): south is (-dx, -dz), east is (-dz, dx). Computing the
-    offset without that turn leaves the boxes of a south-facing bed half a block off the model, which
-    is exactly what the close-up audit reported (bed south/west gap 6).
+    offset without that turn leaves the boxes of a turned piece half a block off the model, which
+    is exactly what the close-up audit reported (turned state gap 6).
     """
     anchor = anchor_triple(name)
     matrix = _variant_rotation(name, state)
@@ -486,8 +486,8 @@ def cell_offsets(name: str, state: str | None, cells: dict) -> dict[str, list[in
 def declared_anchor(name: str) -> tuple[int, int, int]:
     """Which cell the piece hangs from, read off the blockstate when Java never declared it.
 
-    An arch draws its 3-block model only in the centre cell (px=1): the other cells apply a
-    placeholder. Measuring offsets from px=0 puts every box half an arch away from the model —
+    A multi-cell piece draws its model only in its anchor cell (px=1): the other cells apply a
+    placeholder. Measuring offsets from a zero anchor puts every box half a piece away from the model —
     the boxes look like they belong to the neighbour block.
     """
     data = block_mesh.blockstate(name)
@@ -505,7 +505,7 @@ def declared_anchor(name: str) -> tuple[int, int, int]:
 
 def _anchor_candidate(name: str, entries, best, best_extent):
     for props, value in entries:
-        # 只有 px/py 这种"以中间格为基准"的件才需要推导锚点（拱门只在中格画整件）。
+        # 只有 px/py 这种"以中间格为基准"的件才需要推导锚点（多格件只在中格画整件）。
         # layer/column/row 的网格件是从第 0 格铺开的，锚点就是 (0,0,0)，推导反而会整体偏一格。
         if "px" not in props and "py" not in props:
             continue
@@ -623,7 +623,7 @@ def bbox_for(name: str, state) -> list[float] | None:
 def model_bbox(name: str, rotation: tuple | None = None) -> list[float] | None:
     """The piece model's own corner box in block pixels, root transform and variant rotation included.
 
-    The grid the cells sit on has to be the grid the model is drawn on: a bed facing west is the same
+    The grid the cells sit on has to be the grid the model is drawn on: a turned piece is the same
     geometry turned a quarter turn, so its model box is turned too. Anchoring the cells on the
     unrotated box put every non-default facing's boxes beside the model.
     """
@@ -677,7 +677,7 @@ def grid_offset(props: dict, ranges: dict, bbox, matrix=None,
 
     The block's own keys say which cell a state is (layer/column/row, px/py); the game turns that
     into an offset with property - anchor (DecorativeStructureBlock.rotateOffset). Guessing the
-    grid from the model's corner box put a bed's boxes one row towards the foot.
+    grid from the model's corner box put a piece's boxes one row towards the foot.
     """
     offset = [0, 0, 0]
     for prop, axis in CELL_AXIS.items():
@@ -714,9 +714,9 @@ def model_span(name: str) -> tuple[float, float, float] | None:
 def _cells_from_shape_table(name: str, state: str | None) -> dict[str, list] | None:
     """Multipart pieces keep their cell structure in the Java shape table, not in the blockstate.
 
-    A bed is one model per facing with 216 shapes keyed column/layer/row; its blockstate has four
+    A multi-block piece is one model per facing with many shapes keyed column/layer/row; its blockstate has four
     entries and no cell properties at all. Reading cells off the blockstate therefore produced one
-    cell and half the bed lost its hitbox. The shape table is the authority here: group the variant
+    cell and one cell lost its hitbox. The shape table is the authority here: group the variant
     keys by their cell properties and keep the ones that match the state on show.
     """
     entry = shipped_shapes().get(name) or {}
@@ -779,7 +779,7 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
     cells: dict[str, list] = {}
     owners: dict[str, str] = {}
     # 整件模型只占一格时，格子并集是错的：床的 216 个形状是多格系统里"某一格"的样子，模型
-    # 只有一格大，把九个格子都摆出来就是盒子散在模型外面。只有模型本身跨格（拱门 x -16..32）
+    # 只有一格大，把九个格子都摆出来就是盒子散在模型外面。只有模型本身跨格（多格件 x -16..32）
     # 才并集。判据取模型包围盒，不猜属性。
     span = model_span(name)
     if span and max(span) <= 16.0 + 1e-6:
@@ -827,10 +827,10 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
         if not boxes:
             continue
         offset = named[1] if named else cell_offset_of(key)
-        # 逐状态的形状有时是本格坐标（拱门：每格都是 0..16 里的小盒子），有时是整件坐标（衣柜
+        # 逐状态的形状有时是本格坐标（多格件：每格都是 0..16 里的小盒子），有时是整件坐标（按格属性点名的件
         # layer=1 直接给 y 16..32）。判据只看数据本身：越出 0..16 就是整件坐标，减掉格偏移；
         # 全在本格内就是本格坐标，原样保留。混着按一边处理，另一边的盒子会整体错 16px。
-        # 只有"用格属性点名"的件才可能是多格坐标；单格件的小外沿（蜂箱顶杆伸到 -1..18）
+# 只有"用格属性点名"的件才可能是多格坐标；单格件的小外沿（如某件的顶杆伸到 -1..18）
         # 不该被当成另一格——那样会凭空多出一格重复盒子画在模型外面。
         has_cell_prop = any(prop in props for prop in CELL_AXIS)
         outside = has_cell_prop and any(box[0] < -1e-6 or box[1] < -1e-6 or box[2] < -1e-6
@@ -838,7 +838,7 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
                                         for box in boxes)
         if outside:
             # 整件坐标的格子：偏移从数据里量，不猜属性名。取所有盒的最小角向下取整到 16 的倍数，
-            # 减回去就是本格坐标，那个倍数就是这一格在整件里的位置（床的 layer 走 z、拱门的 px 走 x，
+# 减回去就是本格坐标，那个倍数就是这一格在整件里的位置（有的件 layer 走 z、有的 px 走 x，
             # 都自动落对轴）。以前按 "layer→y" 硬套，床的碰撞箱就整体错了一格。
             low = [min(box[axis] for box in boxes) for axis in range(3)]
             shift = [16 * int(low[axis] // 16) for axis in range(3)]
@@ -936,7 +936,7 @@ def block_payload(name: str, state: str | None = None) -> dict:
         cells = piece or cells
         # 游戏自己有形状的方块也一样要报差异：覆盖是叠在游戏那份之上的，叠出不同就是"没落地"。
         # 但多格件的每一格属于它自己的状态：拿当前状态的单格读数去比其余格，会把"游戏 0 盒"
-        # 报成没落地（拱门 7 格里有 6 格这样被误报）。
+        # 报成没落地（多格件 7 格里有 6 格这样被误报）。
         game_diff = diff_game(cells, piece_game_cells(name, cells, owners, state), state)
         return {
             "name": name,
@@ -1072,7 +1072,7 @@ _MESHES: dict[tuple[str, float], dict] = {}
 def thumb_png(item_id: str) -> bytes | None:
     """The item's own GUI icon, rendered through the generator's camera (not a second opinion).
 
-    A piece with no fitted proxy on disk -- an OBJ model (record_player) never gets one, the icon
+    A piece with no fitted proxy on disk -- an OBJ model never gets one, the icon
     pipeline only fits JSON cuboid models -- falls back to rasterising the same mesh the viewport
     draws, so the list and the 3D view cannot disagree.
     """
@@ -1100,8 +1100,8 @@ def without_cell_props(state: str | None) -> str | None:
     """Drop the props that say which cell a state is in, keep the ones that say how it looks.
 
     "整件" has to draw every cell, so asking for one cell's state and then assembling gives one
-    cell (that was the "27 个格子部件，实为 0" bug). The orientation props stay: a bed facing
-    east is still the whole bed turned a quarter turn.
+    cell (that was the "27 个格子部件，实为 0" bug). The orientation props stay: a multi-cell piece facing
+    east is still the whole piece turned a quarter turn.
     """
     if not state:
         return state
@@ -1127,7 +1127,7 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False,
     entry = index_blocks().get(name) or {}
     if (entry.get("entity_parts") and len(block_mesh.variant_states(name)) <= 1
             and not geometry_plugin.describe(name)):
-        # 浅桥木板这类方块：blockstate 只有一个物品图标占位，真正铺出来的桥面由方块实体渲染器画。
+        # 实体渲染件这类方块：blockstate 只有一个物品图标占位，真正铺出来的分件由方块实体渲染器画。
         # 画占位模型会把"一格长的本体 + 两侧延伸"挤成一坨，比不画更误导。
         return {"name": name, "state": state, "quads": [], "obj": [], "atlas": None,
                 "entityOnly": True, "entityParts": entry["entity_parts"]}
@@ -1162,7 +1162,7 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False,
             "parts": cached.get("parts"), "partsSource": bool(cached.get("partsSource")),
             "obj": bool(cached.get("obj")),
             "loader": cached.get("loader"),
-            # 贴图必须跟这份 mesh 是同一份：不同状态用到的贴图集合可以不同（许愿井满/空带不带水），
+# 贴图必须跟这份 mesh 是同一份：不同状态用到的贴图集合可以不同（例如液体有无会换贴图），
             # 少了 state，uv 会按另一张图集归一化，采样就落到空白或纸片上。
             "atlas": (f"/api/atlas?name={quote(name)}&state={quote(state or '')}&v={int(stamp)}"),
             "artifact": artifact_path(name).is_file()}
@@ -1284,7 +1284,7 @@ def label_groups(name: str, groups: list[dict]) -> list[dict]:
 
 
 def _lanes_label(value: str) -> str:
-    """lanes 是三条车道的位掩码（桥面沿本体横向只铺被选中的那几条），不是宽度数。"""
+    """lanes 是三条车道的位掩码（分件沿本体横向只铺被选中的那几条），不是宽度数。"""
     try:
         bits = int(value)
     except ValueError:
@@ -1298,7 +1298,7 @@ def _lanes_label(value: str) -> str:
 def _shape_table_variants(name: str) -> list[dict]:
     """Blocks whose model is drawn by a block-entity renderer still have per-state shapes.
 
-    浅桥木板的 blockstate 只有一个占位模型，真正的桥面由 BridgeDeckBlockEntityRenderer 画，
+实体渲染件的 blockstate 只有一个占位模型，真正的分件由该件的方块实体渲染器画，
     但 Java 的形状表按 facing × lanes 给盒子（1280 条）。这种方块的行只能从形状表来：
     每个"朝向 × 宽度"一行的盒子都不同，而 blockstate 那条路只看得见一行"默认"。
     """
@@ -1350,7 +1350,7 @@ def shape_variants_for(name: str) -> list[dict]:
         if shaped:
             return label_groups(name, shaped)
         return label_groups(name, groups or [{"state": "默认", "label": "默认", "states": ["默认"]}])
-    # 不再把“只差一个数字”的组并起来：书本的 count 换的是另一份模型（1/2/3/4 本各是一个样子），
+    # 不再把“只差一个数字”的组并起来：数量变体的 count 换的是另一份模型（1/2/3/4 本各是一个样子），
     # 合并之后每组都只能画到第一个状态的模型，选“3 本”看到的却是 2 本。
     return label_groups(name, groups)
 

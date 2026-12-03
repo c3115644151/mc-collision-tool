@@ -50,7 +50,7 @@ def generic_label(states: list[str], table: dict, only: set[str] | None = None,
 
     only 限定只念这几样属性：同一副骨架的两种外观只差 level，念 "level=0" 就够了，
     再把 attach/facing/mode 重复一遍只会把选择器撑长。skip 相反：这些属性交给"外观"
-    选择器去说，行名里不再重复（彩灯的行叫"吊顶"，不叫"吊顶 · 熄灭/1–12 级"）。
+选择器去说，行名里不再重复（行的名字只说骨架："挂件" 而不是 "挂件 · 熄灭/1–12 级"）。
     """
     if not table or not states:
         return None

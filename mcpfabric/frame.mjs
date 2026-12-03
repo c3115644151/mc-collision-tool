@@ -75,8 +75,8 @@ export function shotFor({ blocks, azimuth = 0, elevation = 15, distance = null, 
   return { camera, eye, distance: look.distance, subject: box, zoom };
 }
 
-// The camera belongs on the side the subject is exposed from: with a wall lamp, the support block
-// sits between a careless camera and the lamp, and the shot becomes a picture of the wall. Given the
+// The camera belongs on the side the subject is exposed from: with a wall-mounted part, the support block
+// sits between a careless camera and the subject, and the shot becomes a picture of the wall. Given the
 // blocks that occlude it, take the bearing on the far side of the subject.
 export function azimuthAway(center, blockers) {
   if (!blockers || !blockers.length) return null;

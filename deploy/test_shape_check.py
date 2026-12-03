@@ -2,7 +2,7 @@
 """Gate: the shape/model comparison is one-sided, and a shape inside the model is never a finding.
 
 Reaching outside the drawn geometry puts a hitbox where nothing is painted; a shape smaller than the
-model is normal (a bed's low box). The pure part of shape_check is worth pinning without a dump.
+model is normal (a low box that hugs the floor). The pure part of shape_check is worth pinning without a dump.
 """
 from __future__ import annotations
 

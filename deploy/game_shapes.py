@@ -3,7 +3,7 @@
 
 The studio's first question about a block should be "what does the game think its hitbox is",
 not "let us solve one". Minecraft keeps that answer in VoxelShape constants inside the block
-class, so this reads those constants straight from source: ModBlocks.java gives id -> class,
+class, so this reads those constants straight from source: the blocks registry gives id -> class,
 audit_java_shapes gives the boxes.
 
 A class can declare several shapes (one per state, or one per cell of a multiblock). The index
@@ -30,7 +30,7 @@ METHOD_SHAPE = re.compile(r'VoxelShape\s+(\w+)\s*\([^)]*\)\s*\{')
 
 def block_classes() -> dict[str, str]:
     """block id -> simple class name, straight out of the registry."""
-    registry = next((project_paths.ROOT / "src/main/java").rglob("ModBlocks.java"), None)
+    registry = project_paths.java_source("blocks")
     if registry is None:
         return {}
     source = registry.read_text(encoding="utf-8")
@@ -241,7 +241,7 @@ def anchor_of(klass: str | None) -> list[int] | None:
 
     DecorativeStructureBlock's signature ends with anchorLayer, anchorColumn, anchorRow, and every
     cell offset in the game is measured from that cell: the studio that assumes column 0/row 0 is
-    the anchor puts every box one row off for a bed (its anchor row is 1) - boxes slid a block
+the anchor puts every box one row off for a piece whose anchor row is 1) - boxes slid a block
     towards the foot, which reads as "collision is mirrored".
     """
     if not klass:

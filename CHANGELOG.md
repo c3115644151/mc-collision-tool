@@ -36,7 +36,7 @@
 - 测量口径统一为**两侧都体素化、两侧都裁到 0..16 格**：倾斜件按真实薄片计，而不是它的大外接盒。
   判据是工具自己的候选必须能被自己的审计判绿——AABB 口径下候选自己都有 0.2–0.4% 的漏。
 - `deploy/collision_profiles/recent_outdoor.json` 的 air/miss 上限按新口径重新标定，每条都写了
-  重测日期与理由（telescope 600→800 / miss 0.1→1.0、a_frame 1.6→110）。
+  重测日期与理由（某件 600→800 / miss 0.1→1.0、骨架 1.6→110）。
 - 删除 `deploy/export_blockbench_assets.py`：它 import 的 `mcp_client` 早在 `tmp/` 清理时消失，
   现代替路径是 `mcpfabric/bb_mcp.mjs export_model`。
 

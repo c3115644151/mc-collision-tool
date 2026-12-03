@@ -81,13 +81,12 @@ def _has_elements(path: Path) -> bool:
 def creative_block_ids() -> set[str]:
     """Block ids the player can actually pick out of the creative tab.
 
-    The tab lists ModItems constants in order; ModItems maps each constant to the id it registers.
+    The tab lists item constants in order; the items registry maps each constant to the id it registers.
     Anything registered but not listed there is an internal part (multiblock cells, probes, the
     variants the build script drives) and does not belong in a list a person scans.
     """
-    java = project_paths.ROOT / "src/main/java"
-    items_path = next(java.rglob("ModItems.java"), None)
-    tab_path = next(java.rglob("ModCreativeTabs.java"), None)
+    items_path = project_paths.java_source("items")
+    tab_path = project_paths.java_source("tabs")
     if items_path is None or tab_path is None:
         return set()
     constant_to_id: dict[str, str] = {}
@@ -99,7 +98,7 @@ def creative_block_ids() -> set[str]:
         if id_match and call != "register" or (id_match and call == "register"):
             constant_to_id[name] = id_match.group(1)
     listed = set()
-    for match in re.finditer(r'output\.accept\(\s*ModItems\.(\w+)\.get\(\)\s*\)',
+    for match in re.finditer(r'output\.accept\(\s*\w+\.(\w+)\.get\(\)\s*\)',
                              tab_path.read_text(encoding="utf-8")):
         block_id = constant_to_id.get(match.group(1))
         if block_id:
@@ -112,7 +111,7 @@ def internal_blocks() -> set[str]:
 
     A heuristic ("no item id", "id ends with _helper") cannot tell a structural helper from a pile
     of coins that an item places. So the project states it once, in a file the tool only reads:
-    artwork/index/internal_blocks.json  {"ids": ["well_helper", ...], "notes": {...}}
+    artwork/index/internal_blocks.json  {"ids": ["<internal-part>", ...], "notes": {...}}
     """
     path = project_paths.ROOT / "artwork/index/internal_blocks.json"
     if not path.is_file():
@@ -127,10 +126,10 @@ def internal_blocks() -> set[str]:
 def entity_parts() -> dict[str, str]:
     """Geometry a block entity renderer draws, which no blockstate model can contain.
 
-    The studio reads blockstate models only, so a mirror's glass or a well's water surface is
+    The studio reads blockstate models only, so a renderer-drawn part (glass, a water surface) is
     simply absent there. That is not a rendering bug and must not be reported as one: the project
     states which blocks have such parts and what draws them, and the panel says it out loud.
-    artwork/index/entity_render_parts.json  {"blocks": {"mirror": "镜面（MirrorPanelModel）"}}
+    artwork/index/entity_render_parts.json  {"blocks": {"<block>": "<renderer note>"}}
     """
     path = project_paths.ROOT / "artwork/index/entity_render_parts.json"
     if not path.is_file():

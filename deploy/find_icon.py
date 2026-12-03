@@ -1,4 +1,4 @@
-"""Locate the lamp icon in a screenshot, crop it, and print a colour census.
+"""Locate an icon in a screenshot, crop it, and print a colour census.
 
 A fixed crop box would have to be guessed per screenshot, and a plain "warm pixel" search also
 matches the wooden UI and the stone floor, so the locator keeps only the largest connected warm

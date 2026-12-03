@@ -40,8 +40,8 @@ def main() -> None:
         # the artist chose is left alone, which is what used to make an improved rule a no-op.
         particle_is_derived = bool(particle) and (particle.rsplit("/", 1)[-1] == path.stem + "_particle")
         particle_matches_atlas = particle in regular_refs
-        # A part split out of a sheet inherits that sheet's particle: the globe stand and sphere both
-        # pointed at globe_particle although each has its own tile on disk. Sharing one tile makes two
+        # A part split out of a sheet inherits that sheet's particle: a stand and its top both
+        # pointed at the sheet's particle although each has its own tile on disk. Sharing one tile makes two
         # parts break into identical fragments, so a part that owns a tile points at it, and only an
         # absent tile leaves the inherited name alone (that name is then the artist's only signal).
         own_tile = f"{path.stem}_particle"
@@ -68,7 +68,7 @@ def main() -> None:
         frame = _frame_height(source_file, atlas)
         crop = _crop_uv(atlas, face, frame) if face else atlas
         if not any(pixel[3] > 127 for pixel in crop.getdata()):
-            # A uv window can sit entirely on transparent atlas texels (a chair's back slats are
+# A uv window can sit entirely on transparent atlas texels (a slatted part's back is
             # sampled from a gap); the frame behind it still has the model's own colours.
             crop, face = atlas.crop((0, 0, atlas.width, frame or atlas.height)), None
         if not any(pixel[3] > 127 for pixel in crop.getdata()):

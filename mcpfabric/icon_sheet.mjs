@@ -77,7 +77,7 @@ function sameContents(found, batch) {
 
 // The item set comes from tools/deploy/item_ids.py so the capture, the tuner and the
 // offline preview all agree: registration alone would also pull in internal render
-// parts (globe_sphere_render, wheelbarrow_wheel, weather_vane_base, bulletin_page).
+// parts (render components, panel pieces).
 function catalogIds(all) {
   const python = process.env.PROJECT_PYTHON ?? join(ROOT, '.venv/Scripts/python.exe');
   const args = [join(ROOT, 'tools/deploy/item_ids.py'), '--root', ROOT];

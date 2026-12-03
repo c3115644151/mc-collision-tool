@@ -142,7 +142,7 @@ def texture_image(path: Path) -> Image.Image:
         alt = Path(str(path) + ".mcmeta")
         meta = alt if alt.is_file() else meta
     # 只有真的带 .mcmeta 的才是动画条带。没有描述文件的"高图"是美术用一列像素当格子画的
-    # （彩灯的纸笼就是 32x128 里排了四行纹理），裁掉第一帧会把整张图压成一块实色。
+    # （负尺寸壳件的纸笼就是 32x128 里排了四行纹理），裁掉第一帧会把整张图压成一块实色。
     return frame_zero(image) if meta.is_file() else image
 
 
@@ -215,7 +215,7 @@ def quad_positions(element: dict, face: str) -> list[list[float]] | None:
     if order is None:
         return None
     # from/to 可以写成反的（美术用"负尺寸"表达镜像/翻转）。这里保持原样：原版就是按给定端点
-    # 生成面，反转的轴会让这一面的绕序反过来，看到的是盒子的内表面（彩灯的玻璃罩就是这种
+    # 生成面，反转的轴会让这一面的绕序反过来，看到的是盒子的内表面（负尺寸壳件的玻璃罩就是这种
     # "负透视"写法）。按轴归一等于把它翻成普通盒子，外壳把内芯整个盖住，看上去只剩一团暗色。
     x0, y0, z0 = element.get("from", (0, 0, 0))
     x1, y1, z1 = element.get("to", (16, 16, 16))
@@ -374,7 +374,7 @@ def apply_root(point: list[float], root: dict | None) -> list[float]:
 def is_flat(element: dict) -> bool:
     """A zero-thickness element: a plane, not a box.
 
-    Planes (mirror glass, decals, single-sided leaves) need to be visible from both sides, but
+    Planes (glass panels, decals, single-sided leaves) need to be visible from both sides, but
     drawing every quad double-sided makes a closed box's underside paint over its top face. So only
     planes get a reversed twin.
     """
@@ -393,7 +393,7 @@ def quads_for(elements: list, textures: dict, rects: dict, atlas_size: tuple[int
         flat = is_flat(element)
         # 平面元素不画面朝它自己那一轴的面：原版 UnbakedCuboidGeometry.bake 先算
         # drawXFaces/drawYFaces/drawZFaces（from.x==to.x 就整轴不画），再按面法线挑。
-        # 不这么做的后果不是"多几个面"而是对拍差出一整类：arch 的 352 面游戏只烤 216 面。
+        # 不这么做的后果不是"多几个面"而是对拍差出一整类：一件多格件 352 面、游戏只烤 216 面。
         low = element.get("from") or [0, 0, 0]
         high = element.get("to") or [16, 16, 16]
         thick = [abs(float(high[i]) - float(low[i])) > 1e-9 for i in range(3)]
@@ -419,7 +419,7 @@ def quads_for(elements: list, textures: dict, rects: dict, atlas_size: tuple[int
                 positions = [apply_matrix(matrix, point, origin) for point in positions]
             uv = uv_corners(face_data, rects[ref], atlas_size)
             factor = FACE_SHADE[face] if shade else 1.0
-            # 负尺寸元素是"由内向外看"的一层壳（彩灯的玻璃罩）：只画它的内表面才算对。
+            # 负尺寸元素是"由内向外看"的一层壳（负尺寸壳件的玻璃罩）：只画它的内表面才算对。
             # 双面补画会把靠外的那个面也糊上去，壳就变成实心块，把里面的灯芯整个盖住。
             one_sided = any(inverted_axes(element))
             # texture / rect / atlas 是给对拍用的：uv 在片内是 0..1 的比例，乘回这张贴图的原生像素
@@ -441,7 +441,7 @@ def order_two_sided(quads: list) -> tuple[list, int]:
     """Put the double-sided quads first and say how many vertices they own.
 
     The viewport draws everything once, then draws the back side of only the double-sided part
-    (mirror frames, leaves). A negative-size shell must not be painted from outside, so its quads
+    (frames, leaves). A negative-size shell must not be painted from outside, so its quads
     go after that boundary.
     """
     two = [quad for quad in quads if not quad.get("oneSided")]
@@ -678,12 +678,12 @@ def shape_variants(block_id: str) -> list[dict]:
         return [{"state": states[0] if states else "默认", "label": "默认", "states": states or ["默认"]}]
     groups: dict[tuple, dict] = {}
     for state in states:
-        # 行 = 形状，不是贴图：格子属性在这里必须忽略（告示板 27 格不是 27 个变体），
-        # 而"同一副骨架换了贴图"（彩灯暗/亮、硬币金/银/铜）是同一行里的另一种外观——
+        # 行 = 形状，不是贴图：格子属性在这里必须忽略（告示板板 27 格不是 27 个变体），
+        # 而"同一副骨架换了贴图"（负尺寸壳件暗/亮、硬币金/银/铜）是同一行里的另一种外观——
         # 归到 looks 里，由页面单独切换。把贴图碎片拆成行，列表就会被 240 个硬币模型淹掉。
         parts = blockstate_parts(block_id, state, cells=False)
         # 朝向必须进签名：对称度高的模型四个朝向网格相同（下面的 _drop_identical_rows 会把它们
-        # 并回一行），而人字梯/蜂箱/酒桶这种不对称件每个方向的碰撞和外形都不同——把朝向丢掉，
+        # 并回一行），而不对称件/单格件/桶类件这种不对称件每个方向的碰撞和外形都不同——把朝向丢掉，
         # 界面就只剩"各朝向"一行，用户再也选不到朝东那一套盒子。
         signature = tuple((model_geometry(model), round(x_deg, 2), round(y_deg, 2))
                           for model, x_deg, y_deg, _layer in parts)
@@ -739,7 +739,7 @@ def _rotated_points(points: list[tuple], quarter: int, centre: tuple[float, floa
 
 
 def mesh_canonical(block_id: str, state: str) -> tuple:
-    """The row's mesh up to a quarter turn: a board's four facings are one look, a beehive's are four.
+    """The row's mesh up to a quarter turn: a flat board's four facings are one look, a part block's are four.
 
     Grouping by source geometry keeps every facing apart; merging back by exact quads keeps them
     apart too, because a 90° turn moves every number. What decides is whether the turned mesh
@@ -805,7 +805,7 @@ def _drop_identical_rows(block_id: str, rows: list[dict]) -> list[dict]:
 def _cell_addressed_variants(block_id: str, parts: list) -> list[dict] | None:
     """Pieces that name their own block position through px/py: one variant per facing.
 
-    The arch is nine blocks of one 3x3 piece. Every part condition carries px/py, so grouping by
+    The piece is a 3x3 of nine blocks. Every part condition carries px/py, so grouping by
     part model produced eight "variants" that differ only by which cell they describe - and the
     ones for a non-centre cell draw that cell s model, which sits lower than the piece. In game the
     block has four looks: its four facings. The rows are those four, each anchored on the centre
@@ -890,7 +890,7 @@ def _label_groups(block_id: str, ordered: list, skip: set | None = None) -> list
             parts.append(name + "=" + "/".join(values))
         return ",".join(parts) or "默认"
 
-    # 行名不重复外观已经说过的属性：彩灯的行叫"吊顶"，level 交给外观选择器。
+    # 行名不重复外观已经说过的属性：负尺寸壳件的行叫"吊顶"，level 交给外观选择器。
     def varying_of(entry: dict) -> set:
         look_groups = list((entry.get("look_groups") or {}).values())
         if len(look_groups) < 2:
@@ -921,7 +921,7 @@ def _label_groups(block_id: str, ordered: list, skip: set | None = None) -> list
         if len(look_groups) < 2:
             entry["looks"] = []
             continue
-        # 只念"外观之间真正不同的属性"：彩灯两副外观只差 level，就不必重复 attach/mode。
+        # 只念"外观之间真正不同的属性"：负尺寸壳件两副外观只差 level，就不必重复 attach/mode。
         looks = []
         look_seen: dict[str, int] = {}
         for look_states in sorted(look_groups, key=lambda states: states[0]):
@@ -954,7 +954,7 @@ def blockstate(block_id: str) -> dict:
     for part in data.get("multipart") or []:
         when = part.get("when") or {}
         # when 的值有三种写法：字符串、布尔、以及 "2|3|...|16" 这种多选。多选不是"不支持"，
-        # 是原版的标准写法（glow_berry_basket 的 16 个长度共用一条条件）。丢掉它等于把一个
+# 是原版的标准写法（多选条件共用一条 when 条目）。丢掉它等于把一个
         # 真实存在的状态判成"blockstate 没这一条"。
         props = {prop: ("true" if value is True else "false" if value is False
                         else tuple(str(item) for item in value) if isinstance(value, list)
@@ -997,7 +997,7 @@ def blockstate_parts(block_id: str, state: str | None = None,
         chosen: dict[str, str] | None = None
         if state:
             props = variant_props(state)
-            # 先按状态的全部属性选（含格子属性）：告示板/衣橱/钢琴的变体是按格列的，
+            # 先按状态的全部属性选（含格子属性）：告示板板/衣橱/按木种变体的变体是按格列的，
             # 忽略 layer/column/row 就把 27 个格子的模型同时画出来（一格 7 面变 216 面）。
             def matches_found(selection: dict[str, str]) -> bool:
                 return any(all(props.get(name) in (None, wanted) for name, wanted in selection.items())
@@ -1044,7 +1044,7 @@ def blockstate_parts(block_id: str, state: str | None = None,
     # 同一模型在多条变体/朝向里重复出现，只保留一次。但朝向不能一律取原始那条：
     # 指定了状态时，那条状态自己的 y 旋转就是它该有的姿态（选“朝东”却画朝北，
     # 会让图上的模型和游戏里的形状对不上）；只有不指定状态（整件拼装）时才按 |y| 最小取。
-    # 去重的键必须是"模型 + 旋转"：围栏的四条边用同一个侧板模型，只是 y 各不相同，
+    # 去重的键必须是"模型 + 旋转"：分件的四条边用同一个侧板模型，只是 y 各不相同，
     # 按模型名去重会把东/南/西三条边并成一条（一格 22 面变 14 面）。
     picked: dict[tuple, tuple[str, float, float, float | None]] = {}
     for item in raw:
@@ -1227,7 +1227,7 @@ def obj_quads(model: dict, rects: dict, atlas_size: tuple[int, int]) -> list[dic
                                                         for index in range(len(polygon) - 2)]
         for tri in triangles:
             # 坐标轴换算未定案：把 (x,y,z) 换成 (z,y,x) 只在前一个状态上凑巧对上，换一个状态
-            # 全错。留声机仍按文件坐标画，见 design/collision-studio.md 的 OBJ 条目。
+            # 全错。OBJ 件仍按文件坐标画，见 design/collision-studio.md 的 OBJ 条目。
             positions = [[verts[vi][0] * scale, verts[vi][1] * scale, verts[vi][2] * scale]
                          for vi, _ti in tri]
             # v 要不要翻转由模型自己声明（neoforge:obj 的 flip_v）。默认不翻：录放机的贴图内容就在
@@ -1308,12 +1308,12 @@ def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = F
         matrix = variant_matrix(x_deg, y_deg)
         offset = cell_offset(model_id) or (0.0, 0.0, 0.0)
         if assemble and any(anchor):
-            # 格偏移以锚点为基准（DecorativeStructureBlock 的 anchor）：告示板的锚点是中间格，
+            # 格偏移以锚点为基准（DecorativeStructureBlock 的 anchor）：告示板板的锚点是中间格，
             # 不减去它，模型整体比碰撞箱偏一格。
             offset = (offset[0] - anchor[1] * 16, offset[1] - anchor[0] * 16, offset[2] - anchor[2] * 16)
         if model.get("loader"):
             produced = obj_quads(model, rects, atlas_size)
-            # OBJ 也要吃变体旋转与根变换：留声机的块状态同样带 y 旋转，跳过这两步会让整台
+            # OBJ 也要吃变体旋转与根变换：OBJ 件的块状态同样带 y 旋转，跳过这两步会让整台
             # 模型停在"没有朝向"的位置上。
             root = root_transform(model)
             if matrix or root:
@@ -1327,7 +1327,7 @@ def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = F
             movable = False
         else:
             # 有没有格子后缀决定它是不是“一件里的某格”：名字带后缀的按格平移；整件绝对坐标的不动。
-            # 不能用 bbox 判断——告示板的檐口本来就故意伸出自己那一格（z -1.7..17.7）。
+            # 不能用 bbox 判断——告示板板的檐口本来就故意伸出自己那一格（z -1.7..17.7）。
             movable = assemble and cell_offset(model_id) is not None
             # 每格部件绕自己那一格的中心转（游戏里就是这样：每个方块各自转自己的模型），
             # 格与格之间的位置由下面的 offset 负责；offset 已经按变体转好了。
@@ -1336,7 +1336,7 @@ def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = F
         if movable and matrix and any(offset):
             # 整件在转，格子也在转：位移要绕整件原点转一次，部件本身也必须绕同一个原点转。
             # 各转各的（部件绕自己那格的中心）等于给每格加了一次不同方向的平移——
-            # 告示板朝东时部件就是那样散开的。
+            # 告示板板朝东时部件就是那样散开的。
             offset = tuple(apply_matrix([list(row) for row in matrix], [float(v) for v in offset],
                                         (0.0, 0.0, 0.0)))
         for quad in produced:

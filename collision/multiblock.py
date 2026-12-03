@@ -249,7 +249,7 @@ def emit_state_map(local_boxes_by_cell, property_map):
     输出一段可以直接粘进 DecorativeStructureBlock 子类的代码。
 
     有碰撞的格子同时出现在 SHAPES 与 occupies；没有碰撞的格子留空——非矩形结构因此不需要
-    手工写 occupies，省掉的正是壁炉那次错位的来源。
+    手工写 occupies，省掉的正是多格件那次错位的来源。
     """
     ext = extents(property_map)
     lines = []

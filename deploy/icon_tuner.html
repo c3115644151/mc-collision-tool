@@ -206,7 +206,7 @@ function visibleItems(){
 const q=$('filter').value.toLowerCase().trim();
 const list=items.filter(i=>i.id.toLowerCase().includes(q)&&(!groupFilter||i.group===groupFilter));
 return applySavedOrder(list)}
-// 拖拽后的顺序存在本地（占位，按 id）：游戏里的顺序仍由 ModCreativeTabs.java 的分节决定，
+// 拖拽后的顺序存在本地（占位，按 id）：游戏里的顺序仍由创造栏的分节决定，
 // 这里只是让开发者按自己的习惯排一遍；「恢复分组顺序」清掉即可回到创造栏顺序。
 let savedOrder=(function(){try{const v=JSON.parse(localStorage.getItem(ORDER_KEY)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}})();
 function applySavedOrder(list){
@@ -433,7 +433,7 @@ let deb;function sched(){clearTimeout(deb);deb=setTimeout(preview,100)}
 // 候选渲染要 0.7–1.8s，连点两个图标时先发的请求可能后到，把新选择盖掉。
 // 只认最后一次请求：序号对不上的响应直接丢，并给图打上它属于哪个物品。
 let previewSeq=0;
-// 拖滑杆会连发请求，而单张预览要 0.9–2.2s（吊灯这类大模型）：不取消旧请求，
+// 拖滑杆会连发请求，而单张预览要 0.9–2.2s（多元素件这类大模型）：不取消旧请求，
 // 服务端就被一串过期候选堵住，用户感觉"拉一下卡好几秒"。新请求发出前先 abort 旧的。
 let previewAbort=null;
 async function fetchPreview(item,c){

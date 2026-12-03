@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
+from project_paths import ROOT as PROJECT_ROOT
 from item_icon_proxy import (
     GUI_FLOOR_Y,
     GUI_ICON_TARGET_PX,
@@ -194,11 +195,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--items", default="", help="comma-separated item ids; validate all if omitted")
     args = parser.parse_args()
-    root = Path.cwd().resolve()
+    root = PROJECT_ROOT
     mod_id = resolve({"root": str(root)}).get("mod_id")
-    if not mod_id:
-        print("ERROR: could not detect mod id")
-        return 1
+    if not mod_id or not (root / "src/main/resources/assets").is_dir():
+        print("no mod project in this checkout (gradle.properties / MC_MOD_ID): nothing to validate")
+        return 0
     assets = root / "src/main/resources/assets" / mod_id
     requested = {item.strip() for item in args.items.split(",") if item.strip()}
     manifest_path = root / ITEM_ICON_MANIFEST
