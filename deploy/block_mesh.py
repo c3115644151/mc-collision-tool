@@ -681,7 +681,11 @@ def shape_variants(block_id: str) -> list[dict]:
         # 而"同一副骨架换了贴图"（彩灯暗/亮、硬币金/银/铜）是同一行里的另一种外观——
         # 归到 looks 里，由页面单独切换。把贴图碎片拆成行，列表就会被 240 个硬币模型淹掉。
         parts = blockstate_parts(block_id, state, cells=False)
-        signature = tuple((model_geometry(model), round(x_deg, 2)) for model, x_deg, _y, _layer in parts)
+        # 朝向必须进签名：对称度高的模型四个朝向网格相同（下面的 _drop_identical_rows 会把它们
+        # 并回一行），而人字梯/蜂箱/酒桶这种不对称件每个方向的碰撞和外形都不同——把朝向丢掉，
+        # 界面就只剩"各朝向"一行，用户再也选不到朝东那一套盒子。
+        signature = tuple((model_geometry(model), round(x_deg, 2), round(y_deg, 2))
+                          for model, x_deg, y_deg, _layer in parts)
         look = tuple(face_textures(model) for model, _x, _y, _layer in parts)
         entry = groups.get(signature)
         if entry is None:
@@ -717,6 +721,53 @@ def mesh_signature(block_id: str, state: str) -> tuple:
         model = load_model(model_id)
         emission.extend(int(el.get("light_emission") or 0) for el in (model.get("elements") or []))
     return tuple(sorted(out)) + (tuple(sorted(emission)),)
+
+
+def _rotated_points(points: list[tuple], quarter: int, centre: tuple[float, float]) -> list[tuple]:
+    """Turn a mesh about its own centre by quarter turns; used to spot rotation-symmetric pieces."""
+    import math
+
+    angle = math.pi / 2 * quarter
+    cos, sin = math.cos(angle), math.sin(angle)
+    cx, cz = centre
+    out = []
+    for x, y, z, u, v, sprite in points:
+        dx, dz = x - cx, z - cz
+        out.append((round(cx + dx * cos + dz * sin, 2), y, round(cz - dx * sin + dz * cos, 2), u, v, sprite))
+    return out
+
+
+def mesh_canonical(block_id: str, state: str) -> tuple:
+    """The row's mesh up to a quarter turn: a board's four facings are one look, a beehive's are four.
+
+    Grouping by source geometry keeps every facing apart; merging back by exact quads keeps them
+    apart too, because a 90° turn moves every number. What decides is whether the turned mesh
+    lands on itself: symmetric pieces collapse to one row, an entrance hole or a slanted ladder
+    does not.
+    """
+    quads = build_block_mesh(block_id, state, assemble=True).get("quads") or []
+    if not quads:
+        return ()
+    points = []
+    for quad in quads:
+        uv = tuple(round(c, 2) for pair in (quad.get("texel") or quad.get("uv") or []) for c in pair)
+        sprite = str(quad.get("texture") or quad.get("sprite") or "")
+        for point in quad["pos"]:
+            points.append((round(point[0], 2), round(point[1], 2), round(point[2], 2),
+                           uv[0] if uv else 0.0, uv[1] if uv else 0.0, sprite))
+    lo = [min(p[axis] for p in points) for axis in range(3)]
+    hi = [max(p[axis] for p in points) for axis in range(3)]
+    centre = ((lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2)
+    best = None
+    for quarter in range(4):
+        turned = tuple(sorted(_rotated_points(points, quarter, centre)))
+        if best is None or turned < best:
+            best = turned
+    emission = []
+    for model_id, _x, _y, _layer in blockstate_parts(block_id, state, cells=False):
+        model = load_model(model_id)
+        emission.extend(int(el.get("light_emission") or 0) for el in (model.get("elements") or []))
+    return (best or ()) + (tuple(sorted(emission)),)
 
 
 def _drop_identical_rows(block_id: str, rows: list[dict]) -> list[dict]:

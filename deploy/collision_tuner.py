@@ -1163,6 +1163,10 @@ def variant_label(states: list[str], keep_numbers: bool = False) -> str:
     return ",".join(parts) or "默认"
 
 
+DIRECTIONS = {"north": "朝北", "east": "朝东", "south": "朝南", "west": "朝西",
+              "up": "朝上", "down": "朝下"}
+
+
 def label_groups(name: str, groups: list[dict]) -> list[dict]:
     """Name the geometry groups: the project's own wording first, a generic name=value otherwise."""
     spec = block_spec(name)
@@ -1172,7 +1176,21 @@ def label_groups(name: str, groups: list[dict]) -> list[dict]:
         return (variant_labels.label_for(group.get("states") or [group.get("state", "")], spec)
                 or group.get("label"))
 
-    readable_labels = [readable(group) for group in groups]
+    # 行现在按朝向分开：项目给的措辞里通常不念方向（"横放 1 本"），不补前缀就会变成
+    # "横放 1 本 / 横放 1 本 · 2 / · 3 / · 4"，用户根本不知道哪一行是朝东。
+    facing_of = {}
+    for group in groups:
+        props = variant_props(group.get("state") or "")
+        facing_of[id(group)] = props.get("facing")
+    facings = {value for value in facing_of.values() if value}
+    readable_labels = []
+    for group in groups:
+        label = readable(group)
+        facing = facing_of.get(id(group))
+        if label and len(facings) > 1 and facing and DIRECTIONS.get(facing):
+            if not label.startswith(DIRECTIONS[facing]):
+                label = DIRECTIONS[facing] + " · " + label
+        readable_labels.append(label)
     base = [label or variant_label(group.get("states") or [group.get("state", "")])
             for group, label in zip(groups, readable_labels)]
     counts = {label: base.count(label) for label in set(base)}
