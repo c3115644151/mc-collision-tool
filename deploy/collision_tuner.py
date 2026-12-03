@@ -1199,8 +1199,8 @@ def label_groups(name: str, groups: list[dict]) -> list[dict]:
         return (variant_labels.label_for(group.get("states") or [group.get("state", "")], spec)
                 or group.get("label"))
 
-    # 行现在按朝向分开：项目给的措辞里通常不念方向（"横放 1 本"），不补前缀就会变成
-    # "横放 1 本 / 横放 1 本 · 2 / · 3 / · 4"，用户根本不知道哪一行是朝东。
+    # 行现在按朝向分开：作者给的措辞通常不念方向，同一个名字在四个朝向各出现一次，不补前缀
+    # 就没法分辨哪一行是朝东的那一行。前缀取自状态属性，不写死任何措辞。
     facing_of = {}
     for group in groups:
         props = variant_props(group.get("state") or "")
