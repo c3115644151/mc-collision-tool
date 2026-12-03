@@ -830,9 +830,12 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
         # 逐状态的形状有时是本格坐标（拱门：每格都是 0..16 里的小盒子），有时是整件坐标（衣柜
         # layer=1 直接给 y 16..32）。判据只看数据本身：越出 0..16 就是整件坐标，减掉格偏移；
         # 全在本格内就是本格坐标，原样保留。混着按一边处理，另一边的盒子会整体错 16px。
-        outside = any(box[0] < -1e-6 or box[1] < -1e-6 or box[2] < -1e-6
-                      or box[3] > 16.0 + 1e-6 or box[4] > 16.0 + 1e-6 or box[5] > 16.0 + 1e-6
-                      for box in boxes)
+        # 只有"用格属性点名"的件才可能是多格坐标；单格件的小外沿（蜂箱顶杆伸到 -1..18）
+        # 不该被当成另一格——那样会凭空多出一格重复盒子画在模型外面。
+        has_cell_prop = any(prop in props for prop in CELL_AXIS)
+        outside = has_cell_prop and any(box[0] < -1e-6 or box[1] < -1e-6 or box[2] < -1e-6
+                                        or box[3] > 16.0 + 1e-6 or box[4] > 16.0 + 1e-6 or box[5] > 16.0 + 1e-6
+                                        for box in boxes)
         if outside:
             # 整件坐标的格子：偏移从数据里量，不猜属性名。取所有盒的最小角向下取整到 16 的倍数，
             # 减回去就是本格坐标，那个倍数就是这一格在整件里的位置（床的 layer 走 z、拱门的 px 走 x，
