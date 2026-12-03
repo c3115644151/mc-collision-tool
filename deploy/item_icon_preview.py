@@ -311,7 +311,7 @@ def _load_sprite_uncached(path: Path, frame: int = 0) -> Image.Image | None:
 
 
 # 精灵名（去掉命名空间与 block/ 前缀）才是"哪一张图"；vanilla 的水面就这三个。
-WATER_SPRITES = {"water_still", "water_flow", "wishing_well_water"}
+WATER_SPRITES = {"water_still", "water_flow"}
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _WATER_FILE_CACHE: dict[str, set[str]] = {}
 

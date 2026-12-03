@@ -219,9 +219,8 @@ def shipped_cells(name: str, state: str | None = None) -> dict[str, list] | None
 
     Layers become cells on the vertical axis: LAYER 0 is the bottom cell of a multiblock piece, so
     "0,<i>,0" is the same key the solver writes for that cell. That is the game's own convention
-    (PianoBlock: "the shared LAYER property spans 0..2 while the piano only builds two storeys"),
     not a guess: matching a layer's boxes against the model parts was tried and is ambiguous --
-    a piano's per-layer shapes overlap the same columns, and a wardrobe's layers overlap in z.
+    per-layer shapes of one piece can overlap the same columns, and storeys can overlap in z.
     """
     shape = shipped_shapes().get(name)
     if not shape:
@@ -763,7 +762,7 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
     """Every block position this piece covers, with the shape the game gives that position.
 
     A multi-cell piece is not one shape: the ladder's lower half is one block and its upper half is
-    another, a wardrobe's storeys are three, a piano's columns are separate states. Each cell is owned
+    another, some pieces have three storeys, others keep each column as its own state. Each cell is owned
     by the state that names it, so the studio can edit them one by one and save each under its own
     state instead of pretending there is a single box.
 
@@ -1120,7 +1119,7 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False,
     state = resolve_state(name, state) or default_state(name)
     """The whole piece, assembled from every part the blockstate can show.
 
-    One model file is not the block: a piano is six per-cell models, a bulletin board is
+    One model file is not the block: a multi-cell piece is six per-cell models, a wide one can be
     twenty-seven, and drawing only the first one is exactly why those pieces looked like a
     single floating plank. Cell models are placed at their own cell offset, so the mesh lines up
     with the collision boxes the inspector lifts by the same offset.

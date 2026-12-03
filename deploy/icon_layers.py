@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """图标合成层：让"燃烧中"的一次性图标由底座 + 火焰拼出来。
 
-世界里的火盆/烛台/吊灯是用 multipart 或独立火焰模型表现的（`candle_holder_flame`、
-`stone_fire_pit_fire`），而物品图标只取一个 GUI 模型，于是默认图标看起来是熄灭的。
-这不是美术缺失（火焰模型都在，贴图也是动画的），只是"图标该拼哪几层"从未被表达出来。
+世界里的燃烧件用 multipart 或独立火焰模型表现（`<piece>_flame`），而物品图标只取一个 GUI 模型，
+于是默认图标看起来是熄灭的。这不是美术缺失（火焰模型都在，贴图也是动画的），只是"图标该拼哪几层"从未被表达出来。
 
-这里用一张显式表说明：谁要加哪一层；吊灯没有独立火焰模型，就按它的蜡烛元素位置生成
-与烛台同形的火焰四边形（贴图沿用 `candle_flame`）。
+这里用一张显式表说明：谁要加哪一层；没有独立火焰模型的件，由项目插件按自身元素生成火焰四边形。
 """
 from __future__ import annotations
 
@@ -18,10 +16,36 @@ from typing import Iterable
 from project_paths import mod_id
 
 # 规则在 artwork/index/icon_layers.json（项目数据），这里只解释它：
-#   {"block": {"append": ["block/xxx_flame"], "generator": "chandelier"}}
+#   {"block": {"append": ["block/xxx_flame"], "generator": "<name>"}}
 # "append" 是通用的"把另一个模型叠进图标"；"generator" 是少数真要程序化生成的钩子。
 RULES_PATH = ("artwork", "index", "icon_layers.json")
-GENERATORS = {}
+_PLUGIN_CACHE: dict = {}
+
+
+def generators() -> dict:
+    """Programmatic layers come from the project, not from this file.
+
+    Most icon layers are data ("append this model"). A few need code against the base model's own
+    elements (flame quads at each candle). That code belongs to the mod that drew the model:
+    <project>/artwork/index/icon_layers_plugin.py exports GENERATORS = {name: fn(model, rule)}.
+    A toolkit checkout without a project simply has no generators.
+    """
+    path = project_root() / "artwork" / "index" / "icon_layers_plugin.py"
+    key = str(path)
+    if key in _PLUGIN_CACHE:
+        return _PLUGIN_CACHE[key]
+    table: dict = {}
+    if path.is_file():
+        import importlib.util
+        import sys
+        spec = importlib.util.spec_from_file_location("icon_layers_plugin", path)
+        if spec and spec.loader:
+            module = importlib.util.module_from_spec(spec)
+            sys.modules["icon_layers_plugin"] = module
+            spec.loader.exec_module(module)
+            table = dict(getattr(module, "GENERATORS", {}) or {})
+    _PLUGIN_CACHE[key] = table
+    return table
 
 
 def _rules(root: Path) -> dict:
@@ -31,7 +55,6 @@ def _rules(root: Path) -> dict:
     except (OSError, json.JSONDecodeError):
         return {}
 
-CHANDELIER_FLAME_TEXTURE = f"{mod_id()}:block/candle_flame"
 
 # 火焰贴图是为世界里的发光渲染画的，颜色偏暗（实测 candle_flame 主色约 (96,64,0)），
 # 直接拿来画 16px 图标会读成"熄灭了"。图标层单独烘一份提亮的副本（只影响图标，
@@ -130,47 +153,7 @@ def merge_models(base: dict, layer: dict, prefix: str) -> dict:
     return merged
 
 
-def chandelier_flames(chandelier: dict, texture: str = CHANDELIER_FLAME_TEXTURE) -> dict | None:
-    """按蜡烛元素位置生成火焰四边形（与烛台同形：每个蜡烛两片交叉面）。"""
-    candles = []
-    for element in chandelier.get("elements") or []:
-        start, end = element.get("from"), element.get("to")
-        if not start or not end:
-            continue
-        size = (end[0] - start[0], end[1] - start[1], end[2] - start[2])
-        if size[0] > 2.2 or size[2] > 2.2 or size[1] < 1.5:
-            continue
-        faces = element.get("faces") or {}
-        textures = {str(face.get("texture")) for face in faces.values() if isinstance(face, dict)}
-        if "#14" not in textures:  # 蜡烛用的就是这张贴图
-            continue
-        if end[1] > 0:  # 只取悬在下方的那一圈
-            continue
-        centre = ((start[0] + end[0]) / 2, (start[2] + end[2]) / 2)
-        candles.append((centre, end[1]))
-    if not candles:
-        return None
-    flames = {"textures": {"flame": texture}, "elements": []}
-    for (cx, cz), top in candles:
-        height = 4.0
-        width = 1.0
-        base = round(top, 4)
-        for axis in (0, 1):
-            if axis == 0:
-                start = [cx - width, base, cz]
-                end = [cx + width, base + height, cz]
-            else:
-                start = [cx, base, cz - width]
-                end = [cx, base + height, cz + width]
-            flames["elements"].append({
-                "from": start, "to": end,
-                "faces": {name: {"texture": "#flame", "uv": [0, 0, 4, 8]}
-                          for name in ("north", "south", "east", "west")},
-            })
-    return flames
 
-
-GENERATORS["chandelier"] = chandelier_flames
 
 
 def project_root() -> Path:
@@ -193,9 +176,9 @@ def icon_layers(item_id: str, base_model: dict, assets_root: Path,
             continue
         composed = composed or {"textures": {}, "elements": []}
         composed = merge_models(composed, layer, prefix=f"x{index}")
-    generator = GENERATORS.get(rule.get("generator") or "")
+    generator = generators().get(rule.get("generator") or "")
     if generator:
-        built = generator(base_model)
+        built = generator(base_model, rule)
         if built:
             composed = merge_models(composed or {"textures": {}, "elements": []}, built, prefix="flame")
     return composed

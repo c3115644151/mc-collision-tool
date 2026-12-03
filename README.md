@@ -257,7 +257,7 @@ tools/
   （`preview_multiblock_collision` 一度也在删除名单上，实测 `prepare-entryway` 会以子进程调用它，
   已恢复并注册成 `preview-multiblock-collision`——"调参台覆盖了同一件事"是判断，不是接线事实。）
 - 19 个能跑、且能再生已发布资源的脚本注册成命令：12 个项目内容脚本（book stage / seamless table / bulletin paper /
-  globe / mirror / canopy / bridge / party-lights dial / table state / bulletin 预览 / piano brief）与 7 个引擎侧观测
+  globe / mirror / canopy / bridge / 仪表 / table state / 告示预览 / 键盘简报）与 7 个引擎侧观测
   （icon sheet、GUI 明暗诊断、vanilla 明暗对比、find-icon、shot-audit、contract、solve-all）。
 - 归属按代码事实标注：13 条带项目字面量的进 `PROJECT_COMMANDS`，`gate-portable` 重新绿。
 - 命令表 76 → **94 条**（engine 38 / project 56；33 个门）。
@@ -268,7 +268,7 @@ tools/
 - 55 条 project 命令指向的 48 个脚本里，46 个搬到 `scripts/pipeline/`；留下两个都是工具本身：
   `preview_item_icons.py`（engine 的 `preview-icons` 也用它）与 `preview_multiblock_collision.py`
   （通用预览器，注册成 `preview-multiblock-collision`）。另有 2 个只被内容脚本调用的测试、4 个只被内容脚本 import 的库
-  （`preview_block_model`、`check_model_bounds`、`piano_shapes`、`block_item_model`）一并搬走，共 52 个文件。
+  （`preview_block_model`、`check_model_bounds`、`piece_shapes`、`block_item_model`）一并搬走，共 52 个文件。
 - 每个搬走的脚本自带 8 行引导，把 `tools/deploy` 与 `tools/collision` 放进 `sys.path`：方向永远是
   内容 → 工具链，工具链不认识内容。
 - 批量顺序在 `registry.py` 里显式声明：生成器 → 归一化器（`norm-*`）→ 读图标的预览
@@ -286,10 +286,10 @@ tools/
 内容数据搬家（本轮完成）：
 
 - 美术源与人工判定不再住在工具仓库：`artwork/model_sources/**`（bbmodel + 导出贴图，56 个文件 3.7 MB）、
-  `artwork/collision_profiles/`、`artwork/piano_keys.json`、`artwork/overrides/collision_overrides.json`、
+  `artwork/collision_profiles/`、`artwork/piece_keys.json`、`artwork/overrides/collision_overrides.json`、
   `artwork/overrides/item_icon_overrides.json`（原在项目根）。
 - 工具通过 `project_paths` 取这些路径（`artwork_root/model_sources/collision_profiles/overrides_root/
-  collision_overrides/icon_overrides/piano_keys`），目录名由 `gradle.properties` 的 `artwork_dir`
+  collision_overrides/icon_overrides/piece_keys`），目录名由 `gradle.properties` 的 `artwork_dir`
   或 `MC_ARTWORK_DIR` 决定，默认 `artwork`。工具不再知道项目把它放在哪，也不再写死自己的安装目录。
 - 跟着改的引用：脚本 35 处、`build.gradle` 2 处、文档 25 处；`prepare-thin-rope` 是最后一个
   硬编码项目路径的生成器，已搬进 `scripts/pipeline/`（现 53 个脚本）。

@@ -8,10 +8,10 @@
 
 | 场景 | 改前 | 改后 |
 |---|---|---|
-| coat_rack exact | 146.4 s | 0.56 s |
+| 多格挂架件 exact | 146.4 s | 0.56 s |
 | piece_closed exact | 106.0 s | 0.70 s |
-| bulletin_board exact（10 格） | 337.2 s | 7.1 s |
-| bulletin_board fast（10 个斜体） | 210.6 s | 10.0 s |
+| 十格拼件 exact（10 格） | 337.2 s | 7.1 s |
+| 十格拼件 fast（10 个斜体） | 210.6 s | 10.0 s |
 
 - `optimize.calc_air`：每体素遍历全部盒子 → 每盒一次覆盖切片求和。
 - `generate.VoxelGrid`：α 通道预摊平；`build_grid` 内部改用 `build_grid_np`，实体/薄壳/局部镂空/旋转四路都按掩膜写数组，出口再转 list。

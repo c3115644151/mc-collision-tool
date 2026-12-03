@@ -60,7 +60,8 @@ def main() -> None:
                         help="Optional grouped-part manifest output (bridge-specific; omit for ordinary models)")
     parser.add_argument("--mod-id", default=None,
                         help="target namespace; defaults to the project's mod_id")
-    parser.add_argument("--texture-name", default="bridge_deck")
+    parser.add_argument("--texture-name", default=None,
+                    help="texture id for the imported model; required when the .bbmodel has no texture reference")
     parser.add_argument("--texture-dir", type=Path,
                         help="Directory for additional embedded textures; enables safe multi-texture import")
     parser.add_argument("--texture-prefix", default=None,

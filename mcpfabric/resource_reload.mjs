@@ -1,7 +1,8 @@
 #!/usr/bin/env node
+import { RESOURCE_COMMAND } from './project.mjs';
 // Reload Minecraft's resource manager on the running preview client, then prove it settled.
 //
-// Models, textures, blockstates and lang all live in the resource manager: `dwelling_craft_preview reload`
+// Models, textures, blockstates and lang all live in the resource manager: the preview reload command
 // calls Minecraft.reloadResourcePacks(), the same path as F3+T, so a model edit costs ~20 s instead of the
 // four-minute stop-preview/start-preview lap. Java constants and classes still need a real rebuild.
 //
@@ -48,7 +49,7 @@ async function main() {
   if (!before.inWorld) { console.log('[reload] not in a world: ' + JSON.stringify(before)); return 1; }
   if (dry) { console.log('[reload] dry run: ' + JSON.stringify(before)); return 0; }
   const started = Date.now();
-  const reply = await run('run_command', { command: 'dwelling_craft_preview reload' });
+  const reply = await run('run_command', { command: RESOURCE_COMMAND });
   console.log('[reload] dispatched in ' + (Date.now() - started) + 'ms: ' + JSON.stringify(reply.data ?? reply.raw));
   await sleep(settleMs);
   let after = await screen();

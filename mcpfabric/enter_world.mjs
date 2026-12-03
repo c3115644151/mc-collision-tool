@@ -1,10 +1,11 @@
 #!/usr/bin/env node
+import { DEFAULT_WORLD } from './project.mjs';
 // Takes a preview client from "process is up" to "player is standing in the preview world" without
 // a human in the loop. The launcher lands on whatever screen the previous session left behind - a
 // mod update notice, the title screen, or the world - so the only reliable driver is: look at the
 // screen, press the button that moves forward, repeat.
 //
-// Usage: node tools/mcpfabric/enter_world.mjs [--world=sp:DwellingCraftVisualPreview] [--timeout=300]
+// Usage: node tools/mcpfabric/enter_world.mjs [--world=<project preview world>] [--timeout=300]
 
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
@@ -13,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const CALL = resolve(ROOT, "tools/mcpfabric/call-tool.mjs");
 const args = process.argv.slice(2);
-const world = (args.find((entry) => entry.startsWith("--world=")) ?? "--world=sp:DwellingCraftVisualPreview")
+const world = (args.find((entry) => entry.startsWith("--world=")) ?? "--world=" + DEFAULT_WORLD)
   .slice("--world=".length);
 const timeoutMs = Number((args.find((entry) => entry.startsWith("--timeout=")) ?? "--timeout=300")
   .slice("--timeout=".length)) * 1000;

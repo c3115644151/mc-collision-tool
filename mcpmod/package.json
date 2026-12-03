@@ -1,5 +1,5 @@
 {
-  "name": "dwelling-craft-mcpmod-dev",
+  "name": "mcpmod-bridge-tools",
   "private": true,
   "version": "1.0.0",
   "description": "Local wrapper that runs the minecraft-mod-mcp server against the isolated preview client.",

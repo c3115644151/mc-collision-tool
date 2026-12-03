@@ -46,7 +46,7 @@ def gui_icon_target_px(source_longest: float) -> float:
 
     ``normalize_to_block`` inflates every model to a one-block AABB, so fitting
     every proxy to the full 15.7px edge erased the real size difference between
-    a one-block wardrobe and a half-block teacup. The source model's original
+    a one-block piece and a half-block piece. The source model's original
     longest AABB edge is its true size class in block units: a 5-unit teacup is
     31% of a block and should read as ~31% of the vanilla icon edge. Above one
     block we cap at 1.0 so multi-block models stay at the vanilla edge instead
@@ -136,11 +136,11 @@ def normalize_to_block(model: dict[str, Any], target_size: float = TARGET_BLOCK_
     """Fit geometry to one block so the icon reads at the size a block item does.
 
     All three axes center on the block center. A model that fills the slot height
-    lands exactly on the slot floor either way, but a flat icon (a rug, a parasol
+    lands exactly on the slot floor either way, but a flat icon (a rug, a flat piece
     canopy) measured 3-4 icon pixels below the slot centre while it was floored,
     which is what the entryway icon gate reported. The longest AABB side is scaled
     to 16 model units in both directions:
-    a multiblock wardrobe shrinks, a teacup grows. Vanilla block items are exactly
+    a multi-block piece shrinks, a small piece grows. Vanilla block items are exactly
     one block and draw at their true size, so matching one block is what makes
     every furniture icon the same visual weight in the slot; leaving small pieces
     at authored scale is what made them unreadable. The GUI display is
@@ -298,9 +298,9 @@ def fit_gui_projection(model: dict[str, Any], texture_resolver,
     """Fit an icon by its texture-visible GUI projection, not its 3D AABB.
 
     ``normalize_to_block`` scales by the longest axis-aligned edge, but Minecraft
-    draws a 30-degree isometric projection. A flat parasol and a tall clock can
+    draws a 30-degree isometric projection. A flat piece and a tall piece can
     share an AABB edge and still render at wildly different sizes; an asymmetric
-    brazier can project well off-centre. This pass measures the alpha-visible
+    a bowl-shaped piece can project well off-centre. This pass measures the alpha-visible
     projection in the vanilla GUI camera, scales the geometry so its longest
     visible edge reaches ``target_px`` slot pixels, then translates the geometry
     so the visible centroid sits at slot centre. Geometry-space translation is

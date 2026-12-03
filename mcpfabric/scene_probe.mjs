@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { RESOURCE_COMMAND } from './project.mjs';
 // Deterministic in-game probe harness.
 //
 // Every in-game check in this repo follows the same shape: reset the arena, stage a scene,
@@ -12,16 +13,16 @@
 // Job shape (only name is required):
 // {
 //   "name": "rope_lamps",
-//   "reload": {"command": "dwelling_craft_preview reload", "settleMs": 25000},
-//   "reset":  ["kill @e[type=dwelling_craft:bridge_rope]"],
+//   "reload": {"command": "<project reload command>", "settleMs": 25000},
+//   "reset":  ["kill @e[type=<mod>:<entity>]"],
 //   "script": "build/scenes/rope_lamps.js",
 //   "after":  ["tp Dev 119.5 -61 -196 180 15"],
 //   "waitMs": 500,
-//   "commands": ["data get entity @e[type=dwelling_craft:bridge_rope,limit=1]"],
-//   "entities": [{"type": "dwelling_craft:bridge_rope", "radius": 32,
+//   "commands": ["data get entity @e[type=<mod>:<entity>,limit=1]"],
+//   "entities": [{"type": "<mod>:<entity>", "radius": 32,
 //                 "position": [120, -60, -200]}],
 //   "blocks": [[117, -62, -200], [122, -62, -200]],
-//   "entityChecks": [{"type": "dwelling_craft:bridge_rope", "path": "lamp_mode",
+//   "entityChecks": [{"type": "<mod>:<entity>", "path": "<field>",
 //                   "expect": 4, "position": [122, -61, -199.5]}],
 //   "shots": [{"name": "front", "out": "build/shots/rope.png",
 //              "camera": {"x": 119.5, "y": -61, "z": -196, "yaw": 180, "pitch": 15}}]
@@ -182,7 +183,7 @@ function main() {
   // before the arena is staged - staging first photographs an empty wall, and the frame looks
   // like a world, not like an error.
   if (job.reload) {
-    report.reload = command(job.reload.command ?? "dwelling_craft_preview reload");
+    report.reload = command(job.reload.command ?? RESOURCE_COMMAND);
     sleep(job.reload.settleMs ?? 25000);
   }
 

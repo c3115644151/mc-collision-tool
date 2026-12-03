@@ -172,7 +172,7 @@ def normalise_state(key: str | None) -> str:
 def _variants(entry: dict) -> dict[str, list]:
     """State -> boxes, from either the table form or the older inline form.
 
-    The table exists because the dump used to stop at 32 states per block: every wardrobe, coat rack
+    The table exists because the dump used to stop at 32 states per block: every tall or wide piece
     and book stack then had no per-state hitbox at all, and the studio showed the default box for
     states that are visibly another shape. "shapes" is the deduped table, "variants" indexes it.
     """

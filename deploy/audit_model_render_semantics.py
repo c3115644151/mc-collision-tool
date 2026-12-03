@@ -22,7 +22,7 @@ Every rule here is a failure that actually shipped and had to be diagnosed from 
    (BlockModelRenderState.java:57-59). Writing the field looks authoritative and does nothing.
 
   .venv/Scripts/python.exe tools/deploy/audit_model_render_semantics.py
-  .venv/Scripts/python.exe tools/deploy/audit_model_render_semantics.py --explain party_lights
+  .venv/Scripts/python.exe tools/deploy/audit_model_render_semantics.py --explain <piece>
 """
 from __future__ import annotations
 
@@ -170,7 +170,7 @@ def audit(path: Path, assets: Path = ASSETS, notes: list[str] | None = None) -> 
             shell = {reference for reference in element_textures(outer) if reference in sheets}
             if not shell or not shell <= solid:
                 continue
-            # A hull with a missing face is open on that side; the piano casing boxes its key bed and
+            # A hull with a missing face is open on that side; a casing piece boxes its own interior and
             # still shows the keys because its front face was never drawn. Only a full six-face box
             # in opaque material actually buries what it contains.
             if inside_out(outer):

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
+import { DEFAULT_WORLD } from './project.mjs';
 // One command that turns "I changed Java code" into "there is a running client in the preview
 // world". The manual version is five steps (stop, compile, start, wait, join) and each one costs
 // minutes when it is done by hand and forgotten halfway.
 //
 // Usage:
-//   node tools/mcpfabric/cycle_preview.mjs [--skip-compile] [--world=sp:DwellingCraftVisualPreview]
+//   node tools/mcpfabric/cycle_preview.mjs [--skip-compile] [--world=<project preview world>]
 //
 // Order matters: the client runs from compiled classes, so compileJava must finish before the
 // launcher starts, and Gradle cannot be running twice in the same project.
@@ -23,12 +24,12 @@ const KNOWN = new Set(["--skip-compile", "--help", "-h"]);
 const unknown = args.filter((entry) => !KNOWN.has(entry) && !entry.startsWith("--world="));
 if (args.includes("--help") || args.includes("-h") || unknown.length) {
   if (unknown.length) console.log("[cycle] unknown argument: " + unknown.join(" "));
-  console.log("usage: node tools/mcpfabric/cycle_preview.mjs [--skip-compile] [--world=sp:DwellingCraftVisualPreview]");
+  console.log("usage: node tools/mcpfabric/cycle_preview.mjs [--skip-compile] [--world=<project preview world>]");
   process.exit(unknown.length ? 2 : 0);
 }
 
 const skipCompile = args.includes("--skip-compile");
-const world = (args.find((entry) => entry.startsWith("--world=")) ?? "--world=sp:DwellingCraftVisualPreview")
+const world = (args.find((entry) => entry.startsWith("--world=")) ?? "--world=" + DEFAULT_WORLD)
   .slice("--world=".length);
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -82,3 +83,4 @@ const entered = spawnSync(process.execPath, [resolve(ROOT, "tools/mcpfabric/ente
   "--world=" + world, "--timeout=300"], { cwd: ROOT, encoding: "utf8", stdio: "inherit" });
 if (entered.status !== 0) throw new Error("did not reach the world");
 log("ready");
+
