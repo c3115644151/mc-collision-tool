@@ -692,7 +692,13 @@ def mesh_signature(block_id: str, state: str) -> tuple:
         pos = tuple(round(c, 2) for point in quad["pos"] for c in point)
         uv = tuple(round(c, 2) for pair in (quad.get("texel") or quad.get("uv") or []) for c in pair)
         out.append(pos + uv + (str(quad.get("texture") or quad.get("sprite") or ""),))
-    return tuple(sorted(out))
+    # 贴图完全相同的两行也可能是"亮/灭"两种状态：火焰是元素的 light_emission 决定的，
+    # 网格看不出来，图标合成层却按状态补火焰层。只比网格会把亮态那一行并掉。
+    emission = []
+    for model_id, _x, _y, _layer in blockstate_parts(block_id, state, cells=False):
+        model = load_model(model_id)
+        emission.extend(int(el.get("light_emission") or 0) for el in (model.get("elements") or []))
+    return tuple(sorted(out)) + (tuple(sorted(emission)),)
 
 
 def _drop_identical_rows(block_id: str, rows: list[dict]) -> list[dict]:
