@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "src/main/resources/assets/dwelling_craft"
 MODELS = ASSETS / "models/block"
 TEXTURES = ASSETS / "textures/block"
-INCOMING = ROOT / "build/art_incoming/tables"
+INCOMING = ROOT / "artwork/deliveries/tables"
 IMPORT = ROOT / "build/tables_import"
 
 NAMES = {

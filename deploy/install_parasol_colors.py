@@ -24,7 +24,7 @@ MODELS = ASSETS / 'models/block'
 BLOCKSTATES = ASSETS / 'blockstates'
 ITEMS = ASSETS / 'items'
 TEXTURES = ASSETS / 'textures/block'
-SRC = ROOT / 'build/art_incoming/parasol_artist'
+SRC = ROOT / 'artwork/deliveries/parasol_artist'
 IMPORT = ROOT / 'build/parasol_import'
 
 COLOURS = {'品红': 'magenta', '棕色': 'brown', '橙色': 'orange', '浅绿': 'lime', '浅蓝': 'light_blue',

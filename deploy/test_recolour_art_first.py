@@ -7,7 +7,7 @@ The rule the families have to obey:
     2. only a colourway with no delivery may be generated, and then only through
        recolor.recolor_by_profile (asserted by test_recolor_engine.py).
 
-This gate reads the deliveries under build/art_incoming and the shipped atlases under src/, so it
+This gate reads the deliveries under artwork/deliveries and the shipped atlases under src/, so it
 fails on a silent re-bake of hand-painted art, which is exactly the regression it exists for.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-ART = ROOT / 'build/art_incoming'
+ART = ROOT / 'artwork/deliveries'
 TEXTURES = ROOT / 'src/main/resources/assets/dwelling_craft/textures/block'
 
 COLOURS = {'白色': 'white', '橙色': 'orange', '品红': 'magenta', '浅蓝': 'light_blue',
@@ -114,7 +114,19 @@ def parasols() -> None:
             fail(f'parasol/{colour}: shipped atlas is not the delivered canopy')
 
 
-for family in (sofa, beds, tables, parasols):
+def pianos() -> None:
+    """每个木种交付了整份模型（36 元素、自带 128 图集），出货图集必须就是那一张。"""
+    folder = ART / 'piano'
+    if not folder.is_dir():
+        return
+    for path in sorted(folder.glob('*.bbmodel')):
+        wood = WOODS.get(path.stem.replace('钢琴', '').replace('_1', ''))
+        if not wood:
+            continue
+        compare(path, TEXTURES / f'piano_recolor_{wood}.png', f'piano/{wood}')
+
+
+for family in (sofa, beds, tables, parasols, pianos):
     family()
 
 if failures:
@@ -122,4 +134,4 @@ if failures:
     for message in failures:
         print('  - ' + message)
     raise SystemExit(1)
-print('art-first rule holds: sofa, bed, table and parasol ship the delivered atlases verbatim')
+print('art-first rule holds: sofa, bed, table, parasol and piano ship the delivered atlases verbatim')

@@ -56,7 +56,7 @@ for name in ('install_sofa_colors.py', 'install_parasol_colors.py'):
 bed = DEPLOY / 'install_bed_colors.py'
 check(bed.is_file(), 'install_bed_colors.py is missing: the bed family has no generator left')
 if bed.is_file():
-    check('build/art_incoming/beds' in bed.read_text(encoding='utf-8'),
+    check('artwork/deliveries/beds' in bed.read_text(encoding='utf-8'),
           'install_bed_colors.py no longer reads the artist deliveries')
 
 if failures:

@@ -18,7 +18,7 @@ MODELS = ASSETS / "models/block"
 BLOCKSTATES = ASSETS / "blockstates"
 ITEMS = ASSETS / "items"
 TEXTURES = ASSETS / "textures/block"
-INCOMING = ROOT / "build/art_incoming/beds"
+INCOMING = ROOT / "artwork/deliveries/beds"
 IMPORT = ROOT / "build/beds_import"
 
 COLOURS = {
