@@ -35,8 +35,10 @@ foreach ($process in $processes) {
 }
 # A launcher can outlive the client it started (it blocks on the wrapped process handle and the log
 # stream). Left behind, it holds the build lock and blocks the next preview run, so stop it here.
+# 同样按本检出过滤：不过滤就会把别的检出正在跑的客户端一起杀掉（§5.3 那条"误杀"就是这个形状）。
 $launchers = @(Get-CimInstance Win32_Process | Where-Object {
-    $_.CommandLine -like '*runClient*' -and $_.CommandLine -like '*mcpfabricPreview=true*'
+    $_.CommandLine -like '*runClient*' -and $_.CommandLine -like '*mcpfabricPreview=true*' -and
+    $_.CommandLine -like "*$projectRoot\*"
 })
 $launchersKilled = 0
 foreach ($launcher in $launchers) {

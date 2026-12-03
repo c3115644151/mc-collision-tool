@@ -17,9 +17,12 @@ function Get-McpfabricPreviewProcesses {
 }
 
 # A launcher that is still starting up holds the build lock and would deadlock against a second one.
+# 必须按本检出过滤：三个检出各有自己的 runClient，按关键字匹配会把别人的启动算成"我自己有一份在跑"，
+# 于是这边永远起不来（真实撞过：家具mod2 的 runClient 让家具mod 的启动直接拒绝）。
 function Get-McpfabricPreviewLaunchers {
     Get-CimInstance Win32_Process | Where-Object {
-        $_.CommandLine -like '*runClient*' -and $_.CommandLine -like '*mcpfabricPreview=true*'
+        $_.CommandLine -like '*runClient*' -and $_.CommandLine -like '*mcpfabricPreview=true*' -and
+        $_.CommandLine -like "*$projectRoot\*"
     }
 }
 
