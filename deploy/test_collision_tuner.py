@@ -268,6 +268,52 @@ class VariantOverrideTest(unittest.TestCase):
 
 
 
+class FacingCellTests(unittest.TestCase):
+    """格子随朝向转，且只转一次。
+
+    拱门把 3 格模型只画在中间那格（px=1），偏移按 ArchBlock.rotateOffset 算：朝北是 x、
+    朝东/西是 z、并且 py 是竖直方向。之前键在属性空间先转一次、cell_offsets 又转一次，
+    结果朝西的格子跑到 y 上——盒子只会平移，不跟模型一起转。
+    """
+
+    FACING = {
+        "north": lambda px: (px - 1, 0),
+        "east": lambda px: (0, px - 1),
+        "south": lambda px: (1 - px, 0),
+        "west": lambda px: (0, 1 - px),
+    }
+
+    def test_arch_anchor_is_the_cell_that_draws_the_model(self):
+        if "arch" not in tuner.shipped_shapes():
+            self.skipTest("no arch shapes in this checkout")
+        self.assertEqual(tuner.anchor_triple("arch"), (0, 1, 0))
+
+    def test_cell_offsets_follow_rotateOffset_exactly(self):
+        if "arch" not in tuner.shipped_shapes():
+            self.skipTest("no arch shapes in this checkout")
+        for facing, expect in self.FACING.items():
+            state = f"facing={facing}"
+            payload = tuner.block_payload("arch", state)
+            cells = payload.get("cells") or {}
+            owners = payload.get("cellStates") or {}
+            offsets = tuner.cell_offsets("arch", state, cells)
+            for key, offset in offsets.items():
+                props = dict(part.split("=") for part in (owners.get(key) or "").split(",") if "=" in part)
+                if "px" not in props:
+                    continue
+                px, py = int(props["px"]), int(props["py"])
+                dx, dz = expect(px)
+                self.assertEqual(list(offset), [dx * 16, py * 16, dz * 16],
+                                 f"{facing} cell {key}: offset {offset}")
+
+    def test_multicell_diff_names_each_cells_own_state(self):
+        if "arch" not in tuner.shipped_shapes():
+            self.skipTest("no arch shapes in this checkout")
+        payload = tuner.block_payload("arch", "facing=north")
+        self.assertEqual(payload.get("gameDiff"), [],
+                         "多格件的其余格不该被报成没落地")
+
+
 class PieceOverlayTests(unittest.TestCase):
     """跨两格的东西：另一半的盒子按它自己的状态读出来，只读。"""
 
