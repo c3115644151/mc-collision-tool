@@ -384,7 +384,8 @@ def is_flat(element: dict) -> bool:
 
 
 def quads_for(elements: list, textures: dict, rects: dict, atlas_size: tuple[int, int],
-              matrix: list[list[float]] | None = None, root: dict | None = None) -> list[dict]:
+              matrix: list[list[float]] | None = None, root: dict | None = None,
+              origin: tuple[float, float, float] = CELL_CENTER) -> list[dict]:
     quads = []
     for element in elements or []:
         shade = element.get("shade", True)
@@ -415,7 +416,7 @@ def quads_for(elements: list, textures: dict, rects: dict, atlas_size: tuple[int
             if root:
                 positions = [apply_root(point, root) for point in positions]
             if matrix is not None:
-                positions = [apply_matrix(matrix, point, CELL_CENTER) for point in positions]
+                positions = [apply_matrix(matrix, point, origin) for point in positions]
             uv = uv_corners(face_data, rects[ref], atlas_size)
             factor = FACE_SHADE[face] if shade else 1.0
             # 负尺寸元素是"由内向外看"的一层壳（彩灯的玻璃罩）：只画它的内表面才算对。
@@ -1240,7 +1241,8 @@ def obj_quads(model: dict, rects: dict, atlas_size: tuple[int, int]) -> list[dic
     return quads
 
 
-def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = False) -> dict:
+def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = False,
+                     anchor: tuple[int, int, int] = (0, 0, 0)) -> dict:
     """One state's geometry, as the game draws it.
 
     assemble=True is the studio's own view: it drops the cell properties from the state, picks the
@@ -1275,6 +1277,10 @@ def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = F
         elements = model.get("elements") or []
         matrix = variant_matrix(x_deg, y_deg)
         offset = cell_offset(model_id) or (0.0, 0.0, 0.0)
+        if assemble and any(anchor):
+            # 格偏移以锚点为基准（DecorativeStructureBlock 的 anchor）：告示板的锚点是中间格，
+            # 不减去它，模型整体比碰撞箱偏一格。
+            offset = (offset[0] - anchor[1] * 16, offset[1] - anchor[0] * 16, offset[2] - anchor[2] * 16)
         if model.get("loader"):
             produced = obj_quads(model, rects, atlas_size)
             # OBJ 也要吃变体旋转与根变换：留声机的块状态同样带 y 旋转，跳过这两步会让整台
@@ -1294,7 +1300,14 @@ def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = F
             # 不能用 bbox 判断——告示板的檐口本来就故意伸出自己那一格（z -1.7..17.7）。
             movable = assemble and cell_offset(model_id) is not None
             produced = quads_for(elements, model.get("textures") or {}, rects, atlas_size, matrix,
-                                 root_transform(model))
+                                 root_transform(model),
+                                 origin=(0.0, 0.0, 0.0) if movable else CELL_CENTER)
+        if movable and matrix and any(offset):
+            # 整件在转，格子也在转：位移要绕整件原点转一次，部件本身也必须绕同一个原点转。
+            # 各转各的（部件绕自己那格的中心）等于给每格加了一次不同方向的平移——
+            # 告示板朝东时部件就是那样散开的。
+            offset = tuple(apply_matrix([list(row) for row in matrix], [float(v) for v in offset],
+                                        (0.0, 0.0, 0.0)))
         for quad in produced:
             # quads_for 已经把 matrix 应用过了；这里再应用一次等于把朝向转两遍（90° 变 180°，
             # 45° 变 90°）。只保留按格平移这一步。

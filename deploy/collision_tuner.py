@@ -440,11 +440,27 @@ def drawn_cells(name: str, state: str | None, cells: dict) -> dict[str, bool]:
     needs the difference spelled out.
     """
     offsets = cell_offsets(name, state, cells)
-    quads = build_block_mesh(name, without_cell_props(state) if state else state, True).get("quads") or []
+    quads = build_block_mesh(name, without_cell_props(state) if state else state, True,
+                             anchor_triple(name)).get("quads") or []
+    matrix = _variant_rotation(name, state)
     boxes: dict[str, list[float]] = {}
     for key in cells:
         ox, oy, oz = offsets[key]
-        boxes[key] = [ox, oy, oz, ox + 16, oy + 16, oz + 16]
+        cube = [ox, oy, oz, ox + 16, oy + 16, oz + 16]
+        if matrix is not None:
+            # 格子的本地 16³ 也跟着变体转：不转的话，伸出一格的檐口转完落在格子外面，
+            # "这格有没有模型"就会误判成无模型。
+            lo = [float("inf")] * 3
+            hi = [float("-inf")] * 3
+            for x in (cube[0], cube[3]):
+                for y in (cube[1], cube[4]):
+                    for z in (cube[2], cube[5]):
+                        point = block_mesh.apply_matrix([list(row) for row in matrix], [x, y, z], (0.0, 0.0, 0.0))
+                        for axis in range(3):
+                            lo[axis] = min(lo[axis], point[axis])
+                            hi[axis] = max(hi[axis], point[axis])
+            cube = lo + hi
+        boxes[key] = cube
     drawn: dict[str, bool] = {}
     for key, box in boxes.items():
         hit = False
@@ -503,6 +519,10 @@ def declared_anchor(name: str) -> tuple[int, int, int]:
 
 def _anchor_candidate(name: str, entries, best, best_extent):
     for props, value in entries:
+        # 只有 px/py 这种"以中间格为基准"的件才需要推导锚点（拱门只在中格画整件）。
+        # layer/column/row 的网格件是从第 0 格铺开的，锚点就是 (0,0,0)，推导反而会整体偏一格。
+        if "px" not in props and "py" not in props:
+            continue
         model = (value or {}).get("model") if isinstance(value, dict) else None
         if not model:
             continue
@@ -941,6 +961,8 @@ def block_payload(name: str, state: str | None = None) -> dict:
             "cells": cells,
             "cellStates": owners,
             "anchor": list(anchor_triple(name)),
+        # 盒子的本地坐标跟着变体一起转：页面按这个矩阵把 (格偏移 + 盒子) 转到世界系。
+        "matrix": _variant_rotation(name, state),
         "cellOffsets": cell_offsets(name, state, cells),
         "cellDrawn": drawn_cells(name, state, cells),
             "piece": piece_overlay(name, state),
@@ -1078,7 +1100,8 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False) ->
     stamp = blockstate_stamp(name)
     cached = _MESHES.get((name, state, assemble, stamp))
     if cached is None:
-        cached = build_block_mesh(name, without_cell_props(state) if assemble else state, assemble)
+        cached = build_block_mesh(name, without_cell_props(state) if assemble else state, assemble,
+                              anchor_triple(name) if assemble else (0, 0, 0))
         if not cached.get("quads") and not cached.get("obj"):
             # A blockstate we cannot assemble (missing file, or an all-parent model chain): fall
             # back to the single model that does carry elements, and say so instead of failing.
