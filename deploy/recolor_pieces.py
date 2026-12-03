@@ -213,7 +213,16 @@ def write_wood_items(piece: dict, woods: tuple[str, ...]) -> list[Path]:
             raise SystemExit(template.name + ": nothing referenced the atlas " + atlas)
         model_name = prefix + wood + "_item"
         path = MODELS / (model_name + ".json")
-        path.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n",
+        # 一族共用的几何写进 <prefix>item_base.json（那是美术调过的版本），每木种只写
+        # parent + 换过的贴图。直接把整份模型铺进每个木种，会让每个木种各带一份 UV，
+        # 与 base 里调好的键盘/乐谱落点不一致（GUI 图标于是"键盘和乐谱书变回同一色"）。
+        base_name = prefix + "item_base"
+        base_path = MODELS / (base_name + ".json")
+        if base_path.is_file():
+            payload = {"parent": f"{MOD}:block/{base_name}", "textures": out["textures"]}
+        else:
+            payload = out
+        path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
                         encoding="utf-8", newline="\n")
         written.append(path)
         item_id = piece["block"].format(wood=wood)
