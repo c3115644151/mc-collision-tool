@@ -239,6 +239,15 @@ COMMANDS: tuple[Command, ...] = (
     Command("game-shapes", "build", "game_shapes.py",
             "What the game itself collides with for each block, read from the runtime dump plus Java.",
             notes="Writes build/index/shapes.json; a dump without variants still works, states just fall back."),
+    Command("collision-audit", "observe", "collision_audit.py",
+            "Every collision box against the model it belongs to, block by block and cell by cell.",
+            notes="Writes a JSON report; informational kinds (invisible cells, missing artifacts) "
+                  "are separated from real defects."),
+    Command("gate-collision-hugs-model", "gate", "test_collision_hugs_model.py",
+            "No collision box floats away from its model, for every block the studio shows.",
+            ci=True,
+            notes="Runs deploy/collision_audit.py and fails on detached boxes, model-less cells or "
+                  "errors; a multiblock's collision-only cells and missing artifacts stay informational."),
     Command("gate-block-mesh", "gate", "test_block_mesh.py",
             "The viewport mesh matches FaceInfo, Quadrant, CuboidRotation and animation frames.",
             ci=True,

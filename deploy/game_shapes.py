@@ -230,6 +230,31 @@ def from_runtime(path: Path) -> dict[str, dict]:
     return out
 
 
+
+SUPER_ANCHORS = re.compile(
+    r"super\(properties,\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),"
+    r"\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)\)")
+
+
+def anchor_of(klass: str | None) -> list[int] | None:
+    """The cell this piece is anchored on (layer, column, row), read from its constructor.
+
+    DecorativeStructureBlock's signature ends with anchorLayer, anchorColumn, anchorRow, and every
+    cell offset in the game is measured from that cell: the studio that assumes column 0/row 0 is
+    the anchor puts every box one row off for a bed (its anchor row is 1) - boxes slid a block
+    towards the foot, which reads as "collision is mirrored".
+    """
+    if not klass:
+        return None
+    root = project_paths.ROOT / "src/main/java"
+    path = next(root.rglob(f"{klass}.java"), None)
+    if path is None:
+        return None
+    match = SUPER_ANCHORS.search(path.read_text(encoding="utf-8"))
+    if not match:
+        return None
+    return [int(match.group(7)), int(match.group(8)), int(match.group(9))]
+
 def collect(runtime_path: Path | None = None) -> dict:
     """Every block the runtime dump knows about, plus the class that owns its shape.
 
@@ -249,7 +274,8 @@ def collect(runtime_path: Path | None = None) -> dict:
             continue
         if namespace and shape.get("namespace") != namespace:
             continue
-        blocks[block_id] = shape | {"class": classes.get(block_id)}
+        anchors = anchor_of(classes.get(block_id))
+        blocks[block_id] = shape | {"class": classes.get(block_id), "anchor": anchors}
     for block_id, klass in sorted(classes.items()):
         if block_id in blocks:
             continue
@@ -257,7 +283,7 @@ def collect(runtime_path: Path | None = None) -> dict:
         if shape is None:
             missing.append(block_id)
             continue
-        blocks[block_id] = shape | {"class": klass}
+        blocks[block_id] = shape | {"class": klass, "anchor": anchor_of(klass)}
     return {"blocks": blocks, "missing": missing,
             "stats": {"blocks": len(blocks) + len(missing), "withShape": len(blocks),
                       "approx": sum(1 for v in blocks.values() if v["approx"]),

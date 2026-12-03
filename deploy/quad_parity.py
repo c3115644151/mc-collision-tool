@@ -110,7 +110,11 @@ def match(golden: dict, studio: list[dict]) -> int | None:
         if position_error > POS_TOLERANCE:
             continue
         texel_error = _texel_error(golden, candidate)
-        key = (texel_error > TEXEL_TOLERANCE, round(texel_error, 3), round(position_error, 6))
+        # 两块面位置和 uv 完全相同时（零厚板子的两面、两条重合的装饰面），配对必须顺带挑
+        # 朝向一致的那一块：只按位置取第一个会把"正反两面"配错，报出一条根本不存在的绕序差异。
+        winding_bad = not _winding_agrees(golden, candidate)
+        key = (winding_bad, texel_error > TEXEL_TOLERANCE, round(texel_error, 3),
+               round(position_error, 6))
         if best_key is None or key < best_key:
             best, best_key = index, key
     return best
