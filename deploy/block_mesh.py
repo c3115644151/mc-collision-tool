@@ -1241,6 +1241,66 @@ def obj_quads(model: dict, rects: dict, atlas_size: tuple[int, int]) -> list[dic
     return quads
 
 
+
+PARTS_SUFFIX = "_parts.json"
+MESH_SOURCE_SUFFIX = "_mesh_source.json"
+
+# 源模型：桥面长度沿 +x、三条车道沿 z（lane0 在 z0..5）。形状表给的朝向是：north 长度沿 x、
+# east 长度沿 z 且 lane0 落到 x11..16 —— 依次是 0/90/180/270（绕格子中心的 y 旋转）。
+FACING_DEGREES = {"north": 0, "east": 90, "south": 180, "west": 270}
+
+
+def parts_source(block_id: str) -> tuple[dict, dict] | None:
+    """方块的几何直接写在 Java 里、用 model_sources 的两份数据拼出来（浅桥木板）。
+
+    blockstate 只有一枚物品图标占位，真正的桥面是 BridgeDeckBlockEntityRenderer 读
+    `<name>_mesh_source.json`（元素表）与 `<name>_parts.json`（车道 → 元素下标的映射）现拼的。
+    视口要画它，只能读这两份数据，按 lanes 位掩码挑元素。
+    """
+    relative = block_id.split(":")[-1]
+    base = project_paths.assets_root() / "model_sources"
+    source = base / (relative + MESH_SOURCE_SUFFIX)
+    parts = base / (relative + PARTS_SUFFIX)
+    if not source.is_file() or not parts.is_file():
+        return None
+    return json.loads(source.read_text(encoding="utf-8")), json.loads(parts.read_text(encoding="utf-8"))
+
+
+def parts_model(block_id: str, state: str | None) -> dict | None:
+    """按状态里的 lanes 位掩码挑出车道元素；车道的边板与连接件一并带上。"""
+    found = parts_source(block_id)
+    if not found:
+        return None
+    source, parts = found
+    elements = source.get("elements") or []
+    props = variant_props(state or "")
+    try:
+        lanes = int(props.get("lanes", "-1"))
+    except ValueError:
+        lanes = -1
+    picked: list[int] = []
+    if lanes < 0:
+        picked = list(range(len(elements)))
+    else:
+        for lane in parts.get("lanes") or []:
+            if not (lanes & (1 << int(lane.get("lane", 0)))):
+                continue
+            for key in ("base",):
+                index = lane.get(key)
+                if isinstance(index, int) and 0 <= index < len(elements):
+                    picked.append(index)
+            for group in ("edges", "connectors"):
+                for index in (lane.get(group) or {}).values():
+                    if isinstance(index, int) and 0 <= index < len(elements) and index not in picked:
+                        picked.append(index)
+    if not picked:
+        return None
+    model = dict(source)
+    model["elements"] = [elements[index] for index in sorted(picked)]
+    model["parts"] = len(picked)
+    model["partsSource"] = True
+    return model
+
 def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = False,
                      anchor: tuple[int, int, int] = (0, 0, 0)) -> dict:
     """One state's geometry, as the game draws it.
@@ -1250,6 +1310,30 @@ def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = F
     instead of one sixth of it. That layout is *not* what the game draws for a state -- the parity
     gate compares against the game, so the default has to be the per-state truth.
     """
+    # 这类方块没有格子，拼整件与逐状态是同一份几何；拼整件模式下也不能退回占位模型。
+    sourced = parts_model(block_id, state)
+    if sourced is not None:
+        loaded = [(f"{block_id}#parts", sourced,
+                   int((sourced.get("rotation") or {}).get("x", 0)),
+                   FACING_DEGREES.get(variant_props(state or "").get("facing", ""), 0))]
+        refs: list[str] = []
+        for _mid, model, _x, _y in loaded:
+            for ref in element_refs(model.get("elements") or [], model.get("textures") or {}):
+                if ref not in refs:
+                    refs.append(ref)
+        atlas, rects, atlas_size = atlas_for_refs(refs)
+        quads: list[dict] = []
+        for _mid, model, x_deg, y_deg in loaded:
+            matrix = variant_matrix(x_deg, y_deg)
+            # 源元素在 y -3..0（桥面贴方块底），而游戏里的盒子在 0..3：抬 3px 才对得上。
+            produced = quads_for(model.get("elements") or [], model.get("textures") or {},
+                                 rects, atlas_size, matrix, None)
+            for quad in produced:
+                quad["pos"] = [[p[0], p[1] + 3.0, p[2]] for p in quad["pos"]]
+            quads.extend(produced)
+        return {"model": f"{block_id}#parts", "quads": quads, "obj": [], "atlas": atlas,
+                "atlasSize": atlas_size, "rects": rects, "parts": sourced.get("parts"),
+                "partsSource": True, "textures": sourced.get("textures") or {}}
     parts = blockstate_parts(block_id, state, cells=not assemble)
     if not parts:
         single = build_mesh(block_id)
