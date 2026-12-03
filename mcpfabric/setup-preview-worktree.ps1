@@ -61,7 +61,7 @@ try {
         try { & $npm.Source ci } finally { Pop-Location }
     }
 
-    # The preview run directory (mods, the PastoralHomeVisualPreview copy, options, MCP config) is
+    # The preview run directory (mods, the DwellingCraftVisualPreview copy, options, MCP config) is
     # git-ignored, and so is the Minecraft jar cache; a fresh checkout has neither, and --offline
     # cannot fetch them.
     $sourceRun = Join-Path $projectRoot 'run/mcpfabricPreview'

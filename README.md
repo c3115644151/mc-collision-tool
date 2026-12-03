@@ -25,8 +25,8 @@ mcmodel 不是一个能独立运行的 CLI。生成器要往 `src/main/resources
 Minecraft mod 工程同仓**，标准接法是 submodule：
 
 ```bash
-git clone --recursive https://github.com/c3115644151/pastoral-home.git
-cd pastoral-home/tools
+git clone --recursive https://github.com/c3115644151/dwelling-craft.git
+cd dwelling-craft/tools
 python -m mcmodel doctor
 ```
 

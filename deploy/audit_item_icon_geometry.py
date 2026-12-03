@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
+ASSETS = ROOT / "src/main/resources/assets/dwelling_craft"
 
 
 def load(path):
@@ -26,7 +26,7 @@ def model_elements(model_id, seen=None):
         return []
     seen.add(model_id)
     namespace, _, path = model_id.partition(":")
-    if namespace != "pastoral_home":
+    if namespace != "dwelling_craft":
         return []
     file = ASSETS / "models" / (path + ".json")
     if not file.is_file():

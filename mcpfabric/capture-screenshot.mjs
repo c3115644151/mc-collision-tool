@@ -15,7 +15,7 @@ const transport = new StdioClientTransport({
   cwd: projectRoot,
   stderr: "inherit",
 });
-const client = new Client({ name: "pastoral-home-preview-capture", version: "1.0.0" });
+const client = new Client({ name: "dwelling-craft-preview-capture", version: "1.0.0" });
 
 try {
   await client.connect(transport);

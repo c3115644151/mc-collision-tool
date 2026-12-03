@@ -12,7 +12,7 @@ function Get-McpfabricPreviewProcesses {
         $_.Name -eq 'java.exe' -and
         $_.CommandLine -like '*net.neoforged.fml.startup.Client*' -and
         $_.CommandLine -like "*$projectRoot*build*classes*java*main*" -and
-        $_.CommandLine -like '*pastoral_home.dev_preview=true*'
+        $_.CommandLine -like '*dwelling_craft.dev_preview=true*'
     }
 }
 
@@ -28,7 +28,7 @@ if (Test-Path $pidFile) {
     $old = Get-CimInstance Win32_Process -Filter "ProcessId=$oldPid" -ErrorAction SilentlyContinue
     if ($old -and $old.CommandLine -like '*net.neoforged.fml.startup.Client*' -and
         $old.CommandLine -like "*$projectRoot*build*classes*java*main*" -and
-        $old.CommandLine -like '*pastoral_home.dev_preview=true*') {
+        $old.CommandLine -like '*dwelling_craft.dev_preview=true*') {
         throw "The isolated MCPFabric preview client is already running (PID $oldPid)."
     }
     Remove-Item -LiteralPath $pidFile

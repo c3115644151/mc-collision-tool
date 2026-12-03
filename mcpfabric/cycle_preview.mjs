@@ -4,7 +4,7 @@
 // minutes when it is done by hand and forgotten halfway.
 //
 // Usage:
-//   node tools/mcpfabric/cycle_preview.mjs [--skip-compile] [--world=sp:PastoralHomeVisualPreview]
+//   node tools/mcpfabric/cycle_preview.mjs [--skip-compile] [--world=sp:DwellingCraftVisualPreview]
 //
 // Order matters: the client runs from compiled classes, so compileJava must finish before the
 // launcher starts, and Gradle cannot be running twice in the same project.
@@ -23,12 +23,12 @@ const KNOWN = new Set(["--skip-compile", "--help", "-h"]);
 const unknown = args.filter((entry) => !KNOWN.has(entry) && !entry.startsWith("--world="));
 if (args.includes("--help") || args.includes("-h") || unknown.length) {
   if (unknown.length) console.log("[cycle] unknown argument: " + unknown.join(" "));
-  console.log("usage: node tools/mcpfabric/cycle_preview.mjs [--skip-compile] [--world=sp:PastoralHomeVisualPreview]");
+  console.log("usage: node tools/mcpfabric/cycle_preview.mjs [--skip-compile] [--world=sp:DwellingCraftVisualPreview]");
   process.exit(unknown.length ? 2 : 0);
 }
 
 const skipCompile = args.includes("--skip-compile");
-const world = (args.find((entry) => entry.startsWith("--world=")) ?? "--world=sp:PastoralHomeVisualPreview")
+const world = (args.find((entry) => entry.startsWith("--world=")) ?? "--world=sp:DwellingCraftVisualPreview")
   .slice("--world=".length);
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);

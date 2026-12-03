@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ASSETS = assets_root()
 SOURCE = model_sources() / "instruments/record_player.bbmodel"
 MODEL_DIR = ASSETS / "models/block"
-TEXTURE = "pastoral_home:block/record_player"
+TEXTURE = "dwelling_craft:block/record_player"
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from gui_measure import apply_rotation  # noqa: E402
@@ -129,7 +129,7 @@ def build_obj(elements: list[dict], resolution: tuple[int, int]) -> tuple[str, i
     centre_offset = (16.0 - (x1 - x0)) * 0.5
     offset = (-x0 + centre_offset, -y0, -z0)
 
-    lines = ["# Pastoral Home record player, exported from the free-format source",
+    lines = ["# Dwelling Craft record player, exported from the free-format source",
              "mtllib record_player.mtl"]
     vertices: list[str] = []
     uvs: list[str] = []
@@ -189,7 +189,7 @@ def write_texture(source: dict) -> int:
 def blockstate() -> dict:
     parts = []
     for facing, rotation in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
-        apply = {"model": "pastoral_home:block/record_player"}
+        apply = {"model": "dwelling_craft:block/record_player"}
         if rotation:
             apply["y"] = rotation
         parts.append({"when": {"facing": facing}, "apply": apply})
@@ -223,11 +223,11 @@ def parsed_bounds(obj_text: str):
 def descriptor() -> dict:
     return {
         "loader": "neoforge:obj",
-        "model": "pastoral_home:models/block/record_player.obj",
-        "mtl_override": "pastoral_home:models/block/record_player.mtl",
+        "model": "dwelling_craft:models/block/record_player.obj",
+        "mtl_override": "dwelling_craft:models/block/record_player.mtl",
         # The particle tile is the dedicated face texture, the way every other
         # furniture model in the mod names it.
-        "textures": {"texture0": TEXTURE, "particle": "pastoral_home:block/record_player_particle"},
+        "textures": {"texture0": TEXTURE, "particle": "dwelling_craft:block/record_player_particle"},
         "automatic_culling": False,
         "shade_quads": True,
         # The vt values below are already Minecraft's top-down v axis, so the loader
@@ -259,7 +259,7 @@ def main() -> None:
     save(MODEL_DIR / "record_player.json", descriptor())
     save(ASSETS / "blockstates/record_player.json", blockstate())
     save(ASSETS / "items/record_player.json",
-         {"model": {"type": "minecraft:model", "model": "pastoral_home:block/record_player"}})
+         {"model": {"type": "minecraft:model", "model": "dwelling_craft:block/record_player"}})
     x0, y0, z0, x1, y1, z1 = model_bounds(elements)
     print(f"record_player.obj: {len(elements)} elements, {faces // 2} quads, "
           f"texture {texture_bytes} bytes, "

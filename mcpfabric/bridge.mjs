@@ -52,7 +52,7 @@ export function serverCommand() {
 /** Run fn(client) inside one MCP session, so a sequence of tool calls shares one handshake. */
 export async function withBridge(fn) {
   const transport = new StdioClientTransport(serverCommand());
-  const client = new Client({ name: "pastoral-home-mcpfabric-control", version: "1.0.0" });
+  const client = new Client({ name: "dwelling-craft-mcpfabric-control", version: "1.0.0" });
   try {
     await client.connect(transport);
     return await fn(client);

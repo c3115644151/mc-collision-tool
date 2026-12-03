@@ -7,7 +7,7 @@ $processes = @(Get-CimInstance Win32_Process | Where-Object {
     $_.Name -eq 'java.exe' -and
     $_.CommandLine -like '*net.neoforged.fml.startup.Client*' -and
     $_.CommandLine -like "*$projectRoot*build*classes*java*main*" -and
-    $_.CommandLine -like '*pastoral_home.dev_preview=true*'
+    $_.CommandLine -like '*dwelling_craft.dev_preview=true*'
 })
 $forced = 0
 Add-Type @'

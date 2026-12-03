@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / "src/main/resources/assets/pastoral_home"
+ASSETS = ROOT / "src/main/resources/assets/dwelling_craft"
 PROFILE_DIR = ROOT / "tools/deploy/rider_profiles"
 PANEL_W, PANEL_H = 420, 410
 FACINGS = ("north", "east", "south", "west")

@@ -219,10 +219,15 @@ def write_wood_items(piece: dict, woods: tuple[str, ...]) -> list[Path]:
         item_id = piece["block"].format(wood=wood)
         item_path = ASSETS / ("items/" + item_id + ".json")
         item_path.parent.mkdir(parents=True, exist_ok=True)
-        item_path.write_text(json.dumps({"model": {"type": "minecraft:model",
-                                                   "model": f"{MOD}:block/" + model_name}},
-                                         ensure_ascii=False, indent=2) + "\n",
-                             encoding="utf-8", newline="\n")
+        # 物品定义必须是 display_context select：GUI 用 item_icons 代理，手持/世界用块模型。
+        # 写裸 minecraft:model 会把图标环节的结果覆盖掉，GUI 图标退回三维块模型。
+        item_path.write_text(json.dumps({"model": {
+            "type": "minecraft:select", "property": "minecraft:display_context",
+            "cases": [{"when": "gui", "model": {"type": "minecraft:model",
+                                                "model": f"{MOD}:item_icons/{item_id}/variant_0"}}],
+            "fallback": {"type": "minecraft:model", "model": f"{MOD}:block/" + model_name}}},
+            ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8", newline="\n")
         written.append(item_path)
     stale = ASSETS / ("items/" + piece["blockstate"] + ".json")
     if stale.is_file():

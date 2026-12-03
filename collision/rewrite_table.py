@@ -13,7 +13,7 @@ with io.open(os.path.join(BASE, 'tools/collision/out/table_shapes.java'), encodi
 shape_lines = [l for l in shapes.split('\n') if not l.strip().startswith('//')]
 shapes = '\n'.join(shape_lines)
 
-content = """package com.pastoralhome.block;
+content = """package com.dwellingcraft.block;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
@@ -199,7 +199,7 @@ public class OakTableBlock extends HorizontalDirectionalBlock {
 }
 """
 
-with io.open(os.path.join(BASE, 'src/main/java/com/pastoralhome/block/OakTableBlock.java'), 'w', encoding='utf-8') as f:
+with io.open(os.path.join(BASE, 'src/main/java/com/dwellingcraft/block/OakTableBlock.java'), 'w', encoding='utf-8') as f:
     f.write(content)
 print("已重写 OakTableBlock.java")
 print(f"文件长度: {len(content)} 字符")
