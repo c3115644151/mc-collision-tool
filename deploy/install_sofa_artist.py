@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/deploy'))
 import install_sofa_colors as base
 
-SRC = ROOT / 'build/art_incoming/sofa_artist'
+SRC = ROOT / 'artwork/deliveries/sofa_artist'
 COLOURS = {'品红': 'magenta', '棕色': 'brown', '橙色': 'orange', '浅绿': 'lime', '浅蓝': 'light_blue',
            '深灰': 'gray', '深绿': 'green', '深蓝': 'blue', '灰色': 'light_gray', '白色': 'white',
            '粉色': 'pink', '紫色': 'purple', '红色': 'red', '青色': 'cyan', '黄色': 'yellow',
