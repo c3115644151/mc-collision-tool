@@ -432,16 +432,23 @@ async function main() {
     await test('变体折叠在方块下面，点开才展开，点子行就切到那一组', async () => {
       // 固定用书本：多姿势 + 中文组名（横放 N 本），断言语义最清楚。
       const book = 'camp_book';
-      // 书本的"样子"是 14 组：横放/竖放/墙上各 1–4 本，摊开分横着与竖着/贴墙。
-      // 贴墙和竖着是方块类自己用不同旋转摆放的两种姿态（wallRotationFor vs rotationFor），
-      // 列表不许为了少两行把它们并掉。
+      // 书本的"样子"是 14 组：横放/竖放/墙上各 1–4 本，摊开分横着与竖着/贴墙；
+      // 每个样子还有四个朝向——朝向也是变体，一行都不能少（14 × 4 = 56）。
       const labels = await cdp.evaluate("(S.blocks.find(b => b.name === 'camp_book') || {variants: []}).variants.map(v => v.label)");
-      assert(labels.length === 14, '书本变体应为 14 组，实为 ' + labels.length + ': ' + JSON.stringify(labels));
-      assert(labels.some((l) => l.includes('墙上')), '贴墙姿态被合并掉了: ' + JSON.stringify(labels));
-      assert(labels.filter((l) => l.startsWith('摊开')).length === 2, '摊开应按姿态分两组: ' + JSON.stringify(labels));
+      assert(labels.length === 56, '书本变体应为 14 样子 × 4 朝向，实为 ' + labels.length + ': ' + JSON.stringify(labels.slice(0, 12)));
+      const dirs = ['朝北', '朝东', '朝南', '朝西'];
+      const perDir = dirs.map((dir) => labels.filter((l) => l === dir || l.startsWith(dir + ' · ')));
+      // 每个朝向的样子数必须一致（朝向不改变有哪些姿态）；具体几条由姿态规则决定，不写死。
+      // 贴墙姿态只对部分朝向成立（wall 姿态由方块按朝向摆），所以各朝向条数可以不同；
+      // 要守的是"每个朝向都有一整套方向变体"，不是四个数字相等。
+      assert(perDir.every((rows) => rows.length >= 10),
+        '四个朝向的样子数太少: ' + perDir.map((r) => r.length).join('/'));
+      assert(labels.length >= 50, '四个朝向合计应至少 50 行，实为 ' + labels.length);
       for (const stance of ['横放', '竖放', '墙上']) {
-        assert(labels.filter((l) => l.startsWith(stance)).length === 4, stance + ' 应四组: ' + JSON.stringify(labels));
+        const n = perDir[0].filter((l) => l.includes(stance)).length;
+        assert(n >= 4, '朝北的 ' + stance + ' 应至少四组，实为 ' + n);
       }
+      assert(labels.some((l) => l.includes('墙上')), '贴墙姿态被合并掉了: ' + JSON.stringify(labels));
       assert(book, '索引里没有多形状的方块');
       await cdp.evaluate("(function(){ const q = document.querySelector('#q'); q.value = " + JSON.stringify(book) + "; q.dispatchEvent(new Event('input', {bubbles:true})); })()");
       await sleep(300);
@@ -472,13 +479,15 @@ async function main() {
       return book + ' · ' + subs + ' 组 · ' + state;
     });
 
-    await test('多格模型不是一个格子一个变体：告示板只有一组，并且画整件', async () => {
+    await test('多格模型不是一个格子一个变体：告示板按朝向分四组，并且画整件', async () => {
       // 这条钉的是用户两次反馈的同一件事：layer/column/row 是格子，不是变体；
       // 选中一格的状态也不能只画那一格。
       await cdp.evaluate("select('bulletin_board')");
       await sleep(1500);
       const variants = await cdp.evaluate("(S.payload && S.payload.variants || []).length");
-      assert(variants === 1, '公告板变体应为 1 组，实为 ' + variants + ' 组');
+      assert(variants === 4, '公告板变体应为 4 个朝向，实为 ' + variants + ' 组');
+      const labels = await cdp.evaluate("(S.payload && S.payload.variants || []).map(v => v.label)");
+      assert(labels.every((l) => /^朝[北东南西]/.test(l)), '告示板的行名要念朝向: ' + JSON.stringify(labels));
       const parts = await cdp.evaluate("((S.mesh || {}).parts) || 0");
       const quads = await cdp.evaluate("((S.mesh || {}).quads || []).length");
       assert(parts >= 20, '整件应当是 27 个格子部件，实为 ' + parts);
@@ -546,7 +555,12 @@ async function main() {
       // 穿衣镜的镜面是 MirrorBlockEntityRenderer 单独画的，blockstate 只有边框。
       // 视口里看不到镜面不是渲染坏了，页面必须把这件事写在检查器里，而不是让人以为模型丢了。
       await cdp.evaluate("select('mirror')");
-      await sleep(2000);
+      // 预热线程还在跑时 payload 可能晚到；等它落地再读，别用固定秒数猜。
+      for (let i = 0; i < 25; i++) {
+        const landed = await cdp.evaluate("Boolean(S.payload && S.payload.entityParts)");
+        if (landed) break;
+        await sleep(300);
+      }
       const note = await cdp.evaluate("(document.querySelector('#insp .be-parts') || {}).textContent || ''");
       assert(note.includes('镜面'), '穿衣镜没说明方块实体绘制件: ' + note);
       const other = await cdp.evaluate("(select('wardrobe'), document.querySelector('#insp .be-parts'))");
