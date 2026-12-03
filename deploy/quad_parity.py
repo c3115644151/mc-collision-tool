@@ -7,7 +7,7 @@ block pixels, and uv as a texel inside the quad's own sprite. If those two sets 
 is showing the model, not an interpretation of it.
 
 Golden side: {@code build/index/quads_runtime.json}, written by QuadDumpClient
-({@code gradlew runClient -Ddwellingcraft.quaddump=build/index/quads_runtime.json}).
+({@code runClient -Dquaddump=build/index/quads_runtime.json}, property name set by your project).
 
 Usage:
   python -m mcmodel quad-parity [--golden PATH] [--only a,b] [--verbose]
@@ -314,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
     if golden_path is None or not Path(golden_path).is_file():
         fallback = project_paths.ROOT / "build/index/quads_runtime.json"
         if not fallback.is_file():
-            print("no golden: run gradlew runClient -Ddwellingcraft.quaddump=build/index/quads_runtime.json")
+            print("no golden: run the client quad dump (gradlew runClient -Dquaddump=build/index/quads_runtime.json)")
             return 1
         golden_path = fallback
     golden = load_golden(golden_path)

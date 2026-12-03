@@ -338,7 +338,7 @@ def variant_matrix(x_deg: float, y_deg: float, z_deg: float = 0.0) -> list[list[
 def root_transform(model: dict) -> dict | None:
     """The model's own root transform (NeoForge "transform": translation in blocks, rotation deg).
 
-    Arch, scarecrow and the wishing well carry their whole piece up by a fraction of a block here
+    Pieces authored above the block grid carry their whole body up by a fraction of a block here
     rather than by moving sixty elements: "transform": {"translation": [0, 1, 0]} is one block up.
     NeoForge composes it *inside* the variant rotation (ComposedModelState: parent.compose(root)),
     so the order is element -> root -> variant.
@@ -468,7 +468,7 @@ def state_models(block_id: str) -> list[str]:
 def model_quirks(block_id: str) -> dict:
     """Report the model families that only render correctly when the special cases are kept.
 
-    Three of them combine in one asset (party_lights is the reference): elements written with
+    All three can combine in one asset: elements written with
     from > to on some axis, a texture whose pixel rows are several frames inside one image, and a
     block that switches between two or more models (lit / unlit). None of them is an error, and
     each is invisible to a renderer that normalises boxes, crops textures to one frame, or only
@@ -529,9 +529,9 @@ def build_mesh(model_id: str) -> dict:
 def cell_offset(model_id: str) -> tuple[float, float, float]:
     """Where a per-cell model sits inside the assembled piece, read off its own name; None when absolute.
 
-    Multi-cell blockstates name one model per cell: piano_l1_c2 is layer 1 (up y), column 2 (along
-    x); bulletin_board_l0_c0_r1 is row 1 (along z) of a 3x3 board. A model without a cell suffix is
-    the whole piece authored in absolute coordinates (a wishing well is 3 blocks wide), and moving
+    Multi-cell blockstates name one model per cell: piece_l1_c2 is layer 1 (up y), column 2 (along
+    x); piece_l0_c0_r1 is row 1 (along z) of a 3x3 board. A model without a cell suffix is
+    the whole piece authored in absolute coordinates (a wide piece can be 3 blocks across), and moving
     it by a guessed cell tears it apart -- so that case returns None instead of (0, 0, 0).
     """
     name = model_id.split(":")[-1].split("/")[-1]
@@ -563,7 +563,7 @@ def representative_props(keys: list[dict]) -> dict[str, str]:
     """One value per property that is a *choice*, and none for properties that describe cells.
 
     A camp book has six poses, a tea pot three cup counts, and drawing every variant at once is
-    what turned them into a pile of overlapping models. Cells are different: a piano's layers and
+    what turned them into a pile of overlapping models. Cells are different: a multi-storey piece's layers and
     columns are all real, so those keep every value.
     """
     chosen: dict[str, str] = {}
@@ -1269,7 +1269,7 @@ def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = F
     """One state's geometry, as the game draws it.
 
     assemble=True is the studio's own view: it drops the cell properties from the state, picks the
-    part for each cell and lays them out at their cell offsets, so a piano reads as one object
+    part for each cell and lays them out at their cell offsets, so a multi-cell piece reads as one object
     instead of one sixth of it. That layout is *not* what the game draws for a state -- the parity
     gate compares against the game, so the default has to be the per-state truth.
     """

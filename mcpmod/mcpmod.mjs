@@ -10,7 +10,7 @@ const transport = new StdioClientTransport({
   env: { ...process.env },
   stderr: "pipe",
 });
-const client = new Client({ name: "dwelling-craft-mcpmod-bridge", version: "1.0.0" }, { capabilities: {} });
+const client = new Client({ name: "mcpmod-bridge", version: "1.0.0" }, { capabilities: {} });
 await client.connect(transport);
 
 const [first, second] = process.argv.slice(2);

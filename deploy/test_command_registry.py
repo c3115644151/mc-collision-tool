@@ -17,8 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from mcmodel.cli import script_path  # noqa: E402
 from mcmodel.registry import (  # noqa: E402
-    BY_NAME, COMMANDS, ICON_READERS, MODEL_WRITERS, NORMALIZERS, PROJECT_COMMANDS, STAGES,
-    engine_commands)
+    BY_NAME, COMMANDS, ICON_READERS, MODEL_WRITERS, NORMALIZERS, STAGES, engine_commands, owner)
 problems: list[str] = []
 
 # In the toolkit's own repository there is no project checkout: project-owned scripts live in the
@@ -39,7 +38,7 @@ for command in COMMANDS:
     if not command.script:
         problems.append(f"{command.name}: no script")
     elif not command.script.startswith("gradle:"):
-        if STANDALONE and command.name in PROJECT_COMMANDS:
+        if STANDALONE and owner(command) == "project":
             pass  # the script belongs to the project; the mod repository's CI checks it there
         elif not script_path(command.script).is_file():
             problems.append(f"{command.name}: script {command.script} does not exist")
@@ -77,9 +76,11 @@ for name in sorted(NORMALIZERS | ICON_READERS):
     if name in BY_NAME and not BY_NAME[name].batch:
         problems.append(f"{name}: a batch phase has to run without arguments")
 
-ghosts = sorted(PROJECT_COMMANDS - set(names))
-for name in ghosts:
-    problems.append(f"{name}: listed as a project command but not in the table")
+# 项目表是外部的：它自己声明的命令必须能解析到脚本，否则就是坏数据，而不是工具表的问题。
+for command in COMMANDS:
+    if owner(command) == "project" and not command.script.startswith("gradle:"):
+        if not STANDALONE and not script_path(command.script).is_file():
+            problems.append(f"{command.name}: project script {command.script} does not exist")
 if not engine_commands():
     problems.append("no engine command left: the table no longer describes generic capability")
 

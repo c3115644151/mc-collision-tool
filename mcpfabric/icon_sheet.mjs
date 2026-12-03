@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 
+import { MOD_ID } from './project.mjs';
 const ROOT = resolve(import.meta.dirname, '../..');
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const SLOTS_PER_CHEST = 27;
@@ -62,7 +63,8 @@ function command(text) { return call('run_command', { command: text }); }
 function containerContents(response) {
   const text = typeof response === 'string' ? response : JSON.stringify(response);
   const ids = [];
-  for (const match of text.matchAll(/(?:dwelling_craft|minecraft):([a-z0-9_]+)/g)) ids.push(match[1]);
+  const idPattern = new RegExp("(?:" + MOD_ID + "|minecraft):([a-z0-9_]+)", "g");
+  for (const match of text.matchAll(idPattern)) ids.push(match[1]);
   return ids;
 }
 
@@ -77,7 +79,7 @@ function sameContents(found, batch) {
 // offline preview all agree: registration alone would also pull in internal render
 // parts (globe_sphere_render, wheelbarrow_wheel, weather_vane_base, bulletin_page).
 function catalogIds(all) {
-  const python = process.env.PASTORAL_PYTHON ?? join(ROOT, '.venv/Scripts/python.exe');
+  const python = process.env.PROJECT_PYTHON ?? join(ROOT, '.venv/Scripts/python.exe');
   const args = [join(ROOT, 'tools/deploy/item_ids.py'), '--root', ROOT];
   if (all) args.push('--all');
   const output = execFileSync(python, args, { encoding: 'utf8' }).trim();
@@ -86,7 +88,7 @@ function catalogIds(all) {
 
 // Only items that actually ship a generated GUI proxy can be photographed as icons.
 function itemsWithProxy(ids) {
-  const dir = join(ROOT, 'src/main/resources/assets/dwelling_craft/models/item_icons');
+  const dir = join(ROOT, 'src/main/resources/assets', MOD_ID, 'models/item_icons');
   let dirs = [];
   try { dirs = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); }
   catch { return []; }
@@ -98,8 +100,8 @@ let ids = itemsWithProxy(catalogIds(opts.all));
 const requested = opts.items ? opts.items.split(',').map((value) => value.trim()).filter(Boolean) : [];
 if (requested.length) ids = requested;
 // Probe captures may name vanilla items ("minecraft:stone") to compare against the
-// engine's own rendering; they never own a dwelling_craft proxy.
-const qualified = (id) => (id.includes(':') ? id : `dwelling_craft:${id}`);
+// engine's own rendering; they never own a project proxy.
+const qualified = (id) => (id.includes(':') ? id : MOD_ID + ":" + id);
 if (opts.limit > 0) ids = ids.slice(0, opts.limit);
 if (ids.length === 0) throw new Error('no registered items with a GUI proxy found');
 console.log('[icon_sheet] ' + ids.length + ' items');

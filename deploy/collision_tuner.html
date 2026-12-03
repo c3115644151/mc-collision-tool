@@ -669,7 +669,7 @@ function renderInspector() {
   $("insp-state").style.borderColor = gameDiffLines.length ? "#6b3a1f" : "";
   const cells = Object.keys(S.cells);
   let html = "";
-  // 一个 rig 被多种物品放下（金币/银币/铜币 共用 coin_pile）：变体 250 条里翻不到自己要的那个，
+  // 一个 rig 被多种物品放下（同一个方块、不同物品）：变体几百条里翻不到自己要的那个，
   // 所以在检查器顶部直接给"放下它的是谁"的入口，点了就把状态切到那件物品的默认组合。
   // 镜面、井水面这类部件由方块实体渲染器画，blockstate 里根本没有——视口画不出来不是缺陷，
   // 但不说清楚就会被当成"模型坏了"。
