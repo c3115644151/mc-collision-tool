@@ -483,36 +483,42 @@ class RootTransformTest(unittest.TestCase):
 
 
 class PartsSourceTest(unittest.TestCase):
-    """浅桥木板：几何在 model_sources 的两份数据里，按 lanes 位掩码挑底板并按 facing 转。"""
+    """浅桥木板：几何在 model_sources 的两份数据里，按 lanes 选车道、按相邻情况选补块。"""
 
-    def test_lanes_pick_only_the_base_plank(self):
-        # base 本身就铺满 0..16；边板是 base 裁到 3..13 后才补的，连接件要邻块相接才画。
-        # 三种一起画 = 默认态和连接态叠在一起（用户看到的就是这种双份）。
+    def test_isolated_keeps_the_end_trims(self):
+        # Java：孤立时 base 裁到 3..13，两端补边板（钉子在这两块上）。只画 base 会变成纯木板。
         model = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1")
-        self.assertIsNotNone(model)
-        self.assertEqual(model["parts"], 1)
-        two = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=5")
-        self.assertEqual(two["parts"], 2)
+        self.assertEqual(model["parts"], 3)   # base + west/east 边板
+        self.assertEqual(model["elements"][0]["from"][0], 3.0)
+        self.assertEqual(model["elements"][0]["to"][0], 13.0)
+
+    def test_linked_has_the_extensions_and_no_trims(self):
+        # 相接时 base 铺满 0..16，两端补连接件（x -5..0 / 16..21），没有边板。
+        linked = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1",
+                                        neighbors="linked")
+        self.assertEqual(linked["parts"], 3)
+        self.assertEqual(linked["elements"][0]["from"][0], 0.0)
+        xs = [v for e in linked["elements"] for v in (e["from"][0], e["to"][0])]
+        self.assertAlmostEqual(min(xs), -5.0)
+        self.assertAlmostEqual(max(xs), 21.0)
 
     def test_each_facing_hugs_the_shape_boxes(self):
-        # 形状表（运行时 dump）是判据：north lanes=1 → z0..5；east lanes=1 → x11..16；
-        # south lanes=1 → z11..16；west lanes=1 → x0..5。网格必须落在同一格同样的位置。
+        # 形状表（运行时 dump）是判据：north lanes=1 → z0..5；east lanes=1 → x11..16；等 7 组。
         expected = {
-            ("north", 1): ("x", 0.0, 16.0, "z", 0.0, 5.0),
-            ("north", 4): ("x", 0.0, 16.0, "z", 11.0, 16.0),
-            ("east", 1): ("x", 11.0, 16.0, "z", 0.0, 16.0),
-            ("east", 4): ("x", 0.0, 5.0, "z", 0.0, 16.0),
-            ("south", 1): ("x", 0.0, 16.0, "z", 11.0, 16.0),
-            ("west", 1): ("x", 0.0, 5.0, "z", 0.0, 16.0),
-            ("west", 4): ("x", 11.0, 16.0, "z", 0.0, 16.0),
+            ("north", 1): (0.0, 16.0, 0.0, 5.0),
+            ("north", 4): (0.0, 16.0, 11.0, 16.0),
+            ("east", 1): (11.0, 16.0, 0.0, 16.0),
+            ("east", 4): (0.0, 5.0, 0.0, 16.0),
+            ("south", 1): (0.0, 16.0, 11.0, 16.0),
+            ("west", 1): (0.0, 5.0, 0.0, 16.0),
+            ("west", 4): (11.0, 16.0, 0.0, 16.0),
         }
-        for (facing, lanes), box in expected.items():
+        for (facing, lanes), (xmin, xmax, zmin, zmax) in expected.items():
             mesh = block_mesh.build_block_mesh(
                 "bridge_deck", f"facing={facing},inherited_from=0,inherited_lanes=0,lanes={lanes}")
             xs = [p[0] for q in mesh["quads"] for p in q["pos"]]
             zs = [p[2] for q in mesh["quads"] for p in q["pos"]]
             ys = [p[1] for q in mesh["quads"] for p in q["pos"]]
-            _ax, xmin, xmax, _az, zmin, zmax = box
             self.assertAlmostEqual(min(xs), xmin, places=3, msg=f"{facing} lanes={lanes} x")
             self.assertAlmostEqual(max(xs), xmax, places=3, msg=f"{facing} lanes={lanes} x")
             self.assertAlmostEqual(min(zs), zmin, places=3, msg=f"{facing} lanes={lanes} z")

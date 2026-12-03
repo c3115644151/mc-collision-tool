@@ -1266,8 +1266,49 @@ def parts_source(block_id: str) -> tuple[dict, dict] | None:
     return json.loads(source.read_text(encoding="utf-8")), json.loads(parts.read_text(encoding="utf-8"))
 
 
-def parts_model(block_id: str, state: str | None) -> dict | None:
-    """按状态里的 lanes 位掩码挑出车道元素；车道的边板与连接件一并带上。"""
+def _crop_element_x(element: dict, x_from: float, x_to: float) -> dict:
+    """把元素沿 x 裁到 [x_from, x_to]，uv 跟着按比例缩。
+
+    Java 的 renderElement 接收 cropFromX/cropToX：base 底板在被边板盖住的那段要裁掉，否则
+    底板和边板在 0..3 / 13..16 重叠加花。这里做同一件事：位置裁剪 + 该面 u 方向按比例取子段。
+    """
+    low = [float(v) for v in (element.get("from") or [0, 0, 0])]
+    high = [float(v) for v in (element.get("to") or [16, 16, 16])]
+    span = high[0] - low[0]
+    if span <= 1e-9:
+        return element
+    frac_from = (x_from - low[0]) / span
+    frac_to = (x_to - low[0]) / span
+    frac_from = min(max(frac_from, 0.0), 1.0)
+    frac_to = min(max(frac_to, 0.0), 1.0)
+    if frac_from <= 1e-9 and frac_to >= 1 - 1e-9:
+        return element
+    cropped = json.loads(json.dumps(element))
+    cropped["from"][0] = x_from
+    cropped["to"][0] = x_to
+    for face, data in (cropped.get("faces") or {}).items():
+        uv = data.get("uv")
+        if not uv:
+            continue
+        # north/south/up/down 的 u 轴对应 x；east/west 的 u 轴对应 z，不裁。
+        if face in ("east", "west"):
+            continue
+        u0, v0, u1, v1 = [float(v) for v in uv]
+        data["uv"] = [u0 + (u1 - u0) * frac_from, v0,
+                      u0 + (u1 - u0) * frac_to, v1]
+    return cropped
+
+
+def parts_model(block_id: str, state: str | None, neighbors: str = "isolated") -> dict | None:
+    """按状态与"相邻情况"拼出桥面：Java 的三种补块是互斥的，不能一起画。
+
+    - isolated（默认）：没有相邻。base 底板裁到 3..13，两端补边板（0..3 / 13..16），边板上有
+      钉子——这就是游戏里孤立放置时的样子。
+    - linked：两端都与栅栏/柱子相接。base 铺满 0..16，两端补连接件（x -5..0 / 16..21），
+      没有边板、没有钉子。
+    相邻掩码不在 blockstate 里（`ownsConnector` 要读世界），所以由 `neighbors` 显式声明，
+    默认取游戏里的孤立态。
+    """
     found = parts_source(block_id)
     if not found:
         return None
@@ -1278,29 +1319,42 @@ def parts_model(block_id: str, state: str | None) -> dict | None:
         lanes = int(props.get("lanes", "-1"))
     except ValueError:
         lanes = -1
-    picked: list[int] = []
-    if lanes < 0:
-        picked = list(range(len(elements)))
-    else:
-        for lane in parts.get("lanes") or []:
-            if not (lanes & (1 << int(lane.get("lane", 0)))):
-                continue
-            # 只画底板。Java 里 base 本来就铺满 0..16：边板是在 base 被裁到 3..13 之后才补两块，
-            # 连接件只在邻块真的接了才出现。studio 里没有邻块，把三种同时画出来就是"默认态和
-            # 连接态叠在一起"——宽度翻倍、面上全是 z 冲突的花纹。
-            index = lane.get("base")
-            if isinstance(index, int) and 0 <= index < len(elements):
-                picked.append(index)
+    lanes_list = [lane for lane in parts.get("lanes") or []]
+    if lanes >= 0:
+        lanes_list = [lane for lane in lanes_list if lanes & (1 << int(lane.get("lane", 0)))]
+    if not lanes_list:
+        return None
+    picked: list[dict] = []
+    for lane in lanes_list:
+        base_index = lane.get("base")
+        if not isinstance(base_index, int) or not 0 <= base_index < len(elements):
+            continue
+        base = elements[base_index]
+        if neighbors == "linked":
+            picked.append(base)
+        else:
+            picked.append(_crop_element_x(base, 3.0, 13.0))
+            for side in ("west", "east"):
+                index = (lane.get("edges") or {}).get(side)
+                if isinstance(index, int) and 0 <= index < len(elements):
+                    picked.append(elements[index])
+        if neighbors == "linked":
+            for side in ("west", "east"):
+                index = (lane.get("connectors") or {}).get(side)
+                if isinstance(index, int) and 0 <= index < len(elements):
+                    picked.append(elements[index])
     if not picked:
         return None
     model = dict(source)
-    model["elements"] = [elements[index] for index in sorted(picked)]
+    model["elements"] = picked
     model["parts"] = len(picked)
     model["partsSource"] = True
     return model
 
+
 def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = False,
-                     anchor: tuple[int, int, int] = (0, 0, 0)) -> dict:
+                     anchor: tuple[int, int, int] = (0, 0, 0),
+                     neighbors: str = "isolated") -> dict:
     """One state's geometry, as the game draws it.
 
     assemble=True is the studio's own view: it drops the cell properties from the state, picks the
@@ -1309,7 +1363,7 @@ def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = F
     gate compares against the game, so the default has to be the per-state truth.
     """
     # 这类方块没有格子，拼整件与逐状态是同一份几何；拼整件模式下也不能退回占位模型。
-    sourced = parts_model(block_id, state)
+    sourced = parts_model(block_id, state, neighbors)
     if sourced is not None:
         loaded = [(f"{block_id}#parts", sourced,
                    int((sourced.get("rotation") or {}).get("x", 0)),
