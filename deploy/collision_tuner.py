@@ -480,13 +480,57 @@ def cell_offsets(name: str, state: str | None, cells: dict) -> dict[str, list[in
     return out
 
 
+@functools.lru_cache(maxsize=None)
+def declared_anchor(name: str) -> tuple[int, int, int]:
+    """Which cell the piece hangs from, read off the blockstate when Java never declared it.
+
+    An arch draws its 3-block model only in the centre cell (px=1): the other cells apply a
+    placeholder. Measuring offsets from px=0 puts every box half an arch away from the model —
+    the boxes look like they belong to the neighbour block.
+    """
+    data = block_mesh.blockstate(name)
+    best = None
+    best_extent = 0.0
+    for props, value in data.get("variants") or []:
+        entries = [(props, value)]
+        best, best_extent = _anchor_candidate(name, entries, best, best_extent)
+    for props, apply in data.get("multipart") or []:
+        entries = [(props, item) for item in (apply if isinstance(apply, list) else [apply])
+                   if isinstance(item, dict)]
+        best, best_extent = _anchor_candidate(name, entries, best, best_extent)
+    return best or (0, 0, 0)
+
+
+def _anchor_candidate(name: str, entries, best, best_extent):
+    for props, value in entries:
+        model = (value or {}).get("model") if isinstance(value, dict) else None
+        if not model:
+            continue
+        elements = block_mesh.load_model(model).get("elements") or []
+        if not elements:
+            continue
+        extent = max(max(float(e["to"][axis]) for e in elements)
+                     - min(float(e["from"][axis]) for e in elements) for axis in range(3))
+        if extent <= best_extent:
+            continue
+        layer = props.get("layer", props.get("py", props.get("half", 0)))
+        column = props.get("column", props.get("px", 0))
+        row = props.get("row", 0)
+        try:
+            best = (int(float(layer)), int(float(column)), int(float(row)))
+        except (TypeError, ValueError):
+            continue
+        best_extent = extent
+    return best, best_extent
+
+
 def anchor_triple(name: str) -> tuple[int, int, int]:
     """The cell the piece hangs from (layer, column, row); every offset is measured from it."""
     entry = shipped_shapes().get(name) or {}
     anchor = entry.get("anchor")
-    if not anchor:
-        return (0, 0, 0)
-    return tuple(int(v) for v in anchor)
+    if anchor:
+        return tuple(int(v) for v in anchor)
+    return declared_anchor(name)
 
 
 def cell_offset_of(key: str, anchor: tuple[int, int, int] = (0, 0, 0)) -> list[int]:
@@ -766,7 +810,9 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
         if any(prop in props for prop in CELL_AXIS):
             span_bbox = model_bbox(name)
             rot = _variant_rotation(name, state)
-            named = (None, grid_offset(props, property_ranges(name), span_bbox, rot, anchor_triple(name)))
+            # 不在这里预旋转：格子键留在"属性空间"，cell_offsets 再按变体转一次。
+            # 两边都转就是转两次——朝北看不出来（单位矩阵），朝东/西时盒子只会平移不跟模型转。
+            named = (None, grid_offset(props, property_ranges(name), span_bbox, None, anchor_triple(name)))
         key = f"{named[1][1] // 16},{named[1][0] // 16},{named[1][2] // 16}" if named else _cell_key(props)
         if key in owners:
             continue
@@ -838,6 +884,24 @@ def piece_overlay(name: str, state: str | None) -> list[dict]:
     return []
 
 
+def piece_game_cells(name: str, cells: dict, owners: dict, state: str | None) -> dict:
+    """The game's boxes for each cell, read from the state that owns that cell."""
+    out: dict[str, list] = {}
+    for key, boxes in cells.items():
+        owner = (owners or {}).get(key) or state
+        if not owner:
+            continue
+        shipped = shipped_cells(name, owner) or {}
+        local = shipped.get(key)
+        if local is None:
+            local = shipped.get("0,0,0")
+        if local is None and len(shipped) == 1:
+            local = next(iter(shipped.values()))
+        if local:
+            out[key] = [list(box) for box in local]
+    return out
+
+
 def block_payload(name: str, state: str | None = None) -> dict:
     state = resolve_state(name, state) or default_state(name)
     states = [s for s in variant_states(name) if variant_props(s).get("facing", "north") == "north"] \
@@ -862,7 +926,9 @@ def block_payload(name: str, state: str | None = None) -> dict:
         piece, owners = piece_cells(name, state)
         cells = piece or cells
         # 游戏自己有形状的方块也一样要报差异：覆盖是叠在游戏那份之上的，叠出不同就是"没落地"。
-        game_diff = diff_game(cells, game, state)
+        # 但多格件的每一格属于它自己的状态：拿当前状态的单格读数去比其余格，会把"游戏 0 盒"
+        # 报成没落地（拱门 7 格里有 6 格这样被误报）。
+        game_diff = diff_game(cells, piece_game_cells(name, cells, owners, state), state)
         return {
             "name": name,
             "model": (entry_index.get("models") or [""])[0],
@@ -877,8 +943,6 @@ def block_payload(name: str, state: str | None = None) -> dict:
             "anchor": list(anchor_triple(name)),
         "cellOffsets": cell_offsets(name, state, cells),
         "cellDrawn": drawn_cells(name, state, cells),
-            "cellOffsets": cell_offsets(name, state, cells),
-            "cellDrawn": drawn_cells(name, state, cells),
             "piece": piece_overlay(name, state),
             "default": {key: [list(b) for b in boxes] for key, boxes in game.items()},
             "overridden": sorted((entry.get("cells") or {}).keys()),
