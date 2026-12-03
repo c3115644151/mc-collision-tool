@@ -45,8 +45,14 @@ class CollisionHugsModel(unittest.TestCase):
         self.assertEqual(bad, [], "boxes detached from the model:\n" + detail)
 
     def test_audit_covers_the_whole_catalogue(self):
-        if not (HERE.parent.parent / "build/index/blocks.json").is_file():
+        # 两样产物缺一不可：block index（工具建的）与 shape dump（客户端 ShapeDump 写的）。
+        # 只有 index 时会"审计跑完但 checked 0"——那不是漏检，是根本没有形状可读；把它报成
+        # "1 个方块也没查"只会让人以为清单被裁短了。
+        root = HERE.parent.parent
+        if not (root / "build/index/blocks.json").is_file():
             self.skipTest("no block index in this checkout (built from the project's model tree)")
+        if not (root / "build/index/shapes.json").is_file():
+            self.skipTest("no shape dump (run the ShapeDump client to write build/index/shapes.json)")
         # 少了方块就是漏检：默认 84 个、全状态 315 个变体行，行数只多不少。
         self.assertIn("checked", self.done.stdout)
         checked = int(self.done.stdout.split("checked", 1)[1].split()[0])
