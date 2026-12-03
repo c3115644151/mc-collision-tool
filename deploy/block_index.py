@@ -159,15 +159,28 @@ def registered_blocks() -> set[str]:
     return {key.split(":", 1)[1] for key in keys if key.startswith(f"{project_paths.mod_id()}:")}
 
 
+_SHAPES_CACHE: tuple[int, dict] | None = None
+
+
 def shipped_shapes() -> dict[str, dict]:
-    """Whatever game_shapes.py read out of the Java sources, keyed by block id."""
+    """Whatever game_shapes.py read out of the Java sources, keyed by block id.
+
+    Called a dozen times per payload (one per cell/anchor), and the file is ~2 MB;
+    重新解读一次就是 100 ms 级别，按 mtime 缓存。
+    """
+    global _SHAPES_CACHE
     path = project_paths.ROOT / "build/index/shapes.json"
     if not path.is_file():
         return {}
+    stamp = path.stat().st_mtime_ns
+    if _SHAPES_CACHE and _SHAPES_CACHE[0] == stamp:
+        return _SHAPES_CACHE[1]
     try:
-        return json.loads(path.read_text(encoding="utf-8")).get("blocks") or {}
+        blocks = json.loads(path.read_text(encoding="utf-8")).get("blocks") or {}
     except (OSError, ValueError):
         return {}
+    _SHAPES_CACHE = (stamp, blocks)
+    return blocks
 
 
 def collect() -> dict:

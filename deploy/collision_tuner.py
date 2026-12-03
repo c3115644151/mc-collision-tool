@@ -1191,54 +1191,59 @@ def unsynced_cells(name: str) -> int:
     return total
 
 
+def _row_for(name: str, entry: dict, overrides: dict) -> dict:
+    """一条列表行：变体分组是这个调用里最贵的一段，按方块缓存。"""
+    artifact = artifact_path(name).is_file()
+    cells = entry.get("cells") or []
+    grouped = shape_variants_for(name)
+    placement = (entry.get("placements") or [])
+    grouped = [{"label": g["label"], "state": g["state"], "count": g.get("count", 1),
+                "looks": g.get("looks") or [],
+                "item": _placement_item(placement, g["state"])}
+               for g in grouped] if len(grouped) > 1 else []
+    artifact_model = None
+    if artifact and not (entry.get("shipped") or {}).get("boxes"):
+        try:
+            artifact_model = Path(load_artifact(name)["model"]).name
+        except Exception:  # a half-written artifact still lists; it just has no source chip
+            artifact_model = None
+    return {
+        "name": name,
+        "title": (entry.get("names") or {}).get("zh_cn") or (entry.get("names") or {}).get("en_us") or name,
+        "names": entry.get("names") or {},
+        "placements": entry.get("placements") or [],
+        # 没有物品形态的方块（吊绳只有放置态）也要有缩略图：/api/thumb 会退回网格光栅化。
+        "icon": bool(entry.get("icon_item")) or bool(entry.get("solvable")),
+        "cells": len(cells),
+        "boxes": entry.get("boxes") or 0,
+        "model": Path(entry["models"][0]).name if entry.get("models") else "",
+        "overridden": len((overrides.get(name) or {}).get("cells") or {}),
+        "playerFacing": bool(entry.get("playerFacing", True)),
+        "internal": bool(entry.get("internal")),
+        "orphan": bool(entry.get("orphan")),
+        "shipped": entry.get("shipped"),
+        "status": ("orphan" if entry.get("orphan") else "game" if (entry.get("shipped") or {}).get("boxes") else
+                   "artifact" if artifact else "unsolved"),
+        "kind": "block",
+        "solvable": bool(entry.get("solvable")),
+        "artifactModel": artifact_model,
+        # 列表上先给一个总览：这个方块的调参有没有进方块类（只算游戏有读数的）。
+        "unsynced": unsynced_cells(name),
+        # 变体折叠在方块下面：只列"玩家会看到的状态"，并且只列正面（facing=north）——
+        # 东西南北四种朝向是同一块东西，把它们铺进列表只是噪声。
+        "states": [s for s in variant_states(name) if variant_props(s).get("facing", "north") == "north"],
+        # 形状相同的状态合成一组（换贴图、加一本书都不算新变体）：列表只显示这些组。
+        "variants": grouped,
+    }
+
+
 def blocks_payload() -> dict:
     overrides = load_overrides(OVERRIDES)
     index = index_blocks()
     rows = []
     seen = set()
     for name, entry in sorted(index.items()):
-        artifact = artifact_path(name).is_file()
-        cells = entry.get("cells") or []
-        grouped = shape_variants_for(name)
-        placement = (entry.get("placements") or [])
-        grouped = [{"label": g["label"], "state": g["state"], "count": g.get("count", 1),
-                    "looks": g.get("looks") or [],
-                    "item": _placement_item(placement, g["state"])}
-                   for g in grouped] if len(grouped) > 1 else []
-        artifact_model = None
-        if artifact and not (entry.get("shipped") or {}).get("boxes"):
-            try:
-                artifact_model = Path(load_artifact(name)["model"]).name
-            except Exception:  # a half-written artifact still lists; it just has no source chip
-                artifact_model = None
-        rows.append({
-            "name": name,
-            "title": (entry.get("names") or {}).get("zh_cn") or (entry.get("names") or {}).get("en_us") or name,
-            "names": entry.get("names") or {},
-            "placements": entry.get("placements") or [],
-            # 没有物品形态的方块（吊绳只有放置态）也要有缩略图：/api/thumb 会退回网格光栅化。
-    "icon": bool(entry.get("icon_item")) or bool(entry.get("solvable")),
-            "cells": len(cells),
-            "boxes": entry.get("boxes") or 0,
-            "model": Path(entry["models"][0]).name if entry.get("models") else "",
-            "overridden": len((overrides.get(name) or {}).get("cells") or {}),
-            "playerFacing": bool(entry.get("playerFacing", True)),
-            "internal": bool(entry.get("internal")),
-            "orphan": bool(entry.get("orphan")),
-            "shipped": entry.get("shipped"),
-            "status": ("orphan" if entry.get("orphan") else "game" if (entry.get("shipped") or {}).get("boxes") else
-                       "artifact" if artifact else "unsolved"),
-            "kind": "block",
-            "solvable": bool(entry.get("solvable")),
-            "artifactModel": artifact_model,
-            # 列表上先给一个总览：这个方块的调参有没有进方块类（只算游戏有读数的）。
-            "unsynced": unsynced_cells(name),
-            # 变体折叠在方块下面：只列"玩家会看到的状态"，并且只列正面（facing=north）——
-            # 东西南北四种朝向是同一块东西，把它们铺进列表只是噪声。
-            "states": [s for s in variant_states(name) if variant_props(s).get("facing", "north") == "north"],
-            # 形状相同的状态合成一组（换贴图、加一本书都不算新变体）：列表只显示这些组。
-            "variants": grouped,
-        })
+        rows.append(cached(("row", name), lambda name=name, entry=entry: _row_for(name, entry, overrides)))
         seen.add(name)
     for name in artifact_names():
         if name in seen:
@@ -1291,6 +1296,7 @@ def save_cell(block: str, cell: str, boxes: list, note: str | None = None,
     if note is not None:
         entry["note"] = note
     write_overrides(overrides)
+    invalidate_cache(block)
     return {"saved": str(OVERRIDES), "block": block, "cell": cell, "state": state}
 
 
@@ -1316,6 +1322,7 @@ def reset_cell(block: str, cell: str | None, state: str | None = None) -> dict:
     if block in overrides and not any(overrides[block].get(key) for key in ("cells", "variants")):
         overrides.pop(block)
     write_overrides(overrides)
+    invalidate_cache(block)
     return {"removed": True, "block": block, "cell": cell, "state": state}
 
 
@@ -1400,6 +1407,39 @@ def jobs_payload() -> dict:
                            "tail": job["log"][-1200:]})
         return {"jobs": sorted(rows, key=lambda row: row["started"], reverse=True)}
 
+_CACHE_LOCK = threading.Lock()
+_CACHE_GEN = [0]           # 任何写操作 +1；缓存按代失效
+_PAYLOAD_CACHE: dict[tuple, tuple] = {}
+
+
+def invalidate_cache(block: str | None = None) -> None:
+    """保存/重置/求解都会改变盒子或模型，之后的相关缓存不再可信。
+
+    只改一个方块时只丢它的条目：整表重建要 8 s，而列表里 116 行有 115 行没变。
+    """
+    with _CACHE_LOCK:
+        if block is None:
+            _CACHE_GEN[0] += 1
+            _PAYLOAD_CACHE.clear()
+            return
+        for key in [k for k in _PAYLOAD_CACHE if len(k) > 1 and k[1] == block]:
+            _PAYLOAD_CACHE.pop(key, None)
+
+
+def cached(key: tuple, build):
+    """记住一份 payload；命中就省掉整棵变体树的重算（冷启 0.2–1.3 s，暖 0.05–0.2 s）。"""
+    with _CACHE_LOCK:
+        generation = _CACHE_GEN[0]
+        hit = _PAYLOAD_CACHE.get(key)
+    if hit and hit[0] == generation:
+        return hit[1]
+    value = build()
+    with _CACHE_LOCK:
+        if _CACHE_GEN[0] == generation:      # 构建期间被人清掉了就别写回旧值
+            _PAYLOAD_CACHE[key] = (generation, value)
+    return value
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
@@ -1465,7 +1505,10 @@ class Handler(BaseHTTPRequestHandler):
             elif parsed.path == "/api/blocks":
                 self._json(blocks_payload())
             elif parsed.path == "/api/block":
-                self._json(block_payload((qs.get("name") or [""])[0], (qs.get("state") or [None])[0]))
+                name = (qs.get("name") or [""])[0]
+                state = (qs.get("state") or [None])[0]
+                self._json(cached(("block", name, state),
+                                  lambda: block_payload(name, state)))
             elif parsed.path == "/api/view":
                 name = (qs.get("name") or [""])[0]
                 key = (qs.get("view") or ["front"])[0]
@@ -1483,7 +1526,9 @@ class Handler(BaseHTTPRequestHandler):
                     threshold = float((qs.get("threshold") or ["0.2"])[0])
                 except ValueError:
                     threshold = 0.2
-                self._json(uv_payload((qs.get("name") or [""])[0], threshold))
+                name = (qs.get("name") or [""])[0]
+                self._json(cached(("uv", name, threshold),
+                                  lambda: uv_payload(name, threshold)))
             elif parsed.path == "/api/jobs":
                 self._json(jobs_payload())
             elif parsed.path == "/api/thumb":
@@ -1495,8 +1540,10 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(200, data, "image/png")
             elif parsed.path == "/api/mesh":
                 name = (qs.get("name") or [""])[0]
-                payload = mesh_payload(name, (qs.get("state") or [""])[0] or None,
-                               (qs.get("assemble") or [""])[0] in ("1", "true"))
+                state = (qs.get("state") or [""])[0] or None
+                assemble = (qs.get("assemble") or [""])[0] in ("1", "true")
+                payload = cached(("mesh", name, state, assemble),
+                                 lambda: mesh_payload(name, state, assemble))
                 if payload.get("error"):
                     self._json(payload, 404)
                 else:
@@ -1541,6 +1588,33 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": f"{type(error).__name__}: {error}"}, 500)
 
 
+def prewarm() -> None:
+    """后台把列表与每个状态的盒子/网格算进缓存：点第一个方块时不该再等 8 秒。"""
+    try:
+        listing = blocks_payload()
+    except Exception as error:  # noqa: BLE001 - 预热失败只能拖慢，不该让服务起不来
+        print(f"prewarm list failed: {error}", file=sys.stderr)
+        return
+    names = [row["name"] for row in listing.get("blocks") or [] if row.get("kind") == "block"]
+    queue = []
+    for name in names:
+        row = next(r for r in listing["blocks"] if r["name"] == name)
+        # 首屏默认态（state=None）与列表里的每个状态都要预热：key 里 None 是一个独立条目。
+        queue.append((name, None))
+        for state in (row.get("states") or []):
+            queue.append((name, state))
+    from concurrent.futures import ThreadPoolExecutor
+    def warm_once(pair):
+        name, state = pair
+        try:
+            cached(("block", name, state), lambda: block_payload(name, state))
+            cached(("mesh", name, state, False), lambda: mesh_payload(name, state, False))
+        except Exception:  # noqa: BLE001 - 单块失败不影响其余
+            pass
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(warm_once, queue))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8767)
@@ -1556,6 +1630,11 @@ def main() -> int:
         # 这时静默退出比让人对着一个连不上的地址排查要好。
         print(f"cannot listen on {args.host}:{args.port}: {error}", file=sys.stderr)
         return 1
+    # 列表是首屏的第一请求，先同步算好（约 9 s 启动成本），再让预热去填每个状态的盒子。
+    started = time.time()
+    blocks_payload()
+    print(f"list ready in {time.time() - started:.1f}s")
+    threading.Thread(target=prewarm, name="prewarm", daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

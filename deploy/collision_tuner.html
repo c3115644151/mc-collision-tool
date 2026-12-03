@@ -491,32 +491,37 @@ async function select(name, state) {
   S.states = []; S.state = S.state || null;
   S.selBox = null; S.hi = null; S.dirty = false;
   renderInspector();
+  const wantsCollision = b.status === "artifact" || b.status === "game";
+  const withState = (path) => path + meshQuery();
   // 首屏的朝向要和列表里选中的那一行是同一个状态：先问方块自己。之前网格用 blockstate
   // 第一条（朝北）、列表用第一组（朝东），于是"刚打开看着是南北，切一下再切回来就对了"。
-  if (!state && (b.status === "artifact" || b.status === "game")) {
+  if (!state && wantsCollision) {
     try {
       const first = await api("/api/block?name=" + encodeURIComponent(name));
       if (seq !== S.loadSeq) return;
       if (first.state) S.state = first.state;
     } catch (e) { /* 问不到就退回服务端默认状态 */ }
   }
-  try {
-    const mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
-    if (seq !== S.loadSeq) return;
+  // 网格与盒子是两份互不依赖的答案：串行等待会把两次往返叠成两倍延迟，
+  // 而人看到的现象就是"模型已经换了，红框还没来"。
+  const meshReq = api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery())
+    .catch((e) => ({ __error: "模型加载失败：" + e.message }));
+  const blockReq = wantsCollision
+    ? api("/api/block?name=" + encodeURIComponent(name) + stateQuery())
+        .catch((e) => ({ __error: "工件读取失败：" + e.message }))
+    : Promise.resolve(null);
+  const [mesh, payload] = await Promise.all([meshReq, blockReq]);
+  if (seq !== S.loadSeq) return;
+  if (mesh && mesh.__error) { toast(mesh.__error, true); }
+  else if (mesh) {
     S.mesh = mesh;
     // OBJ 现在能解析了：几何画出来时只留一行说明，只有解析不出面时才盖卡片。
     $("objnote").style.display = S.mesh && S.mesh.obj && !(S.mesh.quads || []).length ? "grid" : "none";
     buildGeometry();
     fitView();
-  } catch (e) { toast("模型加载失败：" + e.message, true); }
-  if (b.status === "artifact" || b.status === "game") {
-    try {
-      const payload = await api("/api/block?name=" + encodeURIComponent(name) + stateQuery());
-      if (seq !== S.loadSeq) return;
-      loadPayload(payload);
-    }
-    catch (e) { toast("工件读取失败：" + e.message, true); }
   }
+  if (payload && payload.__error) { toast(payload.__error, true); }
+  else if (payload) { loadPayload(payload); }
   updateHud();
 }
 function loadPayload(p) {
