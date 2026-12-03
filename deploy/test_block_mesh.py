@@ -492,15 +492,31 @@ class PartsSourceTest(unittest.TestCase):
         self.assertEqual(model["elements"][0]["from"][0], 3.0)
         self.assertEqual(model["elements"][0]["to"][0], 13.0)
 
-    def test_linked_has_the_extensions_and_no_trims(self):
-        # 相接时 base 铺满 0..16，两端补连接件（x -5..0 / 16..21），没有边板。
-        linked = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1",
-                                        neighbors="linked")
-        self.assertEqual(linked["parts"], 3)
-        self.assertEqual(linked["elements"][0]["from"][0], 0.0)
-        xs = [v for e in linked["elements"] for v in (e["from"][0], e["to"][0])]
+    def test_each_end_is_decided_on_its_own(self):
+        # 逐端独立：接上的一端补连接件（base 铺到格子边），没接的一端补边板与钉子。
+        both = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1",
+                                      neighbors="both")
+        xs = [v for e in both["elements"] for v in (e["from"][0], e["to"][0])]
         self.assertAlmostEqual(min(xs), -5.0)
         self.assertAlmostEqual(max(xs), 21.0)
+        left = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1",
+                                      neighbors="left")
+        xs = [v for e in left["elements"] for v in (e["from"][0], e["to"][0])]
+        self.assertAlmostEqual(min(xs), -5.0)
+        self.assertAlmostEqual(max(xs), 16.0)   # 只接了前段：后段仍是边板，不外伸
+        right = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1",
+                                       neighbors="right")
+        xs = [v for e in right["elements"] for v in (e["from"][0], e["to"][0])]
+        self.assertAlmostEqual(min(xs), 0.0)
+        self.assertAlmostEqual(max(xs), 21.0)
+
+    def test_adjacent_lanes_hide_the_seam(self):
+        # 两条相邻车道之间不该多画一个面：lanes=3（车道 0+1）比两条独立车道少两面。
+        # Java 对 base 与两端的补块都传了 northNeighborLane/southNeighborLane，
+        # 所以接缝处每条车道的三个元素各少一面（base + 两个边板 = 3 对）。
+        pair = block_mesh.build_block_mesh("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=3")
+        single = block_mesh.build_block_mesh("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1")
+        self.assertEqual(len(pair["quads"]), 2 * len(single["quads"]) - 6)
 
     def test_each_facing_hugs_the_shape_boxes(self):
         # 形状表（运行时 dump）是判据：north lanes=1 → z0..5；east lanes=1 → x11..16；等 7 组。
