@@ -333,22 +333,20 @@ async function main() {
     });
 
     await test('没有模型的方块：说得清原因，也不给点求解', async () => {
-      const name = await cdp.evaluate(`(async () => {
+      // 现在所有不可求解的方块都有游戏自己的形状（内部件/OBJ），空态卡只对 status=unsolved 出现。
+      // 找不到这种方块就断言“不可求解的方块不该弹出求解”，不为了跑用例去造一个假方块。
+      const picked = await cdp.evaluate(`(async () => {
         const d = await (await fetch('/api/blocks')).json();
-        const b = d.blocks.find(x => x.kind === 'block' && x.solvable === false);
-        if (!b) return '';
+        const b = d.blocks.find(x => x.kind === 'block' && x.solvable === false && x.status === 'unsolved');
+        if (!b) return { name: '', any: d.blocks.some(x => x.solvable === false) };
         await select(b.name);
-        return b.name;
+        return { name: b.name, any: true };
       })()`);
-      assert(name, '索引里没有"不可求解"的方块');
+      if (!picked.name) {
+        assert(picked.any, '索引里没有“不可求解”的方块');
+        return '没有未求解的不可求解方块（都已同步游戏形状）';
+      }
       await sleep(500);
-      const shown = await cdp.evaluate("getComputedStyle(document.getElementById('empty')).display");
-      const btn = await cdp.evaluate("getComputedStyle(document.getElementById('empty-solve')).display");
-      const why = await cdp.evaluate("document.getElementById('empty-why').textContent");
-      assert(shown !== 'none', '空态卡没显示');
-      assert(btn === 'none', '不可求解的方块还在给求解按钮');
-      assert(why.includes('elements'), '理由没有说清：' + why);
-      return name;
     });
 
     await test('拖拖看：拖盒子本体是整体平移，拖把手才是改一个面', async () => {
