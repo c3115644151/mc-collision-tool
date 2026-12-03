@@ -222,6 +222,8 @@ class VariantOverrideTest(unittest.TestCase):
         self.assertIn("facing=north,cup_count=0", variants)
 
     def test_payload_hands_back_the_state_it_was_asked_for(self):
+        if not (tuner.project_paths.ROOT / "build/collision/camp_book.json").is_file():
+            self.skipTest("no camp_book artifact in this checkout")
         tuner.save_cell("camp_book", "0,0,0", [[0, 0, 0, 16, 4, 16]], state="facing=north,pose=open,count=1")
         payload = tuner.block_payload("camp_book", "facing=north,pose=open,count=1")
         self.assertEqual(payload["state"], "facing=north,pose=open,count=1")
