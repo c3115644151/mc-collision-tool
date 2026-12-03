@@ -163,13 +163,19 @@ def main(argv=None) -> int:
                 continue
             checked += 1
             problems.extend(found)
-    print(f"checked {checked} states over {len(names)} blocks · problems {len(problems)}")
+    # "问题 38" 会让人以为有 38 处错位：把"缺陷"和"记账"分开念，缺陷才决定退出码。
+    notes = {"invisible-cells", "no-artifact"}
+    # 记账类 kind 后面带计数（"invisible-cells 21"），按首词归类。
+    defects = [row for row in problems if row["kind"].split()[0] not in notes]
+    counted = [row for row in problems if row["kind"].split()[0] in notes]
+    print(f"checked {checked} states over {len(names)} blocks · "
+          f"defects {len(defects)} · notes {len(counted)}")
     for row in problems[:40]:
         print(f"  {row['block']} {row['state']} cell {row['cell']} {row['kind']} gap {row['gap']}")
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(problems, ensure_ascii=False, indent=1), encoding="utf-8")
-    return 0
+    return 1 if defects else 0
 
 
 if __name__ == "__main__":
