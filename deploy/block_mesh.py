@@ -1285,14 +1285,12 @@ def parts_model(block_id: str, state: str | None) -> dict | None:
         for lane in parts.get("lanes") or []:
             if not (lanes & (1 << int(lane.get("lane", 0)))):
                 continue
-            for key in ("base",):
-                index = lane.get(key)
-                if isinstance(index, int) and 0 <= index < len(elements):
-                    picked.append(index)
-            for group in ("edges", "connectors"):
-                for index in (lane.get(group) or {}).values():
-                    if isinstance(index, int) and 0 <= index < len(elements) and index not in picked:
-                        picked.append(index)
+            # 只画底板。Java 里 base 本来就铺满 0..16：边板是在 base 被裁到 3..13 之后才补两块，
+            # 连接件只在邻块真的接了才出现。studio 里没有邻块，把三种同时画出来就是"默认态和
+            # 连接态叠在一起"——宽度翻倍、面上全是 z 冲突的花纹。
+            index = lane.get("base")
+            if isinstance(index, int) and 0 <= index < len(elements):
+                picked.append(index)
     if not picked:
         return None
     model = dict(source)
