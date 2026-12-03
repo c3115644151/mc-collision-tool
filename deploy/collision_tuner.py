@@ -1002,6 +1002,7 @@ def index_blocks() -> dict[str, dict]:
     Written by deploy/block_index.py. Absent (fresh clone, test fixture) => {} and the list falls
     back to artifacts alone, which is what the tests pin.
     """
+    ensure_index()
     if not INDEX.is_file():
         return {}
     try:
@@ -1009,6 +1010,41 @@ def index_blocks() -> dict[str, dict]:
     except json.JSONDecodeError:
         return {}
     return {entry["id"]: entry for entry in data.get("blocks", [])}
+
+
+def _index_inputs() -> list[Path]:
+    assets = project_paths.assets_root()
+    inputs = [project_paths.ROOT / "build/index/shapes.json"]
+    inputs.append(assets / "blockstates")
+    return inputs
+
+
+def ensure_index() -> bool:
+    """Rebuild the block index when its inputs are newer than it.
+
+    索引是生成物，却决定列表上的"游戏内碰撞"标签。形状转储、blockstate 更新后不重建，
+    已经修好的方块会被标成"未求解"（黑白地板 2 就是这么被误报的）。
+    """
+    if not INDEX.is_file():
+        stale = True
+    else:
+        index_time = INDEX.stat().st_mtime
+        stale = False
+        for path in _index_inputs():
+            if not path.exists():
+                continue
+            newest = path.stat().st_mtime if path.is_file() else max(
+                (child.stat().st_mtime for child in path.glob("*.json")), default=0)
+            if newest > index_time:
+                stale = True
+                break
+    if not stale:
+        return False
+    import block_index
+    data = block_index.collect()
+    INDEX.parent.mkdir(parents=True, exist_ok=True)
+    INDEX.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    return True
 
 
 def model_file(model_id: str) -> Path | None:
