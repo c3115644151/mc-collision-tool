@@ -7,7 +7,7 @@ $gamePid = [int](Get-Content -LiteralPath $pidFile -Raw).Trim()
 $processInfo = Get-CimInstance Win32_Process -Filter "ProcessId=$gamePid" -ErrorAction SilentlyContinue
 if (-not $processInfo -or $processInfo.Name -ne 'java.exe' -or
     $processInfo.CommandLine -notlike '*net.neoforged.fml.startup.Client*' -or
-    $processInfo.CommandLine -notlike "*$projectRoot*build*classes*java*main*" -or
+    $processInfo.CommandLine -notlike "*$projectRoot\build*classes*java*main*" -or
     $processInfo.CommandLine -notlike '*dwelling_craft.dev_preview=true*') {
     throw 'Tracked PID is not this checkout''s preview client.'
 }
