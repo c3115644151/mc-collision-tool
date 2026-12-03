@@ -277,7 +277,7 @@ COMMANDS: tuple[Command, ...] = (
             "Compare the studio's mesh against the quads Minecraft baked, state by state.",
             args=("[--only a,b]", "[--verbose]"), batch=False,
             notes="Golden: build/index/quads_runtime.json from QuadDumpClient "
-                  "(gradlew runClient -Ddwellingcraft.quaddump=...). Positions in block pixels, uv in "
+                  "(gradlew runClient -Dquaddump=...). Positions in block pixels, uv in "
                   "texels of each quad's own sprite, so the two atlases never matter."),
     Command("gate-render-parity", "gate", "test_render_parity.py",
             "Every block state still draws the quads that were verified against the game.",
@@ -505,7 +505,7 @@ def gate_commands() -> tuple[Command, ...]:
 #
 #   engine   takes a path, a model set or an id and does not know which pieces exist.  Every
 #            pastoraled piece could vanish and this command would still be correct.
-#   project  encodes dwelling-craft's content: its piece list, its item ids, its gate for a
+#   project  encodes a mod content set: its piece list, its item ids, its gate for a
 #            named asset.  These are the project's build steps, not toolkit capabilities.
 #
 # The split is authored here, not inferred: a keyword scan cannot tell "the default mod_id" from

@@ -1543,7 +1543,7 @@ def _drain(job: dict, proc: subprocess.Popen) -> None:
 
 
 SOLVE_MODES = {
-    # 实测（coat_rack，41 element）：fast 3.8 s / 39 盒，exact 162.3 s / 89 盒。
+    # 实测（41 element 的挂架件）：fast 3.8 s / 39 盒，exact 162.3 s / 89 盒。
     # 慢的那个买的是"空气暴露 0%"，不是"能跑"；默认给人快的那条，慢的显式选。
     "fast": ("贴合轮廓（秒级，允许斜体下方透气）", ["--allow-exposure"]),
     "exact": ("零空气暴露（分钟级，盒子更多）", []),

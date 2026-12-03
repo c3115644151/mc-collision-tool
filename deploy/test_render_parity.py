@@ -19,7 +19,8 @@ import quad_parity
 
 class ReferenceTest(unittest.TestCase):
     def test_every_frozen_state_still_draws_the_same_quads(self):
-        path = Path(__file__).resolve().parent / "fixtures" / "quads_reference.json"
+        import project_paths
+        path = Path(getattr(project_paths, "ROOT", Path.cwd())) / "artwork/index/quads_parity_reference.json"
         if not path.is_file():
             self.skipTest("quads_reference.json not in this checkout")
         report = quad_parity.compare_reference(path)

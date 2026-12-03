@@ -13,7 +13,7 @@ window that lands on the sheet, and how much of that window is transparent. It e
 face would be mangled: uv outside the model's grid, an empty window, or a window that is entirely
 transparent (the client's alpha test would punch the whole face away).
 
-    .venv/Scripts/python.exe tools/deploy/model_uv_audit.py artwork/model_sources/party_lights/party_lights.bbmodel
+    .venv/Scripts/python.exe tools/deploy/model_uv_audit.py artwork/model_sources/<piece>/<piece>.bbmodel
 """
 from __future__ import annotations
 

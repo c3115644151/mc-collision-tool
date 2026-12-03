@@ -25,8 +25,8 @@ mcmodel 不是一个能独立运行的 CLI。生成器要往 `src/main/resources
 Minecraft mod 工程同仓**，标准接法是 submodule：
 
 ```bash
-git clone --recursive https://github.com/c3115644151/dwelling-craft.git
-cd dwelling-craft/tools
+git clone --recursive https://github.com/<owner>/<your-mod>.git
+cd <your-mod>/tools
 python -m mcmodel doctor
 ```
 
@@ -63,7 +63,7 @@ spec 只有两个必填键（`source`、`block_id`），可选 `model_out` / `te
 python -m mcmodel list                      # 66 条命令，四个阶段
 python -m mcmodel gate --no-build           # 28 个门全跑，不重跑生成器
 python -m mcmodel gate --no-build gate-particle   # 单跑一条门，秒级
-python -m mcmodel build prepare-piano       # 只重生成一个模型的资源
+python -m mcmodel build prepare-<piece>       # 只重生成一个模型的资源
 python -m mcmodel shot --out build/x.png --scene scene.js --reload
 ```
 
@@ -108,7 +108,7 @@ python -m mcmodel gen-icons <model.json>
 | `gate-render-semantics` | 不透明壳包住命名内芯（灯芯永远看不见）；半透明壳被排在内芯之前（奶油砖）；写了 `render_type` 却没生效 |
 | `gate-slices` | 分片方块没声明 `RenderShape.MODEL`，整块隐形 |
 | `gate-party-lights` | uv 缩放错、贴图只采到顶上几行、alpha 与源不一致 |
-| `gate-piano-keys` | 键宽/缝隙/黑键比例漂移 0.02 px 后，键盘图案被剪切 |
+| `gate-<piece>` | 键宽/缝隙/黑键比例漂移 0.02 px 后，键盘图案被剪切 |
 | `gate-lang` | 新增方块漏了 zh_cn，游戏里显示 `block.mod.x` |
 | `gate-collision` | 碰撞表与模型脱钩（改了模型忘记重算 Shapes） |
 | `gate-imports` | `collision/`、`common/` 被"grep 到没人用"为由删除，而真正 import 它们的是 `from run import …` 这种经 `sys.path` 注入的写法 |
@@ -130,11 +130,11 @@ python -m mcmodel gate --no-build      # 全部门，跳过重建
 
 ```
 python -m mcmodel source-view --source artwork/model_sources/<piece>/<name>.bbmodel [--reuse]
-python -m mcmodel shot --piece party_lights --reload
-python -m mcmodel sweep --piece party_lights --param SHELL_ALPHA --values 100,140,180
-python -m mcmodel compare --piece party_lights --viewport build/blockbench_source_previews/x.png \
+python -m mcmodel shot --piece <piece> --reload
+python -m mcmodel sweep --piece <piece> --param SHELL_ALPHA --values 100,140,180
+python -m mcmodel compare --piece <piece> --viewport build/blockbench_source_previews/x.png \
     --live build/shots/y_c.png
-python -m mcmodel ship party_lights        # 生成 → 门 → 重载 → 截图 → 普查
+python -m mcmodel ship <piece>           # 生成 → 门 → 重载 → 截图 → 普查
 ```
 
 这一层的六个命令都分发到同一个脚本 `deploy/model.py`（表里 `verb=` 就是它的子命令），所以每 piece 的参数只在

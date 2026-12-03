@@ -344,7 +344,7 @@ def main() -> int:
     dropped_items: set[str] = set()
     for item_path in sorted(items_dir.glob("*.json")):
         item_id = item_path.stem
-        # 家族名前缀也算命中：build.gradle 传 piano 是想要一整族 <wood>_piano，
+        # 家族名前缀也算命中：build.gradle 传族名是想要一整族 <wood>_<族名>，
         # 精确匹配会让那一步静默变成 no-op（audited 0 items）。
         if requested and not any(item_id == name or item_id.endswith("_" + name)
                                  for name in requested):
@@ -495,7 +495,7 @@ def main() -> int:
             gui_translation = gui_translations[variant_index]
             proxy["display"]["gui"]["translation"] = list(gui_translation)
             # 额外朝向是相机旋转：override 里写了 yaw 就必须落到 display.gui.rotation，
-            # 否则几何正常、图标却和美术调过的那一版差一个角度（chandelier 45°、sunflower_planter 10°）。
+            # 否则几何正常、图标却和美术调过的那一版差一个角度（个别件 45°、10°）。
             proxy["display"]["gui"]["rotation"] = [float(value) for value in gui_rotation]
             # 明暗强度只可能落在贴图上：游戏的面明暗由引擎定死，模型 JSON 改不了。
             # 滑杆的语义是"面阴影强弱"（1 = 真机实测，越小越接近不加阴影=更亮），

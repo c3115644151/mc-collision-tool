@@ -9,7 +9,7 @@
 | 场景 | 改前 | 改后 |
 |---|---|---|
 | coat_rack exact | 146.4 s | 0.56 s |
-| wardrobe_closed exact | 106.0 s | 0.70 s |
+| piece_closed exact | 106.0 s | 0.70 s |
 | bulletin_board exact（10 格） | 337.2 s | 7.1 s |
 | bulletin_board fast（10 个斜体） | 210.6 s | 10.0 s |
 

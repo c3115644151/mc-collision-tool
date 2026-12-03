@@ -31,7 +31,7 @@ class VoxelGrid:
         self.tex_img = tex_img        # 纹理图 (RGBA), 用于面覆盖率检测
         self.tex_w, self.tex_h = tex_size
         # alpha 通道预先摊平成数组：逐体素重建时每点一次 getpixel 的代价是 0.1 ms 级，
-        # 十格模型 10 万体素就是几分钟（bulletin_board 的 build_grid 实测 60.2 s）。
+        # 十格模型 10 万体素就是几分钟（十格件 build_grid 实测 60.2 s）。
         self.tex_alpha = (np.asarray(tex_img.convert("RGBA"), dtype=np.uint8)[:, :, 3]
                           if tex_img is not None else None)
 
@@ -148,7 +148,7 @@ class VoxelGrid:
 
     # ------------------------------------------------------------------ 数组路径
     # 逐体素 Python 循环是本模块唯一的性能瓶颈：十格模型 10 万体素，一次 build_grid 要 60 s
-    # （bulletin_board 实测）。同样的判定按"每个 cube 一次数组切片"写，结果不变、时间降两个量级。
+    # （十格件实测）。同样的判定按"每个 cube 一次数组切片"写，结果不变、时间降两个量级。
     FACES = ("up", "down", "north", "south", "east", "west")
 
     def build_grid_np(self, cubes):
@@ -305,7 +305,7 @@ class VoxelGrid:
 def compress_voxels(grid, origin, w, h, d, res):
     """把占据体素合并成 axis-aligned box 列表，返回 [(x0,y0,z0,x1,y1,z1)] 模型坐标"""
     # 同样的贪婪顺序，但"这一格还空着吗"和"下一片能扩吗"交给数组切片判断：
-    # 逐体素 push 在十格模型上是几十秒（wardrobe 的 fast 路径实测 38.5 s）。
+    # 逐体素 push 在十格模型上是几十秒（多格件 fast 路径实测 38.5 s）。
     occ = np.asarray(grid, dtype=bool)
     if occ.shape != (w, h, d):
         occ = occ.reshape(w, h, d)
@@ -449,7 +449,7 @@ def segment_rotated(cube, seg_count=3, res=16):
     f_min = (min(frm[0], to[0]), min(frm[1], to[1]), min(frm[2], to[2]))
     f_max = (max(frm[0], to[0]), max(frm[1], to[1]), max(frm[2], to[2]))
     # 体素命中：对 AABB 内所有体素中心做一次逆旋转判定。逐点 Python 循环在 30 单位的
-    # 元素上要几秒（bulletin_board 的 fast 路径实测 57 s），这里同一组运算按数组做一遍。
+    # 元素上要几秒（十格件 fast 路径实测 57 s），这里同一组运算按数组做一遍。
     starts = (int(round(x0 * res)), int(round(y0 * res)), int(round(z0 * res)))
     stops = (int(round(x1 * res)), int(round(y1 * res)), int(round(z1 * res)))
     if any(stop <= start for start, stop in zip(starts, stops)):

@@ -1,6 +1,0 @@
-{
-  "name": "bed",
-  "type": "sleep",
-  "model": "src/main/resources/assets/dwelling_craft/models/block/bed.json",
-  "sleep_spots_px": [[8, 15, 8], [24, 15, 8]]
-}
