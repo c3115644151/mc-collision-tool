@@ -62,7 +62,7 @@ $gameLog = Join-Path $runDirectory 'logs/latest.log'
 # The preview client never needs a network fetch: every dependency is already in the Gradle cache,
 # and leaving it online only lets NeoGradle block on piston-meta when the host has no proxy running.
 $gradle = Start-Process -FilePath $wrapper `
-    -ArgumentList @('runClient', '-PmcpfabricPreview=true', '-Pneo_version=26.1.2.109', '--console=plain', '--offline') `
+    -ArgumentList @('runClient', '-PmcpfabricPreview=true', '--console=plain', '--offline') `
     -WorkingDirectory $projectRoot `
     -WindowStyle Hidden `
     -RedirectStandardOutput $stdout `
