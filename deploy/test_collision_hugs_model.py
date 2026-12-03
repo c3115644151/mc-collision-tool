@@ -45,6 +45,8 @@ class CollisionHugsModel(unittest.TestCase):
         self.assertEqual(bad, [], "boxes detached from the model:\n" + detail)
 
     def test_audit_covers_the_whole_catalogue(self):
+        if not (HERE.parent.parent / "build/index/blocks.json").is_file():
+            self.skipTest("no block index in this checkout (built from the project's model tree)")
         # 少了方块就是漏检：默认 84 个、全状态 315 个变体行，行数只多不少。
         self.assertIn("checked", self.done.stdout)
         checked = int(self.done.stdout.split("checked", 1)[1].split()[0])
