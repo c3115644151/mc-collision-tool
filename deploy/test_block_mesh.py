@@ -510,6 +510,14 @@ class PartsSourceTest(unittest.TestCase):
         self.assertAlmostEqual(min(xs), 0.0)
         self.assertAlmostEqual(max(xs), 21.0)
 
+    def test_no_block_specific_constants_in_the_reader(self):
+        # 渲染器拼几何是一类方块，不是一块：常量必须在 artwork/index/renderer_parts.json，
+        # 代码里出现方块 id 或写死的朝向角度就说明又给单个模型做了特调。
+        source = Path(block_mesh.__file__).read_text(encoding='utf-8')
+        self.assertNotIn('bridge_deck', source)
+        self.assertNotIn('FACING_DEGREES', source)
+        self.assertIsNone(block_mesh.parts_source('no_such_block'))
+
     def test_adjacent_lanes_hide_the_seam(self):
         # 两条相邻车道之间不该多画一个面：lanes=3（车道 0+1）比两条独立车道少两面。
         # Java 对 base 与两端的补块都传了 northNeighborLane/southNeighborLane，
