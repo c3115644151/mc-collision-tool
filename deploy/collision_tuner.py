@@ -61,7 +61,8 @@ from apply_collision import boxes_are_sane, load_overrides, resolve  # noqa: E40
 import re  # noqa: E402
 
 from apply_collision import diff_game, game_cells  # noqa: E402
-import block_mesh  # noqa: E402
+import block_mesh
+import geometry_plugin  # noqa: E402
 import uv_probe  # noqa: E402
 from block_index import shipped_shapes  # noqa: E402
 from game_shapes import normalise_state  # noqa: E402
@@ -1115,7 +1116,7 @@ def without_cell_props(state: str | None) -> str | None:
 
 
 def mesh_payload(name: str, state: str | None = None, assemble: bool = False,
-                 neighbors: str = "isolated") -> dict:
+                 options: dict | None = None) -> dict:
     state = resolve_state(name, state) or default_state(name)
     """The whole piece, assembled from every part the blockstate can show.
 
@@ -1126,16 +1127,17 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False,
     """
     entry = index_blocks().get(name) or {}
     if (entry.get("entity_parts") and len(block_mesh.variant_states(name)) <= 1
-            and block_mesh.parts_source(name) is None):
+            and not geometry_plugin.describe(name)):
         # 浅桥木板这类方块：blockstate 只有一个物品图标占位，真正铺出来的桥面由方块实体渲染器画。
         # 画占位模型会把"一格长的本体 + 两侧延伸"挤成一坨，比不画更误导。
         return {"name": name, "state": state, "quads": [], "obj": [], "atlas": None,
                 "entityOnly": True, "entityParts": entry["entity_parts"]}
     stamp = blockstate_stamp(name)
-    cached = _MESHES.get((name, state, assemble, neighbors, stamp))
+    options = dict(options or {})
+    cached = _MESHES.get((name, state, assemble, tuple(sorted(options.items())), stamp))
     if cached is None:
         cached = build_block_mesh(name, without_cell_props(state) if assemble else state, assemble,
-                              anchor_triple(name) if assemble else (0, 0, 0), neighbors)
+                              anchor_triple(name) if assemble else (0, 0, 0), options)
         if not cached.get("quads") and not cached.get("obj"):
             # A blockstate we cannot assemble (missing file, or an all-parent model chain): fall
             # back to the single model that does carry elements, and say so instead of failing.
@@ -1152,9 +1154,10 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False,
                                 "artifact": artifact_path(name).is_file()}
                 return {"error": f"{name}: no model with its own elements"}
             cached = build_mesh(picked[0])
-        _MESHES[(name, state, assemble, neighbors, stamp)] = cached
+        _MESHES[(name, state, assemble, tuple(sorted(options.items())), stamp)] = cached
     return {"name": name, "model": cached["model"], "state": state, "assemble": assemble,
-            "neighbors": neighbors,
+            "options": geometry_plugin.describe(name).get("options") or [],
+            "pluginNote": geometry_plugin.describe(name).get("note") or "",
             "quads": cached["quads"],
             "twoSided": cached.get("twoSided"),
             "parts": cached.get("parts"), "partsSource": bool(cached.get("partsSource")),
@@ -1739,9 +1742,9 @@ class Handler(BaseHTTPRequestHandler):
                 name = (qs.get("name") or [""])[0]
                 state = (qs.get("state") or [""])[0] or None
                 assemble = (qs.get("assemble") or [""])[0] in ("1", "true")
-                neighbors = (qs.get("neighbors") or [""])[0] or "isolated"
-                payload = cached(("mesh", name, state, assemble, neighbors),
-                                 lambda: mesh_payload(name, state, assemble, neighbors))
+                options = {key[4:]: values[0] for key, values in qs.items() if key.startswith("opt.")}
+                payload = cached(("mesh", name, state, assemble, tuple(sorted(options.items()))),
+                                 lambda: mesh_payload(name, state, assemble, options))
                 if payload.get("error"):
                     self._json(payload, 404)
                 else:

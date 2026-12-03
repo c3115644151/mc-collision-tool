@@ -1242,163 +1242,30 @@ def obj_quads(model: dict, rects: dict, atlas_size: tuple[int, int]) -> list[dic
 
 
 
-def parts_spec(block_id: str) -> dict | None:
-    """方块实体渲染器的几何声明（artwork/index/renderer_parts.json）。
-
-    "渲染器自己拼几何"是一类方块（浅桥木板、以后的桥/栏杆），不是一块。所以常量不写在代码里：
-    数据源文件名、长度轴与车道轴、边板宽度、抬升高度、朝向→旋转角，都从这里读。
-    """
-    path = project_paths.ROOT / "artwork/index/renderer_parts.json"
-    if not path.is_file():
-        return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return (data.get("blocks") or {}).get(block_id.split(":")[-1])
-
-
-def parts_source(block_id: str) -> tuple[dict, dict, dict] | None:
-    """元素表 + 车道→元素下标表 + 该方块的声明。两块数据都在 assets/<ns>/model_sources/ 下。"""
-    spec = parts_spec(block_id)
+def plugin_mesh(block_id: str, state: str | None, options: dict) -> dict | None:
+    """Project-declared geometry (geometry_plugin contract) turned into quads with the same
+    atlas/uv/rotation rules as blockstate models, so quoting and painting stay in one place."""
+    import geometry_plugin
+    spec = geometry_plugin.plugin_mesh(block_id, state, options)
     if not spec:
         return None
-    base = project_paths.assets_root() / "model_sources"
-    source = base / spec["source"]
-    parts = base / spec["parts"]
-    if not source.is_file() or not parts.is_file():
-        return None
-    return (json.loads(source.read_text(encoding="utf-8")),
-            json.loads(parts.read_text(encoding="utf-8")), spec)
-
-
-def _crop_element(block_id: str, element: dict, low: float, high: float) -> dict:
-    """把元素沿长度轴裁到 [low, high]，uv 跟着按比例缩。
-
-    Java 的 renderElement 接收 cropFromX/cropToX：底板在被边板盖住的那段要裁掉，否则两者在
-    0..3 / 13..16 重叠加花。这里做同一件事：位置裁剪 + 该面 u 方向按比例取子段。
-    """
-    spec = parts_spec(block_id) or {}
-    axis = {"x": 0, "y": 1, "z": 2}.get(spec.get("length", "x"), 0)
-    uv_axis = {(0, f): 0 for f in ("north", "south", "up", "down")}
-    low_v = [float(v) for v in (element.get("from") or [0, 0, 0])]
-    high_v = [float(v) for v in (element.get("to") or [16, 16, 16])]
-    span = high_v[axis] - low_v[axis]
-    if span <= 1e-9:
-        return element
-    frac_from = min(max((low - low_v[axis]) / span, 0.0), 1.0)
-    frac_to = min(max((high - low_v[axis]) / span, 0.0), 1.0)
-    if frac_from <= 1e-9 and frac_to >= 1 - 1e-9:
-        return element
-    cropped = json.loads(json.dumps(element))
-    cropped["from"][axis] = low
-    cropped["to"][axis] = high
-    for face, data in (cropped.get("faces") or {}).items():
-        uv = data.get("uv")
-        if not uv:
-            continue
-        # u 轴跟长度轴一致的面才裁：长度轴 x 时是 north/south/up/down；长度轴 z 时是 east/west/up/down。
-        u_follows_length = (axis == 0 and face in ("north", "south", "up", "down")) or \
-                           (axis == 2 and face in ("east", "west", "up", "down"))
-        if not u_follows_length:
-            continue
-        u0, v0, u1, v1 = [float(v) for v in uv]
-        data["uv"] = [u0 + (u1 - u0) * frac_from, v0,
-                      u0 + (u1 - u0) * frac_to, v1]
-    return cropped
-
-
-def parts_model(block_id: str, state: str | None, neighbors: str = "isolated") -> dict | None:
-    """按状态与"哪一端接了邻块"拼出几何。逐端判定：接了补延伸件，没接补边板。
-
-    Java（BridgeDeckMesh.render）逐端算 showWestEdge/showEastEdge：接上的那端 base 铺到格子边、
-    补延伸件、不画边板；没接的那端 base 让出 crop 宽度、补边板（钉子画在边板上）。
-    相邻掩码不在 blockstate 里（ownsConnector 要读世界），由 neighbors 显式声明：
-    isolated / left / right / both。
-    """
-    found = parts_source(block_id)
-    if not found:
-        return None
-    source, parts, spec = found
-    roles = spec.get("roles") or {}
-    crop = float(spec.get("crop", 3))
-    elements = source.get("elements") or []
-    props = variant_props(state or "")
-    try:
-        lanes = int(props.get("lanes", "-1"))
-    except ValueError:
-        lanes = -1
-    lanes_list = [lane for lane in parts.get("lanes") or []]
-    if lanes >= 0:
-        lanes_list = [lane for lane in lanes_list if lanes & (1 << int(lane.get("lane", 0)))]
-    if not lanes_list:
-        return None
-    linked_left = neighbors in ("left", "both")
-    linked_right = neighbors in ("right", "both")
-    picked: list[dict] = []
-    for lane in lanes_list:
-        base_index = lane.get(roles.get("base", "base"))
-        if not isinstance(base_index, int) or not 0 <= base_index < len(elements):
-            continue
-        base = elements[base_index]
-        if linked_left and linked_right:
-            picked.append(base)
-        else:
-            picked.append(_crop_element(block_id, base,
-                                        0.0 if linked_left else crop,
-                                        16.0 if linked_right else 16.0 - crop))
-        ends = roles.get("end_pieces") or {}
-        extends = roles.get("extensions") or {}
-        for side, linked in (("west", linked_left), ("east", linked_right)):
-            if linked:
-                index = (lane.get(extends.get(side, "connectors")) or {}).get(side)
-            else:
-                index = (lane.get(ends.get(side, "edges")) or {}).get(side)
-            if isinstance(index, int) and 0 <= index < len(elements):
-                picked.append(elements[index])
-    if not picked:
-        return None
-    if lanes >= 0:
-        picked = _hide_lane_seams(picked, lanes)
-    model = dict(source)
-    model["elements"] = picked
-    model["parts"] = len(picked)
-    model["partsSource"] = True
-    return model
-
-
-def _hide_lane_seams(elements: list[dict], lanes: int) -> list[dict]:
-    """相邻车道之间的那一面不画：连续板面上不该出现接缝。
-
-    源模型里三条车道沿 z 排开（lane0 z0..5 / lane1 z5..11 / lane2 z11..16），
-    所以车道 i 与 i+1 都被选中时，前者的 south 面、后者的 north 面要去掉。
-    """
-    seams = []
-    for lane in range(3):
-        if lanes & (1 << lane) and lanes & (1 << (lane + 1)):
-            seams.append(lane)
-    if not seams:
-        return elements
-    trimmed = []
-    for element in elements:
-        low = float((element.get("from") or [0, 0, 0])[2])
-        high = float((element.get("to") or [16, 16, 16])[2])
-        drop = set()
-        for lane in seams:
-            if abs(high - {0: 5.0, 1: 11.0, 2: 16.0}[lane]) < 1e-6 and (element.get("faces") or {}).get("south"):
-                drop.add("south")
-            if abs(low - {0: 0.0, 1: 5.0, 2: 11.0}[lane + 1]) < 1e-6 and (element.get("faces") or {}).get("north"):
-                drop.add("north")
-        if drop:
-            copy = json.loads(json.dumps(element))
-            for face in drop:
-                copy["faces"].pop(face, None)
-            trimmed.append(copy)
-        else:
-            trimmed.append(element)
-    return trimmed
+    elements = spec.get("elements") or []
+    textures = spec.get("textures") or {}
+    refs = element_refs(elements, textures)
+    atlas, rects, atlas_size = atlas_for_refs(refs)
+    matrix = variant_matrix(float(spec.get("x", 0)), float(spec.get("yaw", 0)))
+    quads = quads_for(elements, textures, rects, atlas_size, matrix, None)
+    lift = spec.get("lift") or [0, 0, 0]
+    if any(lift):
+        for quad in quads:
+            quad["pos"] = [[p[0] + lift[0], p[1] + lift[1], p[2] + lift[2]] for p in quad["pos"]]
+    return {"model": f"{block_id}#plugin", "quads": quads, "obj": [], "atlas": atlas,
+            "atlasSize": atlas_size, "rects": rects, "textures": textures}
 
 
 def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = False,
                      anchor: tuple[int, int, int] = (0, 0, 0),
-                     neighbors: str = "isolated") -> dict:
+                     options: dict | None = None) -> dict:
     """One state's geometry, as the game draws it.
 
     assemble=True is the studio's own view: it drops the cell properties from the state, picks the
@@ -1406,31 +1273,13 @@ def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = F
     instead of one sixth of it. That layout is *not* what the game draws for a state -- the parity
     gate compares against the game, so the default has to be the per-state truth.
     """
-    # 这类方块没有格子，拼整件与逐状态是同一份几何；拼整件模式下也不能退回占位模型。
-    sourced = parts_model(block_id, state, neighbors)
-    if sourced is not None:
-        loaded = [(f"{block_id}#parts", sourced,
-                   int((sourced.get("rotation") or {}).get("x", 0)),
-                   int((parts_spec(block_id) or {}).get("facing", {}).get(
-                       variant_props(state or "").get("facing", ""), 0)))]
-        refs: list[str] = []
-        for _mid, model, _x, _y in loaded:
-            for ref in element_refs(model.get("elements") or [], model.get("textures") or {}):
-                if ref not in refs:
-                    refs.append(ref)
-        atlas, rects, atlas_size = atlas_for_refs(refs)
-        quads: list[dict] = []
-        for _mid, model, x_deg, y_deg in loaded:
-            matrix = variant_matrix(x_deg, y_deg)
-            # 源元素在 y -3..0（桥面贴方块底），而游戏里的盒子在 0..3：抬 3px 才对得上。
-            produced = quads_for(model.get("elements") or [], model.get("textures") or {},
-                                 rects, atlas_size, matrix, None)
-            for quad in produced:
-                quad["pos"] = [[p[0], p[1] + 3.0, p[2]] for p in quad["pos"]]
-            quads.extend(produced)
-        return {"model": f"{block_id}#parts", "quads": quads, "obj": [], "atlas": atlas,
-                "atlasSize": atlas_size, "rects": rects, "parts": sourced.get("parts"),
-                "partsSource": True, "textures": sourced.get("textures") or {}}
+    if options is None:
+        options = {}
+    plugged = plugin_mesh(block_id, state, options)
+    if plugged is not None:
+        plugged["partsSource"] = True
+        return plugged
+
     parts = blockstate_parts(block_id, state, cells=not assemble)
     if not parts:
         single = build_mesh(block_id)
