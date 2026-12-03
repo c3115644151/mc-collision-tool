@@ -521,7 +521,7 @@ async function select(name, state) {
   else if (mesh) {
     S.mesh = mesh;
     // OBJ 现在能解析了：几何画出来时只留一行说明，只有解析不出面时才盖卡片。
-    $("objnote").style.display = S.mesh && S.mesh.obj && !(S.mesh.quads || []).length ? "grid" : "none";
+    $("objnote").style.display = S.mesh && (S.mesh.obj || []).length && !(S.mesh.quads || []).length ? "grid" : "none";
     buildGeometry();
     fitView();
   }
@@ -668,8 +668,12 @@ function renderInspector() {
   // 镜面、井水面这类部件由方块实体渲染器画，blockstate 里根本没有——视口画不出来不是缺陷，
   // 但不说清楚就会被当成"模型坏了"。
   if (p.entityParts) {
-    html += '<div class="be-parts">另有方块实体绘制件：<b>' + esc(p.entityParts) +
-      '</b>　这部分由渲染器单独绘制，此处只画 blockstate 模型。</div>';
+    const onlyParts = !(S.mesh && (S.mesh.quads || []).length) && !(S.mesh && (S.mesh.obj || []).length);
+    html += '<div class="be-parts">' + (onlyParts ? '整个模型由方块实体渲染：' : '另有方块实体绘制件：') +
+      '<b>' + esc(p.entityParts) + '</b>　' +
+      (onlyParts
+        ? 'blockstate 里只有一个物品图标占位，视口不画它——画出来会把本体和两侧延伸挤成一格。碰撞箱仍可编辑。'
+        : '这部分由渲染器单独绘制，此处只画 blockstate 模型。') + '</div>';
   }
   const placements = (p.placements || []);
   if (placements.length > 1) {
