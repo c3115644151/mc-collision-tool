@@ -246,23 +246,45 @@ class VariantOverrideTest(unittest.TestCase):
         self.assertIsNone(pay["file"])
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
 
 class PieceOverlayTests(unittest.TestCase):
     """跨两格的东西：另一半的盒子按它自己的状态读出来，只读。"""
 
     def test_ladder_shows_the_other_half(self):
-        lower = collision_tuner.piece_overlay("a_frame_ladder", "facing=north,half=lower")
+        lower = tuner.piece_overlay("a_frame_ladder", "facing=north,half=lower")
         self.assertEqual(len(lower), 1)
         self.assertEqual(lower[0]["state"], "facing=north,half=upper")
         self.assertEqual(lower[0]["offset"], [0, 16, 0])
         self.assertTrue(lower[0]["boxes"])
-        upper = collision_tuner.piece_overlay("a_frame_ladder", "facing=north,half=upper")
+        upper = tuner.piece_overlay("a_frame_ladder", "facing=north,half=upper")
         self.assertEqual(upper[0]["offset"], [0, -16, 0])
         self.assertNotEqual(len(upper[0]["boxes"]), 0)
 
     def test_block_without_a_stack_prop_has_no_overlay(self):
-        self.assertEqual(collision_tuner.piece_overlay("arch", "facing=north,px=0,py=0"), [])
+        self.assertEqual(tuner.piece_overlay("arch", "facing=north,px=0,py=0"), [])
 
+
+
+class InitialStateTests(unittest.TestCase):
+    """首屏就该是"放下时"的那个状态：网格和列表问同一个函数。
+
+    曾经的毛病：网格用 blockstate 第一条（朝北），变体列表把第一组（朝东）当作选中行，
+    同一个方块两个朝向，用户看到的是"刚打开是南北，切一下再切回来就正了"。
+    """
+
+    def test_mesh_and_list_agree_on_the_first_state(self):
+        for name in ("bed", "arch", "wardrobe"):
+            with self.subTest(name=name):
+                mesh = tuner.mesh_payload(name)
+                payload = tuner.block_payload(name)
+                self.assertIsNotNone(mesh["state"])
+                self.assertEqual(mesh["state"], payload["state"])
+
+    def test_multipart_default_is_the_first_condition_not_a_label(self):
+        # multipart 件的变体键是条件（{"facing": "north"}），不是叫做"默认"的状态。
+        self.assertEqual(tuner.default_state("bed"), "facing=north")
+        self.assertNotEqual(tuner.default_state("bed"), "默认")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -78,6 +78,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .bar{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);background:rgba(20,24,29,.72);backdrop-filter:blur(8px)}
 .bar .title{font-size:14px;font-weight:600;letter-spacing:.2px}
 .bar .path{font:11px ui-monospace,monospace;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40ch}
+.cell.blank{border-style:dashed;opacity:.7}
 .chips{display:flex;gap:6px;margin-left:auto;align-items:center}
 .state{margin-left:8px;max-width:260px;height:26px;padding:0 8px;border-radius:7px;border:1px solid var(--line2);
          background:#11161b;color:var(--text);font:11px ui-monospace,monospace}
@@ -490,6 +491,15 @@ async function select(name, state) {
   S.states = []; S.state = S.state || null;
   S.selBox = null; S.hi = null; S.dirty = false;
   renderInspector();
+  // 首屏的朝向要和列表里选中的那一行是同一个状态：先问方块自己。之前网格用 blockstate
+  // 第一条（朝北）、列表用第一组（朝东），于是"刚打开看着是南北，切一下再切回来就对了"。
+  if (!state && (b.status === "artifact" || b.status === "game")) {
+    try {
+      const first = await api("/api/block?name=" + encodeURIComponent(name));
+      if (seq !== S.loadSeq) return;
+      if (first.state) S.state = first.state;
+    } catch (e) { /* 问不到就退回服务端默认状态 */ }
+  }
   try {
     const mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
     if (seq !== S.loadSeq) return;
@@ -514,6 +524,9 @@ function loadPayload(p) {
   renderStates(p);
   S.piece = p.piece || [];
   S.cellStates = p.cellStates || {};
+  S.anchor = p.anchor || [0, 0, 0];
+  S.cellOffsets = p.cellOffsets || {};
+  S.cellDrawn = p.cellDrawn || {};
   S.cells = {};
   for (const [k, v] of Object.entries(p.cells || {})) S.cells[k] = v.map(bx => bx.slice());
   // 落在当前状态自己那一格：多格家具的每一格都有自己的状态与入口。
@@ -664,8 +677,14 @@ function renderInspector() {
       '<button class="btn ghost" data-piece="' + esc(part.state) + '" title="按这个状态看它自己的碰撞盒">' +
       esc(part.prop + "=" + part.value) + " · " + part.boxes.length + " 盒 · 只读</button>").join("") + "</div>";
   }
-  html += '<div class="cells">' + cells.map(c =>
-    '<button class="cell' + (c === S.cell ? " on" : "") + '" data-cell="' + esc(c) + '">cell ' + esc(c) + " · " + S.cells[c].length + "</button>").join("") + "</div>";
+  // 纯碰撞格（模型不在这格画东西）单独标出来：让用户知道这格的盒子是给碰撞用的，
+  // 改它不会在视口里看到任何变化。
+  html += '<div class="cells">' + cells.map(c => {
+    const blank = S.cellDrawn && S.cellDrawn[c] === false;
+    return '<button class="cell' + (c === S.cell ? " on" : "") + (blank ? " blank" : "") +
+      '" data-cell="' + esc(c) + '" title="' + (blank ? "这一格没有模型，只有碰撞" : "模型与碰撞都在这一格") +
+      '">cell ' + esc(c) + " · " + S.cells[c].length + (blank ? " · 无模型" : "") + "</button>";
+  }).join("") + "</div>";
   html += '<div class="boxes">';
   S.boxes.forEach((b, i) => {
     html += '<div class="box' + ((i === S.hi || i === S.selBox) ? " on" : "") + '" data-box="' + i + '">' +
@@ -945,8 +964,17 @@ function buildGrid() {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(compass), gl.STATIC_DRAW);
 }
 // cells 的键是 "layer,column,row"，而轴是 layer→y / column→x / row→z（DecorativeStructureBlock 约定）。
-const cellOrigin = (cell) => { const [l, c, r] = String(cell).split(",").map(Number);
-  return [Number.isFinite(c) ? c * 16 : 0, Number.isFinite(l) ? l * 16 : 0, Number.isFinite(r) ? r * 16 : 0]; };
+// 格位移要减锚点：方块的 column/row 是从锚点量起的（床的锚点是 column 0、row 1），
+// 直接用属性值乘 16 会把每一格都朝一个方向挪一格——床的床头碰撞就是这么跑到床尾的。
+// 服务端按"锚点 + 变体旋转"算好每一格的位移（cellOffsets）；页面不再自己推。
+const cellOrigin = (cell) => {
+  const table = S.cellOffsets || {};
+  if (table[cell]) return table[cell];
+  const [l, c, r] = String(cell).split(",").map(Number);
+  const [al, ac, ar] = (S.anchor || [0, 0, 0]);
+  return [Number.isFinite(c) ? (c - ac) * 16 : 0, Number.isFinite(l) ? (l - al) * 16 : 0,
+          Number.isFinite(r) ? (r - ar) * 16 : 0];
+};
 const lift = (b, o) => [b[0] + o[0], b[1] + o[1], b[2] + o[2], b[3] + o[0], b[4] + o[1], b[5] + o[2]];
 function boxEdges(b) {
   const [x0, y0, z0, x1, y1, z1] = b;
