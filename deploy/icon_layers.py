@@ -26,7 +26,7 @@ def generators() -> dict:
     """Programmatic layers come from the project, not from this file.
 
     Most icon layers are data ("append this model"). A few need code against the base model's own
-    elements (flame quads at each candle). That code belongs to the mod that drew the model:
+elements (e.g. flame quads the art asks for). That code belongs to the mod that drew the model:
     <project>/artwork/index/icon_layers_plugin.py exports GENERATORS = {name: fn(model, rule)}.
     A toolkit checkout without a project simply has no generators.
     """
@@ -56,41 +56,6 @@ def _rules(root: Path) -> dict:
         return {}
 
 
-# 火焰贴图是为世界里的发光渲染画的，颜色偏暗（实测 candle_flame 主色约 (96,64,0)），
-# 直接拿来画 16px 图标会读成"熄灭了"。图标层单独烘一份提亮的副本（只影响图标，
-# 世界模型用的还是原贴图）。2.4 是让暗橙进入"像火"的亮度区间所需的最小倍数。
-# 火焰贴图是为世界里的发光渲染画的：颜色偏暗且偏绿（candle_flame 的实心像素集中在
-# (96,64,0)/(96,96,32)），直接放大成图标会读成"熄灭了"。图标层单独烘一份"火焰色"副本：
-# 红色抬得比绿蓝多，把暗橙/橄榄推到橙黄区间；只影响图标，世界模型仍用原贴图。
-LIT_GAIN = (2.6, 1.7, 1.1)
-LIT_SUFFIX = "_gui_lit"
-
-
-def brighten_lit_texture(assets_root: Path, ref: str, mod_id: str) -> str:
-    """为图标层烘一份提亮副本；返回新引用（原名不变则说明没写成）。"""
-    from PIL import Image
-    import shutil
-
-    if ":" not in ref:
-        return ref
-    namespace, _, path = ref.partition(":")
-    if namespace != mod_id:
-        return ref
-    source = assets_root / "textures" / f"{path}.png"
-    if not source.is_file():
-        return ref
-    dest = assets_root / "textures" / f"{path}{LIT_SUFFIX}.png"
-    if not dest.is_file() or dest.stat().st_mtime_ns < source.stat().st_mtime_ns:
-        sprite = Image.open(source).convert("RGBA")
-        lookup = [[min(255, int(round(value * gain))) for value in range(256)]
-                  for gain in LIT_GAIN]
-        red, green, blue, alpha = sprite.split()
-        Image.merge("RGBA", (red.point(lookup[0]), green.point(lookup[1]),
-                             blue.point(lookup[2]), alpha)).save(dest, format="PNG")
-        meta = source.with_name(source.name + ".mcmeta")
-        if meta.is_file():
-            shutil.copyfile(meta, dest.with_name(dest.name + ".mcmeta"))
-    return f"{namespace}:{path}{LIT_SUFFIX}"
 
 
 def _load_model(path: Path) -> dict | None:

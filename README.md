@@ -160,22 +160,22 @@ python -m mcmodel ship <piece>           # 生成 → 门 → 重载 → 截图 
 
 | 归属 | 含义 | 现在 |
 |---|---|---:|
-| `engine` | 收一个路径 / 模型集 / id 就能工作，不知道本项目有哪些件 | 25 |
-| `project` | 编码本项目的内容：件清单、物品 id、只对某件资产成立的门 | 41 |
+| `engine` | 收一个路径 / 模型集 / id 就能工作，不知道本项目有哪些件 | 58 |
+| `project` | 编码某个项目的内容：件清单、物品 id、只对某件资产成立的门 | 66 |
 
 ```bash
 python -m mcmodel list --universal   # 只列 engine
 ```
 
-`mcmodel/registry.py` 的 `PROJECT_COMMANDS` 是唯一分界，由人维护：关键词扫描分不清「默认 mod_id」
-和「一件真资产」，猜错就等于让内容名悄悄爬回核心。`gate-registry` 守它——改名后留下的幽灵名，
-或者 engine 集被清空，都会让门变红。
+分界由加载决定：`<project>/scripts/pipeline/commands.py` 里的 `COMMANDS` 就是 project 集，
+没有这个文件就只有 engine 集。关键词扫描分不清「默认 mod_id」和「一件真资产」，
+所以不靠扫描；`gate-registry` 守脚本存在、命名与归属推导。
 
 走向其它使用者的顺序是：**先把 project 命令搬出工具仓库**（内容归项目），再让 engine 层的几何、
 IO、图标拟合变成别的项目可以直接 import 的库。反过来做，通用库会继续长在内容脚本堆里。
 ## 碰撞：求解一次，改结果
 
-碰撞求解（体素化 + 纹理覆盖判定）实测**以分钟计**：一件 `spruce_planter` 约 60 秒，8 个分段扫一遍就是 8 分钟。
+碰撞求解（体素化 + 纹理覆盖判定）实测**以分钟计**：一件复杂家具约 60 秒，8 个分段扫一遍就是 8 分钟。
 所以交互式调参不重跑求解，而是先把结果落成工件，人再改工件：
 
 ```bash
@@ -242,68 +242,66 @@ tools/
 - **源视口基准库**：每个模型保存源视口与差异账本，回归时自动比对，不再靠人复看。
 - **CI 集成**：`mcmodel gate` 作为预提交门；观察层需要客户端，留在手动阶段。
 
+## 单独使用（分发）
+
+工具仓可以离开本项目单独跑：一带 `deploy/` 和 `mcmodel/` 的目录就是一套引擎。
+
+```bash
+python -m mcmodel list            # 58 条引擎命令
+python -m mcmodel gate-imports    # 24 条 CI 门
+```
+
+引擎不认识任何具体模组。需要工程信息时问 `project_paths`：mod_id 来自 `gradle.properties`
+（或 `MC_MOD_ID`），资源根由 mod_id 推导，美术判定目录由 `artwork_dir` / `MC_ARTWORK_DIR`
+决定（默认 `artwork`）。没有工程时，需要资源的门打印一行 `no mod project … nothing to audit`
+后跳过，而不是报错——跳过是结论，不是通过。
+
+项目要扩展能力，就把自己的命令表放在 `<project>/scripts/pipeline/commands.py` 里：
+引擎启动时用 importlib 加载它（没有这个文件就只跑引擎命令）。内容相关的门、生成器、
+图标合成规则、多格件几何都住在项目侧，引擎只负责调用与校验。
+
+### 纯度由门守，不靠人眼
+
+`gate-engine-purity` 拿 `<project>/artwork/index/engine_purity_terms.json`（项目侧生成：
+`python -m mcmodel engine-purity-terms`，当前 1029 条 id / 模型名 / 内部部件名，加上 mod_id）扫工具仓全文；
+命中即红，并报 文件:行:词。没有工程数据时只做结构检查：工具仓根目录只能放工具文件，
+散落的 tmp 目录与构建产物也算违约。注释里的示例一律用占位名（`<block>`、`a multi-cell piece`），
+因为引擎不认识任何一件家具。工程 Java 的 items/blocks/tabs 注册文件也按形态定位
+（`project_paths.java_source(kind)`），可用 `<project>/artwork/index/java_sources.json` 固定文件名。
+
 ## 修剪进度
 
 判据：一个脚本算"接线"，指它出现在命令表、gradle 任务、CI 步骤里，或被别的脚本 import。
-`tools/deploy` 现在 **69 个脚本，0 个未接线**：命令表直接指向它们，其余被 gradle、CI 或别的脚本引用。
-项目侧内容已经不在这里：**52 个脚本住在 mod 仓的 `scripts/pipeline/`**，由项目自己维护。
+`tools/deploy` 现在 **79 个脚本，0 个未接线**；项目侧内容脚本 **66 条命令住在 mod 仓的**
+`scripts/pipeline/`（`source-view` 的 Blockbench 视口、`export-source`、生成器与它们的门）。
 
-这一轮做完的：
+当前账目（实测）：
 
-- 删掉 6 个跑不动的或已被取代的脚本：`build_candle_models`（要的 `build/candle_probe/candle_raw.json` 早已不存在）、
-  `build_interior_furniture_assets`（要 `tmp_furniture_exports/`，导出器已删）、`preview_currency_layouts`
-  （要的 `coin_gold.json` 已改名）、`prepare_recent_outdoor_models`（对当前源 IndexError）、
-  `preview_bulletin_source_model`（`source-view` 用 Blockbench 自己的视口，比离线渲染更可信）。
-  （`preview_multiblock_collision` 一度也在删除名单上，实测 `prepare-entryway` 会以子进程调用它，
-  已恢复并注册成 `preview-multiblock-collision`——"调参台覆盖了同一件事"是判断，不是接线事实。）
-- 19 个能跑、且能再生已发布资源的脚本注册成命令：12 个项目内容脚本（book stage / seamless table / bulletin paper /
-  globe / mirror / canopy / bridge / 仪表 / table state / 告示预览 / 键盘简报）与 7 个引擎侧观测
-  （icon sheet、GUI 明暗诊断、vanilla 明暗对比、find-icon、shot-audit、contract、solve-all）。
-- 归属按代码事实标注：13 条带项目字面量的进 `PROJECT_COMMANDS`，`gate-portable` 重新绿。
-- 命令表 76 → **94 条**（engine 38 / project 56；33 个门）。
-- 九个"谁都没跑过"的测试进 CI；修了三个早已失效的测试（图标坐标帧、导入器 namespace 参数、挂在已删 cli.py 上的契约断言）。
+- 命令表 **124 条** = 引擎 58 + 项目 66；CI 门 50 条 = 引擎 24 + 项目 26。
+- 引擎 24 条门全部能在纯工具仓里跑绿；需要工程数据的门在没有工程时显式跳过。
+- 项目表按文件存在与否加载（`_load_project_table()`）：归属由"这条命令是不是项目表声明的"决定，
+  `gate-registry` 守住脚本存在、命名与归属推导。
 
-内容搬家（本轮完成）：
+踩过的坑（仍然成立）：
 
-- 55 条 project 命令指向的 48 个脚本里，46 个搬到 `scripts/pipeline/`；留下两个都是工具本身：
-  `preview_item_icons.py`（engine 的 `preview-icons` 也用它）与 `preview_multiblock_collision.py`
-  （通用预览器，注册成 `preview-multiblock-collision`）。另有 2 个只被内容脚本调用的测试、4 个只被内容脚本 import 的库
-  （`preview_block_model`、`check_model_bounds`、`piece_shapes`、`block_item_model`）一并搬走，共 52 个文件。
-- 每个搬走的脚本自带 8 行引导，把 `tools/deploy` 与 `tools/collision` 放进 `sys.path`：方向永远是
-  内容 → 工具链，工具链不认识内容。
-- 批量顺序在 `registry.py` 里显式声明：生成器 → 归一化器（`norm-*`）→ 读图标的预览
-  （`preview-basket-icon` 等）。之前归一化器排在生成器前面，`gate-particles`、`gate-icon-proxies`、
-  `gate-basket` 读到的都是"下一步就要被覆盖"的产物，单跑绿、整跑红。
-- 重跑生成器会暴露"工具把内容改坏"的一类事故：拆分出来的部件从源模型继承了共享的
-  `particle` 瓦片（`globe_stand`/`globe_sphere` 都指 `globe_particle`），而它们各自的专用瓦片
-  就在磁盘上——碎块纹理因此退化成一样。现在 `normalize_block_model_particles.py` 在"部件自带
-  `<stem>_particle.png`"时把引用指回自己的瓦片，`gate-particles` 加断言守这条；
-  另加 `gate-references`（33 个门里唯一的反向检查）：资源文件引用的模型/纹理/父模型/OBJ/MTL
-  必须真的存在，970 个文件、937 个模型引用、2073 个纹理引用全绿。
-- `tools/mcmodel/cli.py` 的 `script_path()` 先找 `scripts/pipeline`、再找 `tools/deploy`，命令表里的
-  `script` 仍是裸文件名；`build.gradle` 30 处、CI 一步、脚本之间的子进程调用与文档里的 48 处路径已跟着改指。
-
-内容数据搬家（本轮完成）：
-
-- 美术源与人工判定不再住在工具仓库：`artwork/model_sources/**`（bbmodel + 导出贴图，56 个文件 3.7 MB）、
-  `artwork/collision_profiles/`、`artwork/piece_keys.json`、`artwork/overrides/collision_overrides.json`、
-  `artwork/overrides/item_icon_overrides.json`（原在项目根）。
-- 工具通过 `project_paths` 取这些路径（`artwork_root/model_sources/collision_profiles/overrides_root/
-  collision_overrides/icon_overrides/piece_keys`），目录名由 `gradle.properties` 的 `artwork_dir`
-  或 `MC_ARTWORK_DIR` 决定，默认 `artwork`。工具不再知道项目把它放在哪，也不再写死自己的安装目录。
-- 跟着改的引用：脚本 35 处、`build.gradle` 2 处、文档 25 处；`prepare-thin-rope` 是最后一个
-  硬编码项目路径的生成器，已搬进 `scripts/pipeline/`（现 53 个脚本）。
-- 默认路径一变，所有门与预览必须走同一个解析器，否则会拿空 override 生成期望值：`gate-outdoor`
-  曾因此报 "sunflower_planter yaw 225"，实际是读不到 `artwork/overrides` 里那条 `yaw=10`。
+- 重跑生成器会暴露"工具把内容改坏"的一类事故：拆分出来的部件继承共享的 `particle` 瓦片时，
+  `normalize_block_model_particles.py` 要把引用指回部件自己的瓦片，`gate-particles` 守这条。
+- `gate-references` 是门里唯一的反向检查：资源引用的模型/纹理/父模型/OBJ/MTL 必须真的存在。
+- `tools/mcmodel/cli.py` 的 `script_path()` 先找 `scripts/pipeline`、再找 `tools/deploy`：
+  方向永远是内容 → 工具链，工具链不认识内容。
+- 美术源与人工判定不住在工具仓：`artwork/model_sources/**`、`artwork/collision_profiles/`、
+  `artwork/piece_keys.json`、`artwork/overrides/*.json`、`artwork/index/*.json` 都由 `project_paths` 解析。
+  默认路径一变，所有门与预览必须走同一个解析器，否则会拿空 override 生成期望值。
+- 调色板与明暗例外也是内容数据：`artwork/index/recolor/{palettes,palette_shading,recolor_overrides}.json`
+  与 `artwork/index/model_lighting_exceptions.json`；引擎只提供读取与算法。
 
 还欠：
 
 - 提交：`tools` 子仓与 mod 仓的这一批改动都还在工作区。
-常红两条与本轮改动无关：`jar` 在从 Python 起 gradle 时建不了 `~/.gradle/native/*/native-platform.dll.lock`
-（沙箱 token 写不了 home；实测授 `CodexSandboxUsers:(OI)(CI)M` 也无效，已回滚；见
-`工作流/runbook/environment.md`）；`gate-generated-clean` 比的是 HEAD，报的 115 个文件全部落在
-工作区里尚未提交的内容改动上，提交后才可能绿。
-
+- 项目侧红门（与本轮工具修复无关）：`gate-render-parity` 的指纹过期、`gate-variant-labels-data`
+  的期望与数据不一致、`gate-party-lights` 的报表仍按旧的 core/shell 贴图命名检查、
+  `gate-assets`/`gate-instruments`/`gate-entryway` 与 `gate-generated-clean` 跟着按木种按木种变体等
+  资产改动过期。它们在项目仓修，不在工具仓。
 ## 历史
 
 早期路线是"一键实装"（`deploy/cli.py` + `analyzer.py` + `codegen.py`：分析模型 → 生成 Block/Entity 骨架 → 输出清单）。

@@ -43,7 +43,7 @@ from normalize_item_icons import load_model_with_parent, resolve_model, resolve_
 def preview_model_ids(gui_node: dict) -> list[str]:
     """Model ids to draw for a GUI icon.
 
-    A minecraft:component select (e.g. water_barrel's stored_amount) picks ONE
+    A minecraft:component select (e.g. a stored fill level) picks ONE
     mutually exclusive state at render time. Drawing every case's ids stacked
     paints all four water levels at once, covering the barrel in a blue slab.
     With no live item component in an offline preview, the fallback is the
@@ -59,8 +59,8 @@ def preview_model_ids(gui_node: dict) -> list[str]:
 def registered_item_ids(root: Path) -> set[str]:
     """Item ids the creative tab offers - the honest inventory-item set.
 
-    Registration alone is not enough: ModItems also registers internal render parts
-    (globe_sphere_render, wheelbarrow_wheel, weather_vane_base, ...) and the bulletin
+    Registration alone is not enough: the item registry also declares internal render parts
+    (render-part models, wheels, vanes, ...) and the art-directed
     page variants. Those are components the player never holds, so listing them next
     to real furniture misrepresents the icon set. The creative tab is the line.
     """
@@ -90,8 +90,8 @@ def main() -> int:
                         help="prepend a full-cube baseline rendered with the same vanilla GUI transform")
     parser.add_argument("--all-proxies", action="store_true",
                         help="include every GUI proxy in item/*.json, including model components "
-                             "(bulletin variants, rug tiles, render parts, empty states). Default "
-                             "shows only ids registered as real inventory items in ModItems.")
+                             "(art-directed variants, tiles, render parts, empty states). Default "
+                             "shows only ids registered as real inventory items in the item registry.")
     args = parser.parse_args()
 
     root = (args.root or Path.cwd()).resolve()
@@ -102,8 +102,8 @@ def main() -> int:
     items_dir = assets_root / "items"
     requested = {part.strip() for part in args.items.split(",") if part.strip()}
     registered = registered_item_ids(root)
-    # 默认只列真正注册过的物品：item/*.json 里还混着贴图切片、bulletin 变体和
-    # globe/wheelbarrow 渲染组件，它们不是可持有的 inventory 图标，不该混进预览。
+    # 默认只列真正注册过的物品：item/*.json 里还混着贴图切片、美术变体和
+    # 渲染组件（按元素拆出的部件）不是可持有的 inventory 图标，不该混进预览。
     include_all = bool(requested) or args.all_proxies
     omitted_components = 0
     entries = []

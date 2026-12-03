@@ -1,7 +1,7 @@
 """Geometry plug-in contract: renderer-drawn blocks live in the project, not in this engine.
 
 Some blocks have no useful blockstate model: the client builds their geometry in code from data
-files (a bridge deck lays lanes out of a parts table). The engine cannot know that recipe -- and
+files (a multi-part piece lays lanes out of a parts table). The engine cannot know that recipe -- and
 must not: any constant about one mod's block makes every other mod's blocks look broken.
 
 So the project declares a module at art/index/studio_geometry.py (path configurable), exposing:

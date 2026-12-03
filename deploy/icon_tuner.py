@@ -170,8 +170,8 @@ def vanilla_panel_png(rows: int, cols: int) -> bytes:
 def registered_item_ids() -> set[str]:
     """Ids the creative tab offers; internal render parts are excluded.
 
-    ModItems also registers component items (globe_sphere_render, wheelbarrow_wheel,
-    weather_vane_base, bulletin_page, ...) that the player can never hold, so the tab
+    The item registry also declares component items (render parts, panel pieces, ...) that the player
+    can never hold, so the tab
     is the real inventory-item set.
     """
     return set(official_items(ROOT))
@@ -181,7 +181,7 @@ def item_ids() -> list[str]:
     """Registered items that have a generated GUI proxy, in creative-tab order.
 
     The order is the tab's (tools/deploy/item_ids.py reads the "// == NN" sections in
-    ModCreativeTabs.java), so the tuner grid reads like the creative inventory instead
+    the creative tab), so the tuner grid reads like the creative inventory instead
     of an alphabetical dump; a duplicate or a dropped id would show up as a mismatch
     between this list and the tab.
     """
@@ -310,7 +310,7 @@ def regenerate_item(item_id: str) -> bool:
 
 
 # 拖滑杆时每次重渲都要重新解析 GUI 源链、读纹理引用、归一化——这些与候选参数无关，
-# 只有源模型（或 item 定义）变了才需要重算。吊灯这类 60+ 元素的模型，缓存前一次预览
+# 只有源模型（或 item 定义）变了才需要重算。多元素件这类 60+ 元素的模型，缓存前一次预览
 # 要 0.9–2.2s，用户感觉"拉一下要卡好几秒"，大部分耗在这里。
 _SOURCE_CACHE: dict[tuple, tuple] = {}
 _CACHE_LOCK = threading.Lock()

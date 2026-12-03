@@ -2,7 +2,7 @@
 """A 16-bit-friendly GUI icon for a block whose model is not a plain JSON cuboid model.
 
 The icon pipeline renders the fitted proxy JSON that lives in models/item_icons/. An OBJ piece
-(record_player) has no proxy, so the list showed an empty slot. This module rasterises the same
+(an OBJ piece) has no proxy, so the list showed an empty slot. This module rasterises the same
 mesh the 3D viewport uses, through the game's GUI camera, and reuses the sheet's pixel z-buffer --
 so the icon and the viewport cannot disagree about the model.
 """
@@ -34,7 +34,7 @@ def render_mesh_icon(block_id: str, size: int = 64, state: str | None = None) ->
     size = max(16, min(128, int(size)))
 
     # 先把每个面的四个角投到 GUI 屏幕空间，再按屏幕包围盒取景：模型在块坐标里的中心不等于屏幕中心，
-    # 直接按块坐标居中会让图标缩到角落（留声机就是这么只占了右下角一块）。
+    # 直接按块坐标居中会让图标缩到角落（OBJ 件就是这么只占了右下角一块）。
     raw = []
     for quad in mesh["quads"]:
         projected, depths = [], []

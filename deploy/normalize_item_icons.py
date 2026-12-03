@@ -253,7 +253,7 @@ def collect_model_sources(model_ids, assets_root: Path, mod_id: str) -> list:
 
 def resolve_icon_sources(item_id: str, model_tree: dict, assets_root: Path, mod_id: str,
                          source_override: str | None = None):
-    """解析 GUI 源 + 叠加图标合成层（烛台火焰、石围火堆火焰、吊灯火焰）。
+    """解析 GUI 源 + 叠加图标合成层（按元素位置生成的火焰层）。
 
     两处（生成器与微调台）都走这一条路径，否则预览里没有火焰、落盘 proxy 有，
     又是一次"预览和游戏不一致"。
@@ -281,7 +281,7 @@ def resolve_gui_sources(model_tree: dict, assets_root: Path, mod_id: str,
     1. the models the GUI case actually references;
     2. the item's fallback model, because a GUI case can point at this item's own
        proxy and unwrapping that proxy lands on a geometry-less template such as
-       minecraft:block/block (arch is one);
+       minecraft:block/block (a GUI-only model is one);
     3. an explicit source override;
     4. bake_root_sources applies the model's root transform, which the icon must
        show (three items were mismatching because this step was skipped).
@@ -368,7 +368,7 @@ def main() -> int:
                 dropped_items.add(item_id)
                 continue
         # Resolution order lives in resolve_gui_sources so the tuner preview walks the
-        # exact same path (it used to raise "no GUI source geometry" on arch, whose
+        # exact same path (it used to raise "no GUI source geometry" on a model whose
         # GUI proxy unwraps to the geometry-less minecraft:block/block template).
         source_override = overrides.get(item_id, {}).get("source")
         model_sources, source_status, model_ids = resolve_icon_sources(
@@ -416,9 +416,9 @@ def main() -> int:
             # from their AABB). A shape that cannot be fitted is skipped instead
             # of shipping a known-bad icon.
             # 先居中 fit 一次，量出图标在槽里真正占的可见高度。没占满上下边缘的
-            # 模型(矮物件、宽扁伞面、床头等)悬在槽中会显得突兀，按原版地毯的
+# 模型(矮物件、宽扁覆盖面、高的一端等)悬在槽中会显得突兀，按原版贴地件的
             # 做法把可见下边缘贴到槽底。判据用渲染后的投影高度，不用源模型尺寸
-            # ——遮阳伞源高18u但投影只有8.8px，正是后一种判据才抓得住。
+            # ——细高件源高18u但投影只有8.8px，正是后一种判据才抓得住。
             centred = fit_gui_projection(proxy, lambda ref: resolve_texture(root, ref),
                                          target_px=item_target_px, floor_anchor=False,
                                          gui_rotation=gui_rotation)
@@ -426,7 +426,7 @@ def main() -> int:
                 report.append({"item": item_id, "status": "skipped_gui_fit", "models": [source_id]})
                 continue
             # 关心的是屏幕竖直方向占槽多少(fit_projected_size[1]), 不是长边——
-            # 遮阳伞的宽度被 fit 到 15.7px, 但投影高度只有 8.8px。
+            # 细高件的宽度被 fit 到 15.7px, 但投影高度只有 8.8px。
             proj_h = centred["fit_projected_size"][1]
             floor_anchor = proj_h < GUI_ICON_TARGET_PX * 0.95
             if anchor_override == "floor":

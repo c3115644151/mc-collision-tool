@@ -100,7 +100,7 @@ def detect_issues(model, path):
                     f'元素[{i}]({name}) 的 {v} 坐标 {frm[k]}~{to[k]} 超出 [{lo},{hi}]', None))
 
         # 旋转角度 — 仅提示, 不修复: MC 26.1 CuboidRotation 支持任意角度 (EulerXYZ),
-        # snap 会破坏 30°/-17.5° 等真实摆放角度 (独轮推车 cargo 教训)。
+        # snap 会破坏 30°/-17.5° 等真实摆放角度 (负尺寸件 cargo 教训)。
         rot = e.get('rotation')
         if rot and isinstance(rot, dict):
             angle = float(rot.get('angle', 0))
@@ -172,7 +172,7 @@ def detect_issues(model, path):
                     suggest = 0.32 if span > 30 else 0.45
                     issues.append(('WARN', 'GUI_SCALE_TOO_LARGE',
                         f'模型跨格(尺寸 {span:.0f} 单位), 但 display.gui.scale={max_scale} 过大,'
-                        f'物品栏图标会显示不全/过大。建议 scale ≤ {suggest}（参照水车 0.32）。',
+                        f'物品栏图标会显示不全/过大。建议 scale ≤ {suggest}（参照样例件 0.32）。',
                         'shrink_gui_scale'))
 
         # 6. 方向性检测: 模型有"同一侧偏侧元素"时需 FACING 方向变体
@@ -205,7 +205,7 @@ def detect_issues(model, path):
             issues.append(('WARN', 'NEEDS_FACING',
                 '模型有"同一侧偏侧"元素 — 放置时应朝向玩家视角,'
                 '需 extends HorizontalDirectionalBlock + blockstate facing 4方向 y 映射'
-                ' + 碰撞箱 rotationFor/Shapes.rotate (参照 spinning_wheel.json 标准)',
+                ' + 碰撞箱 rotationFor/Shapes.rotate (参照同目录样例标准)',
                 None))
 
     return issues
@@ -335,7 +335,7 @@ def main():
     ap.add_argument('--fix', action='store_true', help='自动修复可修复的问题')
     ap.add_argument('--quiet', action='store_true', help='只输出错误，不输出 WARN')
     ap.add_argument('--variants', type=int, default=0,
-                    help='检测多变体碰撞箱分层: 变体数量(如 firewood_bundle 有 6 个变体传 6)')
+                    help='检测多变体碰撞箱分层: 变体数量(如某件有 6 个变体传 6)')
     ap.add_argument('--variant-base', default='',
                     help='变体基名(默认从 model 文件名推断)')
     args = ap.parse_args()

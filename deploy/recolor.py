@@ -2,7 +2,7 @@
 """Turn one authored texture plus a mask into a family of colour variants.
 
 The artist paints one colourway and a mask; this module owns every value that varies. Nothing here
-picks a colour: the reference ramps come from tools/deploy/palettes.json, which is sampled from the
+picks a colour: the reference ramps come from <project>/artwork/index/recolor/palettes.json, sampled from the
 pinned client jar, so a recoloured piece reads as the vanilla wood or dye it claims to be.
 
 Contract (design/model-recolor-contract.md):
@@ -28,8 +28,9 @@ from pathlib import Path
 
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
-PALETTES = ROOT / "tools/deploy/palettes.json"
+from project_paths import palette_shading, palettes  # noqa: E402
+
+PALETTES = palettes()
 WOOD_SLOT = (255, 0, 0)
 FABRIC_SLOT = (0, 255, 0)
 
@@ -252,7 +253,7 @@ def _lab_to_srgb(lab: tuple[float, float, float]) -> tuple[int, int, int]:
     return (gamma(r), gamma(g), gamma(blue))
 
 
-SHADING = Path(__file__).with_name("palette_shading.json")
+SHADING = palette_shading()
 # dark / light are L* spans: how many lightness points one unit of the painting's ratio is worth on
 # each side of the base. Spans, not multipliers, because a near-black dye has no proportional room --
 # black at L* 8.4 scaled by 0.64 loses half a point and the whole ladder collapses into one band.
@@ -263,7 +264,7 @@ DEFAULT_SHADING = {"dark": None, "light": None, "shift": 0.0, "lift": 0.0, "chro
 def shading_for(base: tuple[int, int, int], material: str = "fabric") -> dict:
     """How the studio shades this base colour, looked up by the dye family it sits in.
 
-    The numbers come from fitting the hand-painted sofa delivery, so they are measurements, not taste:
+    The numbers come from fitting one hand-painted delivery, so they are measurements, not taste:
     the dark end keeps most of the painting's spread, the light end stays close to the base (a
     hand-painted highlight is barely brighter than the dye), and chroma falls towards both ends.
     A base that no family owns is blended from its three nearest families in CIELAB, so a new dye

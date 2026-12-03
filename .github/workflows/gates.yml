@@ -35,5 +35,8 @@ jobs:
       - name: Every import resolves
         run: python deploy/test_python_imports.py
 
+      - name: Toolkit source names no project content
+        run: python deploy/test_engine_purity.py
+
       - name: Authoring sources pass the uv audit
         run: python deploy/audit_model_uv_sources.py

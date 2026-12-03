@@ -20,11 +20,13 @@ import json
 import zipfile
 from pathlib import Path
 
+import project_paths
+
 from PIL import Image
 
 # The table lives next to the code that derives it, so the path holds in a mod checkout
 # (<mod>/tools/deploy/) and in the toolkit's own repository alike.
-OUT = Path(__file__).resolve().parent / "palettes.json"
+OUT = project_paths.palettes()
 
 WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove",
          "cherry", "bamboo", "pale_oak", "crimson", "warped")

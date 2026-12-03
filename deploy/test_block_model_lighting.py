@@ -5,12 +5,18 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from project_paths import ROOT, block_models
+from project_paths import ROOT, artwork_root, block_models
 
-MODEL_ROOT = block_models()
-EXCEPTIONS = ROOT / "tools/deploy/model_lighting_exceptions.json"
-models = sorted(MODEL_ROOT.rglob("*.json"))
-assert models, f"No block models found at {MODEL_ROOT}"
+try:
+    MODEL_ROOT = block_models()
+except SystemExit:
+    print("no mod project in this checkout (gradle.properties / MC_MOD_ID): nothing to audit")
+    raise SystemExit(0)
+models = sorted(MODEL_ROOT.rglob("*.json")) if MODEL_ROOT.is_dir() else []
+if not models:
+    print(f"no block models at {MODEL_ROOT}: nothing to audit")
+    raise SystemExit(0)
+EXCEPTIONS = artwork_root() / "index" / "model_lighting_exceptions.json"
 overrides = json.loads(EXCEPTIONS.read_text(encoding="utf-8")) if EXCEPTIONS.exists() else {}
 issues = []
 for path in models:
@@ -33,5 +39,6 @@ for path in models:
             issues.append(f"{relative}: element {index} shade=false has no documented mask exception")
 
 assert not issues, "\n".join(issues)
-assert len(models) >= 400, f"Lighting audit unexpectedly covers only {len(models)} block models"
+minimum = int(overrides.get("min_models", 0) or 0)
+assert len(models) >= minimum, f"Lighting audit covers only {len(models)} of {minimum} expected block models"
 print(f"Block-model lighting verified: {len(models)} models use vanilla AO/face shading or documented mask exceptions.")

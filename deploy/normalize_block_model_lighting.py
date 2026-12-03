@@ -6,11 +6,11 @@ import argparse
 import json
 from pathlib import Path
 
-from project_paths import ROOT, block_models
+from project_paths import ROOT, artwork_root, block_models
 
 MODEL_ROOT = block_models()
 REPORT = ROOT / "build/model_lighting_audit.json"
-EXCEPTIONS = ROOT / "tools/deploy/model_lighting_exceptions.json"
+EXCEPTIONS = artwork_root() / "index" / "model_lighting_exceptions.json"
 
 
 def main() -> int:

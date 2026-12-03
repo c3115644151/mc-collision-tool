@@ -111,6 +111,11 @@ COMMANDS_ENGINE: tuple[Command, ...] = (
             "Check an assets tree against the model contract and attribute every deviation.",
             args=("[--assets DIR] [--artifacts DIR] [--out FILE]",), batch=False,
             notes="Writes build/spec_report.json; exit 1 only on data-defect or the tool's own bugs."),
+    Command("gate-engine-purity", "gate", "test_engine_purity.py",
+            "The toolkit source never names one project's content: ids, models, parts.",
+            ci=True,
+            notes="Matches the project's artwork/index/engine_purity_terms.json when present; "
+                  "without it the gate still checks the toolkit root."),
     Command("gate-shape-check", "gate", "test_shape_check.py",
             "The shape/model comparison only reports shapes reaching outside the model.",
             ci=True, notes="Pure function tests; reads no dump."),
@@ -185,7 +190,7 @@ COMMANDS_ENGINE: tuple[Command, ...] = (
     Command("gate-render-parity", "gate", "test_render_parity.py",
             "Every block state still draws the quads that were verified against the game.",
             ci=True,
-            notes="Frozen fingerprint (deploy/fixtures/quads_reference.json) taken at 695/695 live parity; "
+            notes="Frozen fingerprint (<project>/artwork/index/quads_parity_reference.json) taken at 695/695 live parity; "
                   "re-freezing needs a client dump, so drift is a decision, not an automatic update."),
     Command("gate-quad-parity", "gate", "test_quad_parity.py",
             "The parity comparator can tell a real match from a flipped or moved quad.",

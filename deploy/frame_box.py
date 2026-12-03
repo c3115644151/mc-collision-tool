@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Where a placed block's model actually lands on a screenshot.
 
-A block coordinate is not the subject: the lamp is a quarter-block that hangs inside the cell, and
+A block coordinate is not the subject: a hanging part is a quarter-block inside the cell, and
 the variant that is placed can rotate it against any of six faces. Both facts are already on disk --
 the blockstate names the model, the model carries the element boxes and rotations -- so the pixel
 box is derived instead of guessed, and a crop never depends on somebody eyeballing a screenshot.
