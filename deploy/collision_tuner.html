@@ -668,12 +668,15 @@ function renderInspector() {
   // 镜面、井水面这类部件由方块实体渲染器画，blockstate 里根本没有——视口画不出来不是缺陷，
   // 但不说清楚就会被当成"模型坏了"。
   if (p.entityParts) {
+    const fromParts = Boolean(S.mesh && S.mesh.partsSource);
     const onlyParts = !(S.mesh && (S.mesh.quads || []).length) && !(S.mesh && (S.mesh.obj || []).length);
     html += '<div class="be-parts">' + (onlyParts ? '整个模型由方块实体渲染：' : '另有方块实体绘制件：') +
       '<b>' + esc(p.entityParts) + '</b>　' +
-      (onlyParts
-        ? 'blockstate 里只有一个物品图标占位，视口不画它——画出来会把本体和两侧延伸挤成一格。碰撞箱仍可编辑。'
-        : '这部分由渲染器单独绘制，此处只画 blockstate 模型。') + '</div>';
+      (fromParts
+        ? '视口按 Java 的 lanes/parts 表拼（连接件会伸出格子），与碰撞盒同一坐标系。'
+        : onlyParts
+          ? 'blockstate 里只有一个物品图标占位，视口不画它——画出来会把本体和两侧延伸挤成一格。碰撞箱仍可编辑。'
+          : '这部分由渲染器单独绘制，此处只画 blockstate 模型。') + '</div>';
   }
   const placements = (p.placements || []);
   if (placements.length > 1) {

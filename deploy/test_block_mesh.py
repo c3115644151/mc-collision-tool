@@ -373,7 +373,7 @@ class AssemblyTest(unittest.TestCase):
     def test_obj_uv_lands_in_its_own_texture_cell(self):
         # 录放机的 uv 曾经被映射到"图集里随便第一块"，也就是粒子贴图那一格：整片透明，三角面全被
         # alpha 丢掉，视口一片空白。uv 只能落在 OBJ 自己声明的贴图格里。
-        model = block_mesh.load_model("dwelling_craft:block/record_player")
+        model = block_mesh.load_model(block_mesh.blockstate_parts("record_player")[0][0])
         mesh = block_mesh.build_block_mesh("record_player")
         if not mesh.get("obj"):
             self.skipTest("record_player is not an OBJ model in this checkout")
@@ -390,7 +390,7 @@ class AssemblyTest(unittest.TestCase):
 
     def test_obj_v_is_not_flipped_when_the_model_says_so(self):
         # neoforge:obj 的 flip_v 默认 false；无条件 1-v 会把采样推到空白区（录放机就是这么整片消失的）。
-        model = block_mesh.load_model("dwelling_craft:block/record_player")
+        model = block_mesh.load_model(block_mesh.blockstate_parts("record_player")[0][0])
         mesh = block_mesh.build_block_mesh("record_player")
         if not mesh.get("obj"):
             self.skipTest("record_player is not an OBJ model in this checkout")
@@ -479,6 +479,34 @@ class RootTransformTest(unittest.TestCase):
             quad["_used"] = False
         missing = sum(1 for quad in variant["quads"] if quad_parity.match(quad, studio) is None)
         self.assertEqual(missing, 0, "整件上移 16 px 后位置必须与游戏一致")
+
+
+
+class PartsSourceTest(unittest.TestCase):
+    """浅桥木板：几何在 model_sources 的两份数据里，按 lanes 位掩码挑元素并按 facing 转。"""
+
+    def test_lanes_pick_elements(self):
+        model = block_mesh.parts_model("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1")
+        self.assertIsNotNone(model)
+        self.assertEqual(model["parts"], 5)  # 一条车道 = 底板 + 两条边板 + 两个连接件
+
+    def test_rotation_matches_the_shape_table(self):
+        # 形状表：east lanes=1 → x11..16、z0..16；源模型长度沿 x、车道沿 z，
+        # 所以 east 必须转 90° 并让车道落到 x11..16，连接件再伸出 z -5..21。
+        east = block_mesh.build_block_mesh("bridge_deck", "facing=east,inherited_from=0,inherited_lanes=0,lanes=1")
+        xs = [p[0] for q in east["quads"] for p in q["pos"]]
+        zs = [p[2] for q in east["quads"] for p in q["pos"]]
+        self.assertAlmostEqual(min(xs), 11.0)
+        self.assertAlmostEqual(max(xs), 16.0)
+        self.assertAlmostEqual(min(zs), -5.0)
+        self.assertAlmostEqual(max(zs), 21.0)
+        north = block_mesh.build_block_mesh("bridge_deck", "facing=north,inherited_from=0,inherited_lanes=0,lanes=1")
+        xs = [p[0] for q in north["quads"] for p in q["pos"]]
+        zs = [p[2] for q in north["quads"] for p in q["pos"]]
+        self.assertAlmostEqual(min(xs), -5.0)
+        self.assertAlmostEqual(max(xs), 21.0)
+        self.assertAlmostEqual(min(zs), 0.0)
+        self.assertAlmostEqual(max(zs), 5.0)
 
 
 if __name__ == "__main__":

@@ -1124,7 +1124,8 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False) ->
     with the collision boxes the inspector lifts by the same offset.
     """
     entry = index_blocks().get(name) or {}
-    if entry.get("entity_parts") and len(block_mesh.variant_states(name)) <= 1:
+    if (entry.get("entity_parts") and len(block_mesh.variant_states(name)) <= 1
+            and block_mesh.parts_source(name) is None):
         # 浅桥木板这类方块：blockstate 只有一个物品图标占位，真正铺出来的桥面由方块实体渲染器画。
         # 画占位模型会把"一格长的本体 + 两侧延伸"挤成一坨，比不画更误导。
         return {"name": name, "state": state, "quads": [], "obj": [], "atlas": None,
@@ -1154,7 +1155,8 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False) ->
     return {"name": name, "model": cached["model"], "state": state, "assemble": assemble,
             "quads": cached["quads"],
             "twoSided": cached.get("twoSided"),
-            "parts": cached.get("parts"), "obj": bool(cached.get("obj")),
+            "parts": cached.get("parts"), "partsSource": bool(cached.get("partsSource")),
+            "obj": bool(cached.get("obj")),
             "loader": cached.get("loader"),
             # 贴图必须跟这份 mesh 是同一份：不同状态用到的贴图集合可以不同（许愿井满/空带不带水），
             # 少了 state，uv 会按另一张图集归一化，采样就落到空白或纸片上。
