@@ -652,8 +652,8 @@ def shape_variants(block_id: str) -> list[dict]:
     if not data["variants"] and data["multipart"]:
         addressed = _cell_addressed_variants(block_id, data["multipart"])
         if addressed:
-            return addressed
-        return _multipart_variants(block_id, data["multipart"])
+            return _drop_identical_rows(block_id, addressed)
+        return _drop_identical_rows(block_id, _multipart_variants(block_id, data["multipart"]))
     states = variant_states(block_id)
     if len(states) <= 1:
         return [{"state": states[0] if states else "默认", "label": "默认", "states": states or ["默认"]}]
@@ -672,7 +672,64 @@ def shape_variants(block_id: str) -> list[dict]:
         else:
             entry["states"].append(state)
             entry["look_groups"].setdefault(look, []).append(state)
-    return _label_groups(block_id, list(groups.values()))
+    rows = _label_groups(block_id, list(groups.values()))
+    return _drop_identical_rows(block_id, rows)
+
+
+def mesh_signature(block_id: str, state: str) -> tuple:
+    """What the user can actually tell apart: the quads of the row's own state.
+
+    Rows are grouped by *source* geometry and rotation, but two different sources can bake to the
+    same picture (a low fence's east=true and west=true are the same rails turned a quarter and
+    back). Listing both means the user sees two rows they cannot distinguish, so the second is
+    merged into the first and its states ride along.
+    """
+    quads = build_block_mesh(block_id, state, assemble=True).get("quads") or []
+    # 位置 + uv：壁画 artwork=0/1、硬币 stage、浆果串长度这些行骨架相同、贴图不同，
+    # 只比位置会把它们并成一行，用户就再也选不到另一张画。
+    out = []
+    for quad in quads:
+        pos = tuple(round(c, 2) for point in quad["pos"] for c in point)
+        uv = tuple(round(c, 2) for pair in (quad.get("texel") or quad.get("uv") or []) for c in pair)
+        out.append(pos + uv + (str(quad.get("texture") or quad.get("sprite") or ""),))
+    # 贴图完全相同的两行也可能是"亮/灭"两种状态：火焰是元素的 light_emission 决定的，
+    # 网格看不出来，图标合成层却按状态补火焰层。只比网格会把亮态那一行并掉。
+    emission = []
+    for model_id, _x, _y, _layer in blockstate_parts(block_id, state, cells=False):
+        model = load_model(model_id)
+        emission.extend(int(el.get("light_emission") or 0) for el in (model.get("elements") or []))
+    return tuple(sorted(out)) + (tuple(sorted(emission)),)
+
+
+def _drop_identical_rows(block_id: str, rows: list[dict]) -> list[dict]:
+    seen: dict[tuple, dict] = {}
+    out: list[dict] = []
+    for row in rows:
+        state = row.get("state")
+        if not state:
+            out.append(row)
+            continue
+        try:
+            signature = mesh_signature(block_id, state)
+        except Exception:  # noqa: BLE001 - a row we cannot render is still worth showing
+            out.append(row)
+            continue
+        if not signature:
+            out.append(row)
+            continue
+        first = seen.get(signature)
+        if first is None:
+            seen[signature] = row
+            out.append(row)
+            continue
+        first.setdefault("states", [])
+        for other in row.get("states") or []:
+            if other not in first["states"]:
+                first["states"].append(other)
+        first.setdefault("look_groups", {})
+        for look, states in (row.get("look_groups") or {}).items():
+            first["look_groups"].setdefault(look, []).extend(states)
+    return out
 
 
 def _cell_addressed_variants(block_id: str, parts: list) -> list[dict] | None:
@@ -877,6 +934,11 @@ def blockstate_parts(block_id: str, state: str | None = None,
                            for props, _value in variants)
 
             chosen = dict(props) if (cells and matches_found(props)) else None
+            if chosen is None and not cells:
+                # 拼整件视图（cells=False）问的是"这个朝向的整件"，格子属性必须丢掉才配得上
+                # 每一条按格列的变体；不丢就等于拿一个格子的状态去要整件，一条也对不上。
+                without_cells = {name: value for name, value in props.items() if name not in CELL_PROPS}
+                chosen = without_cells if matches_found(without_cells) else None
             if chosen is None:
                 # 只有"变体键里根本没有格子属性"（一件家具一个模型）时才允许忽略格子再选一次。
                 # 变体键里写了 layer/column/row 却对不上，说明这个状态在 blockstate 里没有条目：

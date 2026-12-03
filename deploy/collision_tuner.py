@@ -232,10 +232,17 @@ def shipped_cells(name: str, state: str | None = None) -> dict[str, list] | None
         # A blockstate may leave a property out (its default is implied); the dump always writes
         # every property. Match on the properties the studio actually names.
         wanted = dict(part.split("=", 1) for part in key.split(",") if "=" in part)
-        for candidate, boxes in variants.items():
-            props = dict(part.split("=", 1) for part in candidate.split(",") if "=" in part)
-            if all(props.get(name) == value for name, value in wanted.items()):
-                variant = boxes
+        # 形状表可能只按朝向列（衣帽架只剩 facing），而状态里带 layer/column/row：先按全部属性找，
+        # 找不到再丢掉格子属性找一次——否则同一格会被报成"游戏里 0 盒"。
+        for selection in (wanted, {k: v for k, v in wanted.items() if k not in CELL_PROP_NAMES}):
+            if not selection:
+                continue
+            for candidate, boxes in variants.items():
+                props = dict(part.split("=", 1) for part in candidate.split(",") if "=" in part)
+                if all(props.get(name) == value for name, value in selection.items()):
+                    variant = boxes
+                    break
+            if variant is not None:
                 break
     if variant is not None:
         # A shape the game itself has for this state (empty means this state collides with nothing,
@@ -364,6 +371,26 @@ def _labelled_variants(name: str, placements: list) -> list[dict]:
     return [dict(row, item=_placement_item(placements, row.get("state") or "")) for row in rows]
 
 
+def default_state(name: str) -> str | None:
+    """The state the studio shows before anyone picks a variant.
+
+    Two views were picking differently: the row list fell back to its first group (朝东),
+    while the mesh fell back to the blockstate's own first entry (朝北). Same block, same
+    second, two orientations - so the bed looked "wrong until you switch a variant and come
+    back". Both now ask this one function.
+    """
+    known = variant_states(name)
+    if known and known[0] != "默认":
+        return known[0]
+    # multipart 件的变体键不是状态，是条件（{"facing": "north"}）。默认状态取第一条条件：
+    # 它就是方块刚放下时的朝向，网格和列表从这里出发才一致。
+    data = block_mesh.blockstate(name)
+    for props, _value in data.get("multipart") or []:
+        if props:
+            return _state_string(props)
+    return known[0] if known else None
+
+
 def resolve_state(name: str, state: str | None) -> str | None:
     """A partial state ("composition=silver") names a look, not a full state.
 
@@ -405,9 +432,67 @@ def _state_string(props: dict) -> str:
     return ",".join(f"{name}={props[name]}" for name in sorted(props))
 
 
-def cell_offset_of(key: str) -> list[int]:
+def drawn_cells(name: str, state: str | None, cells: dict) -> dict[str, bool]:
+    """Which cells the model actually draws something in.
+
+    A multiblock renders the model from its anchor; the other cells carry collision but show
+    nothing. Listing them as ordinary cells invites editing a box nobody can see, so the studio
+    needs the difference spelled out.
+    """
+    offsets = cell_offsets(name, state, cells)
+    quads = build_block_mesh(name, without_cell_props(state) if state else state, True).get("quads") or []
+    boxes: dict[str, list[float]] = {}
+    for key in cells:
+        ox, oy, oz = offsets[key]
+        boxes[key] = [ox, oy, oz, ox + 16, oy + 16, oz + 16]
+    drawn: dict[str, bool] = {}
+    for key, box in boxes.items():
+        hit = False
+        for quad in quads:
+            lo = [min(p[axis] for p in quad["pos"]) for axis in range(3)]
+            hi = [max(p[axis] for p in quad["pos"]) for axis in range(3)]
+            if all(lo[axis] <= box[axis + 3] and hi[axis] >= box[axis] for axis in range(3)):
+                hit = True
+                break
+        drawn[key] = hit
+    return drawn
+
+
+def cell_offsets(name: str, state: str | None, cells: dict) -> dict[str, list[int]]:
+    """Every cell's world offset, in the state's own frame.
+
+    The game measures a cell from the anchor and then turns it with the facing
+    (DecorativeStructureBlock.rotateOffset): south is (-dx, -dz), east is (-dz, dx). Computing the
+    offset without that turn leaves the boxes of a south-facing bed half a block off the model, which
+    is exactly what the close-up audit reported (bed south/west gap 6).
+    """
+    anchor = anchor_triple(name)
+    matrix = _variant_rotation(name, state)
+    out: dict[str, list[int]] = {}
+    for key in cells:
+        layer, column, row = (int(v) for v in key.split(","))
+        offset = [(column - anchor[1]) * 16, (layer - anchor[0]) * 16, (row - anchor[2]) * 16]
+        if matrix is not None:
+            turned = block_mesh.apply_matrix([list(r) for r in matrix], [float(v) for v in offset],
+                                             [0.0, 0.0, 0.0])
+            offset = [int(round(v)) for v in turned]
+        out[key] = offset
+    return out
+
+
+def anchor_triple(name: str) -> tuple[int, int, int]:
+    """The cell the piece hangs from (layer, column, row); every offset is measured from it."""
+    entry = shipped_shapes().get(name) or {}
+    anchor = entry.get("anchor")
+    if not anchor:
+        return (0, 0, 0)
+    return tuple(int(v) for v in anchor)
+
+
+def cell_offset_of(key: str, anchor: tuple[int, int, int] = (0, 0, 0)) -> list[int]:
     layer, column, row = (int(part) for part in key.split(","))
-    return [column * 16, layer * 16, row * 16]
+    # 游戏里格位移是"属性值减锚点"：床的锚点 column=0,row=1，用 row*16 会让每一格都朝床尾挪一格。
+    return [(column - anchor[1]) * 16, (layer - anchor[0]) * 16, (row - anchor[2]) * 16]
 
 
 def _cell_key(props: dict) -> str:
@@ -456,9 +541,42 @@ def facing_cell(props: dict) -> tuple[str, list[int]] | None:
 CELL_AXIS = {"layer": 1, "half": 1, "part": 1, "py": 1, "column": 0, "px": 0, "row": 2}
 
 
+def _variant_rotation(name: str, state) -> list | None:
+    """The blockstate rotation for the state on show (x/y degrees), as FaceBakery applies it."""
+    if not state or "=" not in str(state):
+        return None
+    data = block_mesh.blockstate(name)
+    wanted = variant_props(state)
+    for props, value in data.get("variants") or []:
+        if all(props.get(key, "") == wanted.get(key, "") for key in wanted):
+            return block_mesh.variant_matrix(float(value.get("x", 0) or 0), float(value.get("y", 0) or 0))
+    # multipart 件（床）的旋转写在条件里：{"facing":"west"} -> {"model":..., "y": 270}
+    for props, value in data.get("multipart") or []:
+        if not all(props.get(key) == wanted.get(key) for key in props if key in wanted):
+            continue
+        entries = value if isinstance(value, list) else [value]
+        for entry in entries:
+            if isinstance(entry, dict) and ("x" in entry or "y" in entry):
+                return block_mesh.variant_matrix(float(entry.get("x", 0) or 0),
+                                                 float(entry.get("y", 0) or 0))
+    return None
+
+
+def bbox_for(name: str, state) -> list[float] | None:
+    """model_bbox with the state's own variant rotation folded in."""
+    rotation = _variant_rotation(name, state)
+    key = tuple(tuple(row) for row in rotation) if rotation else None
+    return model_bbox(name, key)
+
+
 @functools.lru_cache(maxsize=None)
-def model_bbox(name: str) -> list[float] | None:
-    """The piece model's own corner box in block pixels, root transform included."""
+def model_bbox(name: str, rotation: tuple | None = None) -> list[float] | None:
+    """The piece model's own corner box in block pixels, root transform and variant rotation included.
+
+    The grid the cells sit on has to be the grid the model is drawn on: a bed facing west is the same
+    geometry turned a quarter turn, so its model box is turned too. Anchoring the cells on the
+    unrotated box put every non-default facing's boxes beside the model.
+    """
     models = block_mesh.state_models(name)
     if not models:
         return None
@@ -466,14 +584,21 @@ def model_bbox(name: str) -> list[float] | None:
     elements = model.get("elements") or []
     if not elements:
         return None
-    low = [min(float(e["from"][axis]) for e in elements) for axis in range(3)]
-    high = [max(float(e["to"][axis]) for e in elements) for axis in range(3)]
+    corners = []
     shift = model.get("transform") or {}
-    if isinstance(shift, dict):
-        move = shift.get("translation") or [0, 0, 0]
-        for axis in range(3):
-            low[axis] += float(move[axis]) * 16.0
-            high[axis] += float(move[axis]) * 16.0
+    move = shift.get("translation") or [0, 0, 0] if isinstance(shift, dict) else [0, 0, 0]
+    for e in elements:
+        lo = [float(e["from"][axis]) + float(move[axis]) * 16.0 for axis in range(3)]
+        hi = [float(e["to"][axis]) + float(move[axis]) * 16.0 for axis in range(3)]
+        for bits in range(8):
+            corners.append([lo[0] if not bits & 1 else hi[0],
+                            lo[1] if not bits & 2 else hi[1],
+                            lo[2] if not bits & 4 else hi[2]])
+    if rotation is not None:
+        matrix = [list(row) for row in rotation]
+        corners = [block_mesh.apply_matrix(matrix, point, block_mesh.CELL_CENTER) for point in corners]
+    low = [min(point[axis] for point in corners) for axis in range(3)]
+    high = [max(point[axis] for point in corners) for axis in range(3)]
     return [low[0], low[1], low[2], high[0], high[1], high[2]]
 
 
@@ -496,17 +621,15 @@ def property_ranges(name: str) -> dict[str, tuple[int, int]]:
     return ranges
 
 
-def grid_offset(props: dict, ranges: dict, bbox) -> list[int]:
-    """Where a cell property value sits: the model decides the grid origin.
+def grid_offset(props: dict, ranges: dict, bbox, matrix=None,
+                anchor: tuple[int, int, int] = (0, 0, 0)) -> list[int]:
+    """Where a cell sits, measured from the anchor cell the way the game measures it.
 
-    The block's own keys say which cell a state is (layer/column/row, px/py); where that cell sits
-    in blocks is the model's business. Anchor the grid on the model's corner box, so a bed whose
-    model starts a block behind the origin and an arch that starts one block to the left both land
-    where the geometry is drawn.
+    The block's own keys say which cell a state is (layer/column/row, px/py); the game turns that
+    into an offset with property - anchor (DecorativeStructureBlock.rotateOffset). Guessing the
+    grid from the model's corner box put a bed's boxes one row towards the foot.
     """
     offset = [0, 0, 0]
-    if bbox is None:
-        return offset
     for prop, axis in CELL_AXIS.items():
         if prop not in props or prop not in ranges:
             continue
@@ -514,9 +637,12 @@ def grid_offset(props: dict, ranges: dict, bbox) -> list[int]:
             value = int(float(props[prop]))
         except (TypeError, ValueError):
             continue
-        low, _high = ranges[prop]
-        origin = int(16 * math.floor(bbox[axis] / 16.0))
-        offset[axis] = origin + (value - low) * 16
+        anchor_value = anchor[{"layer": 0, "column": 1, "row": 2}.get(prop, 0)]
+        offset[axis] = (value - anchor_value) * 16
+    if matrix is not None:
+        # 格子之间的位移也要跟着变体转：朝西的床，行是沿 x 铺开的。
+        turned = block_mesh.apply_matrix([list(row) for row in matrix], [float(v) for v in offset], [0.0, 0.0, 0.0])
+        offset = [int(round(v)) for v in turned]
     return offset
 
 
@@ -563,6 +689,7 @@ def _cells_from_shape_table(name: str, state: str | None) -> dict[str, list] | N
         break
     current = dict(current, **nailing)
     bbox = model_bbox(name)
+    matrix = _variant_rotation(name, state)
     ranges = property_ranges(name)
     cells: dict[str, list] = {}
     for key, boxes in variants.items():
@@ -571,8 +698,12 @@ def _cells_from_shape_table(name: str, state: str | None) -> dict[str, list] | N
             continue
         if not boxes:
             continue
-        offset = grid_offset(props, ranges, bbox)
-        cell = f"{offset[1] // 16},{offset[0] // 16},{offset[2] // 16}"
+        keys = {prop: props[prop] for prop in CELL_AXIS if prop in props}
+        if keys:
+            cell = "%s,%s,%s" % (keys.get("layer", 0), keys.get("column", 0), keys.get("row", 0))
+        else:
+            offset = grid_offset(props, ranges, bbox, matrix, anchor_triple(name))
+            cell = f"{offset[1] // 16},{offset[0] // 16},{offset[2] // 16}"
         cells[cell] = [list(box) for box in boxes]
     return cells if len(cells) > 1 else None
 
@@ -634,7 +765,8 @@ def piece_cells(name: str, state: str | None) -> tuple[dict[str, list], dict[str
         named = None
         if any(prop in props for prop in CELL_AXIS):
             span_bbox = model_bbox(name)
-            named = (None, grid_offset(props, property_ranges(name), span_bbox))
+            rot = _variant_rotation(name, state)
+            named = (None, grid_offset(props, property_ranges(name), span_bbox, rot, anchor_triple(name)))
         key = f"{named[1][1] // 16},{named[1][0] // 16},{named[1][2] // 16}" if named else _cell_key(props)
         if key in owners:
             continue
@@ -707,7 +839,7 @@ def piece_overlay(name: str, state: str | None) -> list[dict]:
 
 
 def block_payload(name: str, state: str | None = None) -> dict:
-    state = resolve_state(name, state)
+    state = resolve_state(name, state) or default_state(name)
     states = [s for s in variant_states(name) if variant_props(s).get("facing", "north") == "north"] \
         or variant_states(name)
     # 页面给的可能是变体标签（"默认"/"朝东"），不是属性串。拿标签去做格分组会让朝向、格子全部
@@ -742,6 +874,11 @@ def block_payload(name: str, state: str | None = None) -> dict:
             "entityParts": entry_index.get("entity_parts") or "",
             "cells": cells,
             "cellStates": owners,
+            "anchor": list(anchor_triple(name)),
+        "cellOffsets": cell_offsets(name, state, cells),
+        "cellDrawn": drawn_cells(name, state, cells),
+            "cellOffsets": cell_offsets(name, state, cells),
+            "cellDrawn": drawn_cells(name, state, cells),
             "piece": piece_overlay(name, state),
             "default": {key: [list(b) for b in boxes] for key, boxes in game.items()},
             "overridden": sorted((entry.get("cells") or {}).keys()),
@@ -843,8 +980,29 @@ def thumb_png(item_id: str) -> bytes | None:
     return data
 
 
+CELL_PROP_NAMES = ("layer", "column", "row", "px", "py")
+
+
+def without_cell_props(state: str | None) -> str | None:
+    """Drop the props that say which cell a state is in, keep the ones that say how it looks.
+
+    "整件" has to draw every cell, so asking for one cell's state and then assembling gives one
+    cell (that was the "27 个格子部件，实为 0" bug). The orientation props stay: a bed facing
+    east is still the whole bed turned a quarter turn.
+    """
+    if not state:
+        return state
+    kept = []
+    for part in state.split(","):
+        key, _, value = part.partition("=")
+        if key in CELL_PROP_NAMES:
+            continue
+        kept.append(part)
+    return ",".join(kept) or None
+
+
 def mesh_payload(name: str, state: str | None = None, assemble: bool = False) -> dict:
-    state = resolve_state(name, state)
+    state = resolve_state(name, state) or default_state(name)
     """The whole piece, assembled from every part the blockstate can show.
 
     One model file is not the block: a piano is six per-cell models, a bulletin board is
@@ -856,7 +1014,7 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False) ->
     stamp = blockstate_stamp(name)
     cached = _MESHES.get((name, state, assemble, stamp))
     if cached is None:
-        cached = build_block_mesh(name, state, assemble)
+        cached = build_block_mesh(name, without_cell_props(state) if assemble else state, assemble)
         if not cached.get("quads") and not cached.get("obj"):
             # A blockstate we cannot assemble (missing file, or an all-parent model chain): fall
             # back to the single model that does carry elements, and say so instead of failing.

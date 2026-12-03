@@ -174,10 +174,15 @@ class QuirksTest(unittest.TestCase):
         mesh = block_mesh.build_block_mesh("party_lights", "attach=up,facing=north,mode=steady,level=8")
         shell = [q for q in mesh["quads"] if q.get("oneSided")]
         self.assertTrue(shell, "负尺寸的壳应该在网格里")
+        # 灯的基准高度由作品自己决定（艺术家把灯画在挂载面下方，模型可能整体抬高），
+        # 所以"朝内"要相对这盏灯自己的包围盒中心判，不能写死 3.0。
+        lo = [min(p[i] for q in mesh["quads"] for p in q["pos"]) for i in range(3)]
+        hi = [max(p[i] for q in mesh["quads"] for p in q["pos"]) for i in range(3)]
+        middle = [(lo[i] + hi[i]) / 2.0 for i in range(3)]
         for quad in shell:
             normal = quad_parity_normal(quad["pos"])
             centre = [sum(point[i] for point in quad["pos"]) / 4.0 for i in range(3)]
-            to_centre = [8.0 - centre[0], 3.0 - centre[1], 8.0 - centre[2]]
+            to_centre = [middle[i] - centre[i] for i in range(3)]
             self.assertGreater(sum(normal[i] * to_centre[i] for i in range(3)), 0.0,
                                f"壳的面应当朝内（原版口径）：{quad['pos']}")
 

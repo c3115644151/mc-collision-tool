@@ -78,6 +78,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .bar{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);background:rgba(20,24,29,.72);backdrop-filter:blur(8px)}
 .bar .title{font-size:14px;font-weight:600;letter-spacing:.2px}
 .bar .path{font:11px ui-monospace,monospace;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40ch}
+.cell.blank{border-style:dashed;opacity:.7}
 .chips{display:flex;gap:6px;margin-left:auto;align-items:center}
 .state{margin-left:8px;max-width:260px;height:26px;padding:0 8px;border-radius:7px;border:1px solid var(--line2);
          background:#11161b;color:var(--text);font:11px ui-monospace,monospace}
@@ -105,6 +106,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
   repeating-linear-gradient(90deg, transparent 0 39px, rgba(255,255,255,.02) 39px 40px),
   #0b0e11}
 canvas{display:block;width:100%;height:100%}
+#axis{position:absolute;right:14px;bottom:14px;width:132px;height:132px;pointer-events:none;opacity:.95;background:rgba(10,13,17,.55);border-radius:10px}
 .hud{position:absolute;pointer-events:none;inset:0}
 .hud .corner{position:absolute;padding:6px 9px;border-radius:8px;background:rgba(13,16,19,.72);border:1px solid var(--line);font:11px/1.5 ui-monospace,monospace;color:var(--dim);backdrop-filter:blur(6px)}
 .hud .tl{left:12px;top:12px}
@@ -209,6 +211,7 @@ kbd{font:10.5px ui-monospace,monospace;border:1px solid var(--line2);border-radi
   </div>
   <div class="stage" id="stage">
     <canvas id="gl"></canvas>
+    <canvas id="axis" width="132" height="132" title="屏幕方位：蓝=北，红=东"></canvas>
     <div class="hud">
       <div class="corner tl" id="hud-tl">—</div>
       <div class="corner bl" id="hud-bl">
@@ -387,13 +390,22 @@ function renderStates(p) {
   wireAssemble();
   wireCull();
   sel.onchange = async () => {
+    const seq = (S.loadSeq = (S.loadSeq || 0) + 1);
     S.state = sel.value;
     S.look = null;
+    // 旧朝向的盒子立刻撤掉：等新响应回来的那半秒里留着上一副盒子，会被读成"盒子没跟上模型"。
+    S.cells = {}; S.boxes = []; S.cell = null; buildBoxes(); draw();
     const name = S.sel;
     if (!name) return;
-    S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
+    // 与 #look 同一条规则：两次往返都按序号校验，过期响应直接丢；否则连点变体会让旧模型和
+    // 新盒子同时留在画面上（"碰撞箱跟不上/变成一团糟"就是这么来的）。
+    const mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
+    if (seq !== S.loadSeq) return;
+    S.mesh = mesh;
     buildGeometry();
-    loadPayload(await api("/api/block?name=" + encodeURIComponent(name) + stateQuery()));
+    const payload = await api("/api/block?name=" + encodeURIComponent(name) + stateQuery());
+    if (seq !== S.loadSeq) return;
+    loadPayload(payload);
     fitView();
   };
   // 外观就是那个状态本身：骨架一样，游戏给的盒子仍可能不同（硬币堆的金/银层高不一样），
@@ -404,6 +416,7 @@ function renderStates(p) {
     const seq = (S.loadSeq = (S.loadSeq || 0) + 1);
     S.state = lookSel.value;
     S.look = null;
+    S.cells = {}; S.boxes = []; S.cell = null; buildBoxes(); draw();
     const name = S.sel;
     if (!name) return;
     const mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
@@ -473,20 +486,35 @@ async function select(name, state) {
       ? "它在 Java 里用方法算碰撞箱，源码里读不出常量；先求解一份，或直接看游戏内表现。"
       : "它的 Java 源码和工件里都没有盒子。求解一份，之后可以在这里逐格拖拽微调。")
     : "它的 blockstate 指向的模型都继承原版几何，磁盘上没有 elements，求解器没有东西可解。切到「源模型」可以调它对应的美术源，或换一个方块。";
-  S.loadSeq = (S.loadSeq || 0) + 1;
+  const seq = (S.loadSeq = (S.loadSeq || 0) + 1);
   S.payload = null; S.mesh = null; S.cells = {}; S.cell = null; S.boxes = []; S.origin = [0, 0, 0]; S.piece = []; S.cellStates = {};
   S.states = []; S.state = S.state || null;
   S.selBox = null; S.hi = null; S.dirty = false;
   renderInspector();
+  // 首屏的朝向要和列表里选中的那一行是同一个状态：先问方块自己。之前网格用 blockstate
+  // 第一条（朝北）、列表用第一组（朝东），于是"刚打开看着是南北，切一下再切回来就对了"。
+  if (!state && (b.status === "artifact" || b.status === "game")) {
+    try {
+      const first = await api("/api/block?name=" + encodeURIComponent(name));
+      if (seq !== S.loadSeq) return;
+      if (first.state) S.state = first.state;
+    } catch (e) { /* 问不到就退回服务端默认状态 */ }
+  }
   try {
-    S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
+    const mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
+    if (seq !== S.loadSeq) return;
+    S.mesh = mesh;
     // OBJ 现在能解析了：几何画出来时只留一行说明，只有解析不出面时才盖卡片。
     $("objnote").style.display = S.mesh && S.mesh.obj && !(S.mesh.quads || []).length ? "grid" : "none";
     buildGeometry();
     fitView();
   } catch (e) { toast("模型加载失败：" + e.message, true); }
   if (b.status === "artifact" || b.status === "game") {
-    try { loadPayload(await api("/api/block?name=" + encodeURIComponent(name) + stateQuery())); }
+    try {
+      const payload = await api("/api/block?name=" + encodeURIComponent(name) + stateQuery());
+      if (seq !== S.loadSeq) return;
+      loadPayload(payload);
+    }
     catch (e) { toast("工件读取失败：" + e.message, true); }
   }
   updateHud();
@@ -496,6 +524,9 @@ function loadPayload(p) {
   renderStates(p);
   S.piece = p.piece || [];
   S.cellStates = p.cellStates || {};
+  S.anchor = p.anchor || [0, 0, 0];
+  S.cellOffsets = p.cellOffsets || {};
+  S.cellDrawn = p.cellDrawn || {};
   S.cells = {};
   for (const [k, v] of Object.entries(p.cells || {})) S.cells[k] = v.map(bx => bx.slice());
   // 落在当前状态自己那一格：多格家具的每一格都有自己的状态与入口。
@@ -646,8 +677,14 @@ function renderInspector() {
       '<button class="btn ghost" data-piece="' + esc(part.state) + '" title="按这个状态看它自己的碰撞盒">' +
       esc(part.prop + "=" + part.value) + " · " + part.boxes.length + " 盒 · 只读</button>").join("") + "</div>";
   }
-  html += '<div class="cells">' + cells.map(c =>
-    '<button class="cell' + (c === S.cell ? " on" : "") + '" data-cell="' + esc(c) + '">cell ' + esc(c) + " · " + S.cells[c].length + "</button>").join("") + "</div>";
+  // 纯碰撞格（模型不在这格画东西）单独标出来：让用户知道这格的盒子是给碰撞用的，
+  // 改它不会在视口里看到任何变化。
+  html += '<div class="cells">' + cells.map(c => {
+    const blank = S.cellDrawn && S.cellDrawn[c] === false;
+    return '<button class="cell' + (c === S.cell ? " on" : "") + (blank ? " blank" : "") +
+      '" data-cell="' + esc(c) + '" title="' + (blank ? "这一格没有模型，只有碰撞" : "模型与碰撞都在这一格") +
+      '">cell ' + esc(c) + " · " + S.cells[c].length + (blank ? " · 无模型" : "") + "</button>";
+  }).join("") + "</div>";
   html += '<div class="boxes">';
   S.boxes.forEach((b, i) => {
     html += '<div class="box' + ((i === S.hi || i === S.selBox) ? " on" : "") + '" data-box="' + i + '">' +
@@ -823,7 +860,7 @@ if (!gl) {
   window.showNoGL = true;
 }
 let prog, meshBuf, tex, quadCount = 0, boxBuf = null, boxCount = 0, boxFaceBuf = null, boxFaceCount = 0,
-  gridBuf = null, gridCount = 0, hoverBuf = null, hoverCount = 0, dimBuf = null, dimCount = 0,
+  gridBuf = null, gridCount = 0, compassBuf = null, compassCount = 0, hoverBuf = null, hoverCount = 0, dimBuf = null, dimCount = 0,
   handleBuf = null, handleCount = 0;
 function initGL() {
   if (!gl) return;
@@ -854,7 +891,7 @@ gl.frontFace(gl.CW);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   meshBuf = gl.createBuffer(); boxBuf = gl.createBuffer(); boxFaceBuf = gl.createBuffer();
-  gridBuf = gl.createBuffer(); hoverBuf = gl.createBuffer(); dimBuf = gl.createBuffer();
+  gridBuf = gl.createBuffer(); compassBuf = gl.createBuffer(); hoverBuf = gl.createBuffer(); dimBuf = gl.createBuffer();
   handleBuf = gl.createBuffer();
   buildGrid();
 }
@@ -911,10 +948,33 @@ function buildGrid() {
   gridCount = v.length / 3;
   gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+
+  // 地面方位标：蓝箭头 = 北（−Z），红箭头 = 东（+X）。预览里没有固定坐标系时，对称的模型
+  // （拱门、床）转了 90° 也看不出来，换朝向会被读成"什么都没发生"。
+  const compass = [
+    8, 0.06, 8, 8, 0.06, 0.5,
+    8, 0.06, 8, 7.2, 0.06, 1.6,
+    8, 0.06, 8, 8.8, 0.06, 1.6,
+    8, 0.06, 8, 15.5, 0.06, 8,
+    8, 0.06, 8, 14.4, 0.06, 7.2,
+    8, 0.06, 8, 14.4, 0.06, 8.8,
+  ];
+  compassCount = compass.length / 3;
+  gl.bindBuffer(gl.ARRAY_BUFFER, compassBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(compass), gl.STATIC_DRAW);
 }
 // cells 的键是 "layer,column,row"，而轴是 layer→y / column→x / row→z（DecorativeStructureBlock 约定）。
-const cellOrigin = (cell) => { const [l, c, r] = String(cell).split(",").map(Number);
-  return [Number.isFinite(c) ? c * 16 : 0, Number.isFinite(l) ? l * 16 : 0, Number.isFinite(r) ? r * 16 : 0]; };
+// 格位移要减锚点：方块的 column/row 是从锚点量起的（床的锚点是 column 0、row 1），
+// 直接用属性值乘 16 会把每一格都朝一个方向挪一格——床的床头碰撞就是这么跑到床尾的。
+// 服务端按"锚点 + 变体旋转"算好每一格的位移（cellOffsets）；页面不再自己推。
+const cellOrigin = (cell) => {
+  const table = S.cellOffsets || {};
+  if (table[cell]) return table[cell];
+  const [l, c, r] = String(cell).split(",").map(Number);
+  const [al, ac, ar] = (S.anchor || [0, 0, 0]);
+  return [Number.isFinite(c) ? (c - ac) * 16 : 0, Number.isFinite(l) ? (l - al) * 16 : 0,
+          Number.isFinite(r) ? (r - ar) * 16 : 0];
+};
 const lift = (b, o) => [b[0] + o[0], b[1] + o[1], b[2] + o[2], b[3] + o[0], b[4] + o[1], b[5] + o[2]];
 function boxEdges(b) {
   const [x0, y0, z0, x1, y1, z1] = b;
@@ -1109,6 +1169,18 @@ function draw() {
     gl.uniform3f(prog.uColor, 0.34, 0.50, 0.72);
     gl.drawArrays(gl.LINES, 0, gridCount);
   }
+  if (S.cam.grid && compassCount) {
+    // 方位标压在模型上面也要看得见：它是坐标系，不是场景的一部分。
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+    gl.bindBuffer(gl.ARRAY_BUFFER, compassBuf);
+    gl.vertexAttribPointer(prog.aPos, 3, gl.FLOAT, false, 12, 0);
+    gl.uniform1f(prog.uBox, 1.0); gl.uniform1f(prog.uAlpha, 1.0);
+    gl.uniform3f(prog.uColor, 0.35, 0.62, 1.0);
+    gl.drawArrays(gl.LINES, 0, 6);
+    gl.uniform3f(prog.uColor, 1.0, 0.42, 0.36);
+    gl.drawArrays(gl.LINES, 6, compassCount - 6);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+  }
   if ((boxFaceCount || boxCount || dimCount) && S.cam.boxes) {
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
@@ -1150,6 +1222,38 @@ function draw() {
     }
     gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
   }
+  drawAxis();
+}
+
+// 屏幕方位玫瑰：把世界的东南西北投影到右下角。拱门、床在固定 45° 视角下换了朝向也像没动，
+// 有了这圈字，变体切换后方向到底有没有变是看得见的。
+function drawAxis() {
+  const host = document.getElementById("axis");
+  if (!host) return;
+  const ctx = host.getContext("2d");
+  const w = host.width, h = host.height;
+  ctx.clearRect(0, 0, w, h);
+  const centre = projectPoint([8, 8, 8]);
+  const dirs = [
+    { name: "北", d: [0, 0, -24], color: "#5b9cf0" },
+    { name: "东", d: [24, 0, 0], color: "#f0655a" },
+    { name: "南", d: [0, 0, 24], color: "rgba(150,160,175,0.8)" },
+    { name: "西", d: [-24, 0, 0], color: "rgba(150,160,175,0.8)" },
+  ];
+  const cx = w / 2, cy = h / 2, r = w / 2 - 20;
+  for (const dir of dirs) {
+    const tip = projectPoint([8 + dir.d[0], 8 + dir.d[1], 8 + dir.d[2]]);
+    let dx = tip[0] - centre[0], dy = tip[1] - centre[1];
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len; dy /= len;
+    ctx.strokeStyle = dir.color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + dx * r, cy + dy * r); ctx.stroke();
+    ctx.fillStyle = dir.color; ctx.font = "600 12px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(dir.name, cx + dx * (r + 11), cy + dy * (r + 11));
+  }
+  ctx.strokeStyle = "rgba(255,255,255,0.2)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.stroke();
 }
 
 /* ── picking + drag editing ── */
