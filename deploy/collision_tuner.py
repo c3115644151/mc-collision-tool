@@ -1016,6 +1016,8 @@ def _index_inputs() -> list[Path]:
     assets = project_paths.assets_root()
     inputs = [project_paths.ROOT / "build/index/shapes.json"]
     inputs.append(assets / "blockstates")
+    artwork = project_paths.ROOT / "artwork/index"
+    inputs.extend(artwork.glob("*.json"))
     return inputs
 
 
@@ -1122,6 +1124,11 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False) ->
     with the collision boxes the inspector lifts by the same offset.
     """
     entry = index_blocks().get(name) or {}
+    if entry.get("entity_parts") and len(block_mesh.variant_states(name)) <= 1:
+        # 浅桥木板这类方块：blockstate 只有一个物品图标占位，真正铺出来的桥面由方块实体渲染器画。
+        # 画占位模型会把"一格长的本体 + 两侧延伸"挤成一坨，比不画更误导。
+        return {"name": name, "state": state, "quads": [], "obj": [], "atlas": None,
+                "entityOnly": True, "entityParts": entry["entity_parts"]}
     stamp = blockstate_stamp(name)
     cached = _MESHES.get((name, state, assemble, stamp))
     if cached is None:
@@ -1270,6 +1277,59 @@ def label_groups(name: str, groups: list[dict]) -> list[dict]:
     return order
 
 
+def _lanes_label(value: str) -> str:
+    """lanes 是三条车道的位掩码（桥面沿本体横向只铺被选中的那几条），不是宽度数。"""
+    try:
+        bits = int(value)
+    except ValueError:
+        return f"lanes={value}"
+    picked = [str(i + 1) for i in range(3) if bits & (1 << i)]
+    if not picked:
+        return "无线条"
+    return "车道 " + "+".join(picked)
+
+
+def _shape_table_variants(name: str) -> list[dict]:
+    """Blocks whose model is drawn by a block-entity renderer still have per-state shapes.
+
+    浅桥木板的 blockstate 只有一个占位模型，真正的桥面由 BridgeDeckBlockEntityRenderer 画，
+    但 Java 的形状表按 facing × lanes 给盒子（1280 条）。这种方块的行只能从形状表来：
+    每个"朝向 × 宽度"一行的盒子都不同，而 blockstate 那条路只看得见一行"默认"。
+    """
+    entry = shipped_shapes().get(name) or {}
+    variants = entry.get("variants") or {}
+    if len(variants) <= 1:
+        return []
+    cell_props = {"layer", "column", "row", "px", "py", "half", "part"}
+    groups: dict[tuple, dict] = {}
+    for state, boxes in variants.items():
+        props = variant_props(state)
+        if not boxes or any(prop in props for prop in cell_props):
+            continue
+        keys = tuple((k, props[k]) for k in ("facing", "lanes") if k in props)
+        if not keys:
+            keys = (("facing", ""),)
+        entry_row = groups.setdefault(keys, {"state": state, "states": [],
+                                             "changed": props, "look_groups": {}})
+        entry_row["states"].append(state)
+    rows = []
+    for keys, row in groups.items():
+        props = dict(keys)
+        parts = []
+        facing = props.get("facing")
+        if facing:
+            parts.append(DIRECTIONS.get(facing, facing))
+        if "lanes" in props:
+            parts.append(_lanes_label(props["lanes"]))
+        row["label"] = " · ".join(parts) or "默认"
+        row["count"] = len(row["states"])
+        rows.append(row)
+    order = {name: i for i, name in enumerate(("north", "east", "south", "west"))}
+    rows.sort(key=lambda r: (order.get(variant_props(r["state"]).get("facing", ""), 9),
+                             int(variant_props(r["state"]).get("lanes", "0") or 0)))
+    return rows
+
+
 def shape_variants_for(name: str) -> list[dict]:
     """The variants the studio offers: one entry per geometry group.
 
@@ -1280,6 +1340,9 @@ def shape_variants_for(name: str) -> list[dict]:
     """
     groups = block_mesh.shape_variants(name)
     if len(groups) <= 1:
+        shaped = _shape_table_variants(name)
+        if shaped:
+            return label_groups(name, shaped)
         return label_groups(name, groups or [{"state": "默认", "label": "默认", "states": ["默认"]}])
     # 不再把“只差一个数字”的组并起来：书本的 count 换的是另一份模型（1/2/3/4 本各是一个样子），
     # 合并之后每组都只能画到第一个状态的模型，选“3 本”看到的却是 2 本。

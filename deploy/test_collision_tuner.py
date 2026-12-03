@@ -6,7 +6,7 @@ This runs on a plain runner and covers the contract instead: which artifacts the
 multi-cell artifact is lifted into one projection, what an edit is allowed to contain, and that a
 reset removes the entry rather than leaving an empty one behind.
 
-    python deploy/test_collision_tuner.py
+    python deploy/test_tuner.py
 """
 from __future__ import annotations
 
@@ -369,6 +369,25 @@ class InitialStateTests(unittest.TestCase):
         name = self._multipart_block()
         self.assertTrue(str(tuner.default_state(name)).startswith("facing="))
         self.assertNotEqual(tuner.default_state(name), "默认")
+
+
+
+
+class ShapeTableVariantsTest(unittest.TestCase):
+    """浅桥木板：blockstate 只有一个占位模型，行只能来自 Java 形状表（facing × lanes）。"""
+
+    def test_rows_come_from_shape_table(self):
+        rows = tuner.shape_variants_for("bridge_deck")
+        self.assertEqual(len(rows), 28)  # 4 朝向 × 7 个有效宽度（lanes=0 无盒）
+        labels = {row["label"] for row in rows}
+        self.assertIn("朝北 · 车道 1+3", labels)  # lanes 是三条车道的位掩码，不是宽度数
+        for row in rows:
+            self.assertTrue(tuner.shipped_cells("bridge_deck", row["state"])["0,0,0"],
+                            row["state"])
+
+    def test_blockstate_placeholder_is_reported(self):
+        payload = tuner.block_payload("bridge_deck", "facing=north,inherited_from=0,inherited_lanes=0,lanes=3")
+        self.assertEqual(payload["entityParts"], "桥面（BridgeDeckBlockEntityRenderer → BridgeDeckMesh，按 facing × lanes 铺设）")
 
 
 if __name__ == "__main__":
