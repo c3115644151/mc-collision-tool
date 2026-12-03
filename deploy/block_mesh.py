@@ -1300,14 +1300,15 @@ def _crop_element_x(element: dict, x_from: float, x_to: float) -> dict:
 
 
 def parts_model(block_id: str, state: str | None, neighbors: str = "isolated") -> dict | None:
-    """按状态与"相邻情况"拼出桥面：Java 的三种补块是互斥的，不能一起画。
+    """按状态与"哪一端接了邻块"拼出桥面。四种相邻情况各是一套互斥补块。
 
-    - isolated（默认）：没有相邻。base 底板裁到 3..13，两端补边板（0..3 / 13..16），边板上有
-      钉子——这就是游戏里孤立放置时的样子。
-    - linked：两端都与栅栏/柱子相接。base 铺满 0..16，两端补连接件（x -5..0 / 16..21），
-      没有边板、没有钉子。
-    相邻掩码不在 blockstate 里（`ownsConnector` 要读世界），所以由 `neighbors` 显式声明，
-    默认取游戏里的孤立态。
+    Java（BridgeDeckMesh.render）逐端算：
+    - 这一端接了邻块（连接件存在）：base 铺到格子边（0 / 16），补一块连接件，这一端**没有边板**；
+    - 这一端没接（边板外露）：base 让出 3px（3 / 13），补一块边板——**钉子画在边板上**。
+    所以"_左边接了"时钉子自然跑到右端去，不会两端重复。相邻掩码不在 blockstate 里，
+    由 `neighbors` 显式声明：isolated / left / right / both。
+
+    车道相邻的两条之间，base 朝对方的那一面不画（连续板面不该有接缝）。
     """
     found = parts_source(block_id)
     if not found:
@@ -1324,32 +1325,76 @@ def parts_model(block_id: str, state: str | None, neighbors: str = "isolated") -
         lanes_list = [lane for lane in lanes_list if lanes & (1 << int(lane.get("lane", 0)))]
     if not lanes_list:
         return None
+    linked_left = neighbors in ("left", "both")
+    linked_right = neighbors in ("right", "both")
     picked: list[dict] = []
     for lane in lanes_list:
         base_index = lane.get("base")
         if not isinstance(base_index, int) or not 0 <= base_index < len(elements):
             continue
         base = elements[base_index]
-        if neighbors == "linked":
+        if linked_left and linked_right:
             picked.append(base)
         else:
-            picked.append(_crop_element_x(base, 3.0, 13.0))
-            for side in ("west", "east"):
-                index = (lane.get("edges") or {}).get(side)
-                if isinstance(index, int) and 0 <= index < len(elements):
-                    picked.append(elements[index])
-        if neighbors == "linked":
-            for side in ("west", "east"):
-                index = (lane.get("connectors") or {}).get(side)
-                if isinstance(index, int) and 0 <= index < len(elements):
-                    picked.append(elements[index])
+            picked.append(_crop_element_x(base, 0.0 if linked_left else 3.0,
+                                          16.0 if linked_right else 13.0))
+        if not linked_left:
+            index = (lane.get("edges") or {}).get("west")
+            if isinstance(index, int) and 0 <= index < len(elements):
+                picked.append(elements[index])
+        if not linked_right:
+            index = (lane.get("edges") or {}).get("east")
+            if isinstance(index, int) and 0 <= index < len(elements):
+                picked.append(elements[index])
+        if linked_left:
+            index = (lane.get("connectors") or {}).get("west")
+            if isinstance(index, int) and 0 <= index < len(elements):
+                picked.append(elements[index])
+        if linked_right:
+            index = (lane.get("connectors") or {}).get("east")
+            if isinstance(index, int) and 0 <= index < len(elements):
+                picked.append(elements[index])
     if not picked:
         return None
+    if lanes >= 0:
+        picked = _hide_lane_seams(picked, lanes)
     model = dict(source)
     model["elements"] = picked
     model["parts"] = len(picked)
     model["partsSource"] = True
     return model
+
+
+def _hide_lane_seams(elements: list[dict], lanes: int) -> list[dict]:
+    """相邻车道之间的那一面不画：连续板面上不该出现接缝。
+
+    源模型里三条车道沿 z 排开（lane0 z0..5 / lane1 z5..11 / lane2 z11..16），
+    所以车道 i 与 i+1 都被选中时，前者的 south 面、后者的 north 面要去掉。
+    """
+    seams = []
+    for lane in range(3):
+        if lanes & (1 << lane) and lanes & (1 << (lane + 1)):
+            seams.append(lane)
+    if not seams:
+        return elements
+    trimmed = []
+    for element in elements:
+        low = float((element.get("from") or [0, 0, 0])[2])
+        high = float((element.get("to") or [16, 16, 16])[2])
+        drop = set()
+        for lane in seams:
+            if abs(high - {0: 5.0, 1: 11.0, 2: 16.0}[lane]) < 1e-6 and (element.get("faces") or {}).get("south"):
+                drop.add("south")
+            if abs(low - {0: 0.0, 1: 5.0, 2: 11.0}[lane + 1]) < 1e-6 and (element.get("faces") or {}).get("north"):
+                drop.add("north")
+        if drop:
+            copy = json.loads(json.dumps(element))
+            for face in drop:
+                copy["faces"].pop(face, None)
+            trimmed.append(copy)
+        else:
+            trimmed.append(element)
+    return trimmed
 
 
 def build_block_mesh(block_id: str, state: str | None = None, assemble: bool = False,

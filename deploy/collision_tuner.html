@@ -208,7 +208,7 @@ kbd{font:10.5px ui-monospace,monospace;border:1px solid var(--line2);border-radi
     <select id="state" class="state" title="变体：同一种形状调一份碰撞盒，贴图不同的外观不另起一行"></select>
     <select id="look" class="state" title="外观：同一副骨架、不同的贴图（暗/亮、金/银/铜），只影响画什么"></select>
         <label class="asm" title="开=把各格拼成整件（玩家在游戏里看到的样子）；关=只画当前状态那一格（与原版逐状态一致）"><input type="checkbox" id="assemble" checked> 拼整件</label>
-      <label class="asm" title="相邻情况不在 blockstate 里（连接件要读世界）。孤立=游戏里单独放下的样子：两端有边板与钉子；相接=两端接上栅栏/柱子：连接件伸出格子"><select id="neighbors"><option value="isolated">孤立</option><option value="linked">两端相接</option></select> 相邻</label>
+      <label class="asm" title="相邻情况不在 blockstate 里（连接件要读世界）。逐端决定：接上的一端补连接件，没接的一端补边板与钉子"><select id="neighbors" title="哪一端接上了栅栏/柱子：接上的那端补连接件（伸出格子），没接的那端补边板（钉子）"><option value="isolated">两端都空</option><option value="left">只接前段</option><option value="right">只接后段</option><option value="both">两端都接</option></select> 相邻</label>
     <label class="asm" title="开=按原版剔背面（RenderPipeline 默认 cull，1.21+ 起 terrain/cutout 都剔）；关=两面全画，等于美术在 Blockbench 里看到的样子。负尺寸元素（彩灯的壳）两种看法完全不同。"><input type="checkbox" id="cull" checked> 剔背面</label>
     <button class="btn" id="btn-solve-top" title="按这个方块自己的模型重新解一份碰撞盒">求解</button>
   </div>
