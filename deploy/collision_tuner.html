@@ -26,6 +26,8 @@ body{
   gap:0; overflow:hidden;
 }
 button,input,select{font:inherit;color:inherit}
+select{background:#1b1b1b;border:1px solid #3a3a3a;border-radius:6px;padding:2px 6px;color:#ddd}
+label.asm{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#bdbdbd;white-space:nowrap}
 button{background:none;border:0;cursor:pointer}
 ::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-thumb{background:#2b333d;border-radius:8px}
@@ -206,6 +208,7 @@ kbd{font:10.5px ui-monospace,monospace;border:1px solid var(--line2);border-radi
     <select id="state" class="state" title="变体：同一种形状调一份碰撞盒，贴图不同的外观不另起一行"></select>
     <select id="look" class="state" title="外观：同一副骨架、不同的贴图（暗/亮、金/银/铜），只影响画什么"></select>
         <label class="asm" title="开=把各格拼成整件（玩家在游戏里看到的样子）；关=只画当前状态那一格（与原版逐状态一致）"><input type="checkbox" id="assemble" checked> 拼整件</label>
+      <label class="asm" title="相邻情况不在 blockstate 里（连接件要读世界）。孤立=游戏里单独放下的样子：两端有边板与钉子；相接=两端接上栅栏/柱子：连接件伸出格子"><select id="neighbors"><option value="isolated">孤立</option><option value="linked">两端相接</option></select> 相邻</label>
     <label class="asm" title="开=按原版剔背面（RenderPipeline 默认 cull，1.21+ 起 terrain/cutout 都剔）；关=两面全画，等于美术在 Blockbench 里看到的样子。负尺寸元素（彩灯的壳）两种看法完全不同。"><input type="checkbox" id="cull" checked> 剔背面</label>
     <button class="btn" id="btn-solve-top" title="按这个方块自己的模型重新解一份碰撞盒">求解</button>
   </div>
@@ -362,7 +365,9 @@ function renderList() {
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 S.assemble = true;
-const queryFor = (state) => (state ? "&state=" + encodeURIComponent(state) : "") + (S.assemble ? "&assemble=1" : "");
+S.neighbors = "isolated";
+const queryFor = (state) => (state ? "&state=" + encodeURIComponent(state) : "") + (S.assemble ? "&assemble=1" : "") +
+  (S.neighbors && S.neighbors !== "isolated" ? "&neighbors=" + S.neighbors : "");
 // 画哪张外观是渲染问题；盒子按形状（S.state，行代表）存，两种外观共用一份。
 const meshQuery = () => queryFor(S.look || S.state);
 const stateQuery = () => queryFor(S.state);
@@ -445,6 +450,7 @@ function wireCull() {
 
 function wireAssemble() {
   const box = $("assemble");
+  const pickN = $("neighbors");
   if (!box || box._wired) return;
   box._wired = true;
   box.onchange = async () => {
@@ -455,6 +461,17 @@ function wireAssemble() {
     buildGeometry();
     fitView();
   };
+  if (pickN) {
+    pickN.value = S.neighbors;
+    pickN.onchange = async () => {
+      S.neighbors = pickN.value;
+      const name = S.sel;
+      if (!name) return;
+      S.mesh = await api("/api/mesh?name=" + encodeURIComponent(name) + meshQuery());
+      buildGeometry();
+      fitView();
+    };
+  }
 }
 
 function renderChips(b) {

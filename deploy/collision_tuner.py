@@ -1114,7 +1114,8 @@ def without_cell_props(state: str | None) -> str | None:
     return ",".join(kept) or None
 
 
-def mesh_payload(name: str, state: str | None = None, assemble: bool = False) -> dict:
+def mesh_payload(name: str, state: str | None = None, assemble: bool = False,
+                 neighbors: str = "isolated") -> dict:
     state = resolve_state(name, state) or default_state(name)
     """The whole piece, assembled from every part the blockstate can show.
 
@@ -1131,10 +1132,10 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False) ->
         return {"name": name, "state": state, "quads": [], "obj": [], "atlas": None,
                 "entityOnly": True, "entityParts": entry["entity_parts"]}
     stamp = blockstate_stamp(name)
-    cached = _MESHES.get((name, state, assemble, stamp))
+    cached = _MESHES.get((name, state, assemble, neighbors, stamp))
     if cached is None:
         cached = build_block_mesh(name, without_cell_props(state) if assemble else state, assemble,
-                              anchor_triple(name) if assemble else (0, 0, 0))
+                              anchor_triple(name) if assemble else (0, 0, 0), neighbors)
         if not cached.get("quads") and not cached.get("obj"):
             # A blockstate we cannot assemble (missing file, or an all-parent model chain): fall
             # back to the single model that does carry elements, and say so instead of failing.
@@ -1151,8 +1152,9 @@ def mesh_payload(name: str, state: str | None = None, assemble: bool = False) ->
                                 "artifact": artifact_path(name).is_file()}
                 return {"error": f"{name}: no model with its own elements"}
             cached = build_mesh(picked[0])
-        _MESHES[(name, state, assemble, stamp)] = cached
+        _MESHES[(name, state, assemble, neighbors, stamp)] = cached
     return {"name": name, "model": cached["model"], "state": state, "assemble": assemble,
+            "neighbors": neighbors,
             "quads": cached["quads"],
             "twoSided": cached.get("twoSided"),
             "parts": cached.get("parts"), "partsSource": bool(cached.get("partsSource")),
@@ -1737,8 +1739,9 @@ class Handler(BaseHTTPRequestHandler):
                 name = (qs.get("name") or [""])[0]
                 state = (qs.get("state") or [""])[0] or None
                 assemble = (qs.get("assemble") or [""])[0] in ("1", "true")
-                payload = cached(("mesh", name, state, assemble),
-                                 lambda: mesh_payload(name, state, assemble))
+                neighbors = (qs.get("neighbors") or [""])[0] or "isolated"
+                payload = cached(("mesh", name, state, assemble, neighbors),
+                                 lambda: mesh_payload(name, state, assemble, neighbors))
                 if payload.get("error"):
                     self._json(payload, 404)
                 else:
