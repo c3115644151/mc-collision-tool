@@ -38,7 +38,7 @@ BLOCKSTATES = ASSETS / "blockstates"
 BUILD = ROOT / "build/recolor"
 SOURCES = ROOT / "artwork" / "model_sources"
 
-WOODS = ("spruce", "oak", "birch", "dark_oak", "acacia", "cherry")
+WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "pale_oak", "crimson", "warped")
 DEFAULT_WOOD = "spruce"
 
 PIECES = {
