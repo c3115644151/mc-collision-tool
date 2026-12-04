@@ -4,13 +4,7 @@
 The code lives in engine/icons/diag_shading.py; this is the command line.
 """
 from __future__ import annotations
-
-import sys as _sys
-from pathlib import Path as _Path
-
-_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
-if str(_TOOLS_ROOT) not in _sys.path:
-    _sys.path.insert(0, str(_TOOLS_ROOT))
+import _entry  # noqa: F401  按路径运行时把工具仓根放进 sys.path
 
 
 from engine.icons.diag_shading import main

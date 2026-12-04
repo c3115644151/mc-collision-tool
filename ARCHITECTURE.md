@@ -53,11 +53,13 @@ tools/
 | `gate-imports` | 所有 import 可解析（读 AST，不靠 grep） |
 | `gate-portable` | 引擎命令 import 闭包内无工程词 |
 | `gate-engine-purity` | 全仓文本无工程标识；工具仓根目录无杂物 |
-| `gate-architecture` | 本文件的三条依赖规则、无环、engine 无 sys.path、无模块级可变全局（分阶段转硬门） |
+| `architecture-audit`（gate 阶段，`--fail` 默认） | 本文件的三条依赖规则、无环、自举/超长/可变全局不超 `BUDGET`；预算写在 `architecture_audit.py` |
 
 ## 当前欠账（P0 基线的残留，逐步归零）
 
-- 自举：128 个模块里还有 38 个用 `sys.path.insert`（P0 41、P1 后 56、P3b 60、P4 39）；门脚本已全部脱离自举，剩下的是 deploy 里还没搬的库。
+- 自举：174 个模块里剩 3 个（P0 41、P4 39、P3-run 后 3）——`deploy/_entry.py` 是按路径运行入口的唯一垫片，
+  `engine/geometry_plugin.py` 与 `engine/icons/icon_layers.py` 在**项目进程**里加载工程插件，那时工具仓根还不在
+  `sys.path` 上。34 个 deploy 入口各自那 4 行 guard 已删，统一成 `import _entry`。
 - `deploy/` 已经没有测试脚本：26 个 `test_*.py` 在 `engine/gates/`，门在 `deploy` 之前被查。
 - 超过 400 行的文件：0。P3 收尾把最后 8 个（item_icon_preview 826、normalize_item_icons 634、
   generate 613、collision_tuner 574、item_icon_proxy 551、icon_tuner 526、pieces 516、run 429、recolor 412）
@@ -71,3 +73,6 @@ tools/
 - 装饰器不在 `FunctionDef` 的代码范围内，会变成孤儿行叠到下一个函数上（曾让 payload 永久缓存）。
 - `x: type = value` 是 `AnnAssign` 不是 `Assign`：按 `ast.Assign` 搬常量会静默丢缓存字典，只有运行时才报 NameError。
 - 函数体里引用的模块级名字（`index_blocks`、`shipped_shapes`）与函数体一起搬走后不会自动带上 import 行；入口烟测要把每个包的新入口都点一次。
+- P3-run 一次性抓到 9 处同类残留（`boxes.VoxelGrid`、`jobs.uuid`、`sheet.ROOT` …）：搬完对整个 `engine/` 跑一遍
+  AST 未定义名扫描（模块体 + 函数体，把 builtins、Import、Store、arg 计入定义），它比入口烟测便宜且不漏；
+  烟测只覆盖被点到的入口，扫描覆盖全部文件。
