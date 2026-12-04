@@ -12,7 +12,7 @@ from engine.icons.gui_measure import apply_rotation, project_iso
 from engine.icons.item_icon_proxy import rotate_for_display, rotate_relative_to_vanilla_gui
 from engine.icons.preview_shade import (
     ALPHA_CUTOUT, FACE_IDS, FACE_SHADE, FACE_VERTICES,
-    GUI_VIEW_DIR, apply_alpha_cutout, apply_root_transform, face_is_front_facing,
+    GUI_VIEW_DIR, _element_points, apply_alpha_cutout, apply_root_transform, face_is_front_facing,
     gui_screen_point, np_zero_ids,
 )
 from engine.icons.preview_sprites import (
@@ -47,16 +47,6 @@ def _coefficients(dst_points, src_points):
             values[row] -= factor * values[col]
     return values
 
-
-def _element_points(element: dict, face_name: str):
-    low, high = element["from"], element["to"]
-    points = []
-    for xbit, ybit, zbit in FACE_VERTICES[face_name]:
-        point = (high[0] if xbit else low[0], high[1] if ybit else low[1], high[2] if zbit else low[2])
-        if element.get("rotation"):
-            point = apply_rotation(point, element["rotation"], element.get("origin"))
-        points.append(point)
-    return points
 
 
 def _project_view(point, view: str, camera_distance: float = 48.0):

@@ -247,3 +247,13 @@ def face_is_front_facing(element: dict, face_name: str, gui_rotation) -> bool:
     # 相机沿 -Z 看，旋转后法线 z 为正的面才朝向相机。
     rotated = _mat_apply(gui_rotation_matrix(gui_rotation), normal)
     return rotated[2] > 1e-6
+
+def _element_points(element: dict, face_name: str):
+    low, high = element["from"], element["to"]
+    points = []
+    for xbit, ybit, zbit in FACE_VERTICES[face_name]:
+        point = (high[0] if xbit else low[0], high[1] if ybit else low[1], high[2] if zbit else low[2])
+        if element.get("rotation"):
+            point = apply_rotation(point, element["rotation"], element.get("origin"))
+        points.append(point)
+    return points
