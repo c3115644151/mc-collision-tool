@@ -42,7 +42,7 @@ from item_ids import official_items, tab_sections
 from engine.icons.icon_overrides import (FIELDS, apply_screen_offset, yaw_gui_rotation,
                              effective_params, load_overrides, save_overrides)
 from engine.icons.thumb import item_shade, item_shade_strength, render_thumb
-from engine.icons.item_icon_proxy import (geometry_bounds, gui_icon_target_px,
+from engine.icons.item_icon_proxy import (VANILLA_BLOCK_GUI, geometry_bounds, gui_icon_target_px,
                               normalize_to_block, fit_gui_projection)
 from engine.icons.item_icon_preview import (SHADE_GAME, render_projected_icon, shade_profile,
                                visible_projected_measurements)
