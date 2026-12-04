@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Report the toolkit structure against tools/ARCHITECTURE.md.
 
 Report-only at P0: it prints the debts the contract names (bootstrap imports, oversized files,
@@ -12,7 +11,7 @@ import ast
 import sys
 from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1]
+TOOLS = Path(__file__).resolve().parents[2]
 SKIP = {".git", "node_modules", "build", "__pycache__", ".venv"}
 
 
