@@ -8,7 +8,7 @@ from itertools import product
 from pathlib import Path
 from typing import Any
 
-from gui_measure import apply_rotation, corners, project_iso
+from engine.icons.gui_measure import apply_rotation, corners, project_iso
 
 
 # The single authoritative GUI display for a block-shaped item: assets/minecraft/models/block/block.json.
@@ -255,7 +255,7 @@ def screen_jacobian(gui_rotation) -> list[tuple[float, float]]:
     The GUI projection is orthographic, so a translation moves every projected point
     by the same 2D amount: the Jacobian is constant. Three unit vectors give it.
     """
-    from item_icon_preview import gui_screen_point
+    from engine.icons.item_icon_preview import gui_screen_point
 
     # gui_screen_point normalizes around the model centre (p-8)/16, so it is affine in
     # p, not linear: take differences against the origin or the constant centre term
@@ -317,7 +317,7 @@ def fit_gui_projection(model: dict[str, Any], texture_resolver,
     y=0..1 with no GUI translation) their icon should sit on the slot floor,
     not float in the middle. Only the vertical target changes; x stays centred.
     """
-    from item_icon_preview import visible_projected_measurements
+    from engine.icons.item_icon_preview import visible_projected_measurements
 
     # Measurements read the camera from display.gui, so decide the rotation first:
     # an extra yaw is a *display* rotation, never a geometry rotation (rotating an

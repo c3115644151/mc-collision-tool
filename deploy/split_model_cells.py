@@ -14,8 +14,8 @@ import itertools
 import math
 from typing import Any
 
-from item_icon_preview import FACE_VERTICES
-from item_icon_proxy import geometry_bounds
+from engine.icons.item_icon_preview import FACE_VERTICES
+from engine.icons.item_icon_proxy import geometry_bounds
 
 ROTATED_CELL_TESSELLATION_STEP = 2.0
 

@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from compare_game_icons import ROOT
 from icon_crop import slot_grid
-from item_icon_preview import render_projected_icon
+from engine.icons.item_icon_preview import render_projected_icon
 from normalize_item_icons import load_model_with_parent
 
 VANILLA_ASSETS = ROOT / "build/neoform/neoFormJoined26.1.2-1/steps/transformSource/transformed/assets"

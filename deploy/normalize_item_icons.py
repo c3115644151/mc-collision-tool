@@ -37,11 +37,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
 from engine.project import overrides_root, resolve_texture
-from icon_overrides import (apply_screen_offset, effective_params, yaw_gui_rotation,
+from engine.icons.icon_overrides import (apply_screen_offset, effective_params, yaw_gui_rotation,
                              load_overrides)
 from gui_shade import bake_proxy_textures, prune_unreferenced
-from icon_layers import icon_layers, merge_models
-from item_icon_proxy import (
+from engine.icons.icon_layers import icon_layers, merge_models
+from engine.icons.item_icon_proxy import (
     GUI_ICON_TARGET_PX,
     ITEM_ICON_MANIFEST,
     TRANSFORM_CARRIER_MODELS,
@@ -57,7 +57,7 @@ from item_icon_proxy import (
     unwrap_generated_gui_select,
     wrap_gui_only,
 )
-from item_icon_preview import visible_projected_measurements
+from engine.icons.item_icon_preview import visible_projected_measurements
 
 
 def equivalent_brightness_factor(proxy: dict, resolver, strength: float) -> float:
@@ -69,7 +69,7 @@ def equivalent_brightness_factor(proxy: dict, resolver, strength: float) -> floa
     """
     if abs(float(strength) - 1.0) < 1e-3:
         return 1.0
-    from item_icon_preview import render_projected_icon, shade_profile
+    from engine.icons.item_icon_preview import render_projected_icon, shade_profile
 
     rotation = tuple(proxy.get("display", {}).get("gui", {}).get("rotation", (30, 225, 0)))
     palette = lambda image: [p for p in image.convert("RGBA").get_flattened_data() if p[3] > 128]

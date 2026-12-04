@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from gui_measure import apply_rotation  # noqa: E402
+from engine.icons.gui_measure import apply_rotation  # noqa: E402
 
 FACE_UV_AXES = {
     # face -> (horizontal local axis, vertical local axis) for UV sampling

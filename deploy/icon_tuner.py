@@ -39,11 +39,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
 from engine.project import assets_root, mod_id as detect_mod_id
 from item_ids import official_items, tab_sections
-from icon_overrides import (FIELDS, apply_screen_offset, yaw_gui_rotation,
+from engine.icons.icon_overrides import (FIELDS, apply_screen_offset, yaw_gui_rotation,
                              effective_params, load_overrides, save_overrides)
-from item_icon_proxy import (VANILLA_BLOCK_GUI, geometry_bounds, gui_icon_target_px,
+from engine.icons.item_icon_proxy import (VANILLA_BLOCK_GUI, geometry_bounds, gui_icon_target_px,
                               normalize_to_block, fit_gui_projection)
-from item_icon_preview import (SHADE_GAME, render_projected_icon, shade_profile,
+from engine.icons.item_icon_preview import (SHADE_GAME, render_projected_icon, shade_profile,
                                visible_projected_measurements)
 from normalize_item_icons import (collect_model_sources, resolve_model,
                                    load_model_with_parent, resolve_texture,
