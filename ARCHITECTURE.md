@@ -57,14 +57,15 @@ tools/
 
 ## 当前欠账（P0 基线的残留，逐步归零）
 
-- P1b 后：56 个脚本用 sys.path.insert 自举（较 P0 的 41 有回升，P4 归零）；
-- deploy/ 仍有 24 个测试与库同住；
-- 8 个文件 > 400 行（ngine/icons/item_icon_preview.py 826、deploy/normalize_item_icons.py 634、ngine/collision/generate.py 613、deploy/icon_tuner.py 526、ngine/icons/item_icon_proxy.py 551、ngine/studio/pieces.py 516、ngine/collision/run.py 429、deploy/recolor.py 412）；lock_mesh.py（1390 行）已拆进 ngine/mesh/，collision_tuner.py（1862）已降到 620；
-- 模块级可变缓存 3 处，都在测试夹具里；生产模块的 _MESHES/_THUMBS/_PAYLOAD_CACHE 已随视图层进入 ngine/studio；
-- 跨层 import 0（P3b 把 lock_index 的 collect 并入 ngine/studio/index.py，缩略图并入 ngine/icons/thumb.py）。
+- 自举：126 个模块里还有 39 个用 `sys.path.insert`（P0 41、P1 后 56、P3b 60、P4 39）；门脚本已全部脱离自举，剩下的是 deploy 里还没搬的库。
+- `deploy/` 已经没有测试脚本：26 个 `test_*.py` 在 `engine/gates/`，门在 `deploy` 之前被查。
+- 8 个文件 > 400 行（`engine/icons/item_icon_preview.py` 826、`deploy/normalize_item_icons.py` 634、`engine/collision/generate.py` 613、`deploy/collision_tuner.py` 574、`engine/icons/item_icon_proxy.py` 551、`deploy/icon_tuner.py` 526、`engine/studio/pieces.py` 516、`engine/collision/run.py` 429、`deploy/recolor.py` 412）；`block_mesh.py`（1390）已拆进 `engine/mesh/`，`collision_tuner.py` 从 1862 降到 574。
+- 模块级可变缓存 3 处，都在测试夹具里；生产模块的 `_MESHES`/`_THUMBS`/`_PAYLOAD_CACHE` 已随视图层进入 `engine/studio`。
+- 跨层 import 0、环 0：`block_index` 的 collect 在 `engine/studio/index.py`，缩略图在 `engine/icons/thumb.py`，`java_payload` 在 `engine/studio/java_payload.py`。
 
-## 拆分器教训（P1–P3 三次踩到同一类）
+## 拆分器教训（P1–P4 反复踩到同一类）
 
-- 照抄函数体不会照抄函数内的 import；拆完必须有真实入口调用（gate-engine-entry-smoke）。
-- 装饰器不在 FunctionDef 的代码范围内，会变成孤儿行叠到下一个函数上（曾让 payload 永久缓存）。
-- x: type = value 是 AnnAssign 不是 Assign：按 st.Assign 搬常量会静默丢缓存字典，只有运行时才报 NameError。
+- 照抄函数体不会照抄函数内的 import；拆完必须有真实入口调用（`engine/gates/test_engine_entry_smoke.py`）。
+- 装饰器不在 `FunctionDef` 的代码范围内，会变成孤儿行叠到下一个函数上（曾让 payload 永久缓存）。
+- `x: type = value` 是 `AnnAssign` 不是 `Assign`：按 `ast.Assign` 搬常量会静默丢缓存字典，只有运行时才报 NameError。
+- 函数体里引用的模块级名字（`index_blocks`、`shipped_shapes`）与函数体一起搬走后不会自动带上 import 行；入口烟测要把每个包的新入口都点一次。
