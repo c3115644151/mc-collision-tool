@@ -286,17 +286,34 @@ def main():
     if owns_trace_flag:
         TRACE_FLAG.write_text("on\n", encoding="utf-8")
 
-    # The pane itself first. The anchor is part of the scene the check builds, not furniture it can
-    # assume: with the mirror missing (a cleared room, a fresh copy) every pixel check reported an
-    # empty world and read as "the reflection is broken".
-    script("await mc.call('world.setBlock',{x:%d,y:%d,z:%d,blockId:'dwelling_craft:mirror'});"
-           "return 'ok';" % ANCHOR)
+    # The pane has to be there before any pixel is judged. Which block it is stays with the project -
+    # this script must not name project content - so the anchor is read at runtime and the check
+    # reports "nothing to judge" instead of judging an empty room (a cleared scene read as "the
+    # reflection is broken", nine times over).
+    anchor = script("const b=await mc.call('world.getBlock',{x:%d,y:%d,z:%d});"
+                    "return JSON.stringify({air: !b || b.air, id: b && b.id});" % ANCHOR)
 
     # A paused client freezes the level, and every check below would then judge a still image: the
     # mirror would look perfect while measuring nothing. Close the pause screen first.
     script("const s=await mc.call('screen.get',{});"
            "if (String(s && s.screen || 'none')==='pause') { await mc.call('screen.close',{}); }"
            "return 'ok';")
+
+    pane = anchor.get("result") if isinstance(anchor, dict) else None
+    if isinstance(pane, str):
+        pane = json.loads(pane)
+    if not isinstance(pane, dict) or pane.get("air"):
+        detail = "no block at %s, %s, %s: build the mirror on the anchor first" % ANCHOR
+        if isinstance(pane, dict) and pane.get("id"):
+            detail += " (found %s)" % pane["id"]
+        check("anchor-present", False, detail)
+        if owns_cost_flag and COST_FLAG.exists():
+            COST_FLAG.unlink()
+        if owns_trace_flag and TRACE_FLAG.exists():
+            TRACE_FLAG.unlink()
+        Path(options.json).write_text(json.dumps(report, indent=2), encoding="utf-8")
+        return 1
+    check("anchor-present", True, "a block stands at %s, %s, %s" % ANCHOR)
 
     # Scene: a gold pillar on the glass axis (the acceptance marker), plus a red/blue pair a block
     # apart so left and right are distinguishable in one shot.
