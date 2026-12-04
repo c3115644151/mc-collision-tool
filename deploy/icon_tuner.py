@@ -434,6 +434,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/" or path == "/index.html":
                 html = (Path(__file__).resolve().parent / "icon_tuner.html").read_text(encoding="utf-8")
                 self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
+            elif path == "/icon_tuner.js":
+                script = (Path(__file__).resolve().parent / "icon_tuner.js").read_text(encoding="utf-8")
+                self._send(200, script.encode("utf-8"), "text/javascript; charset=utf-8")
             elif path == "/api/items":
                 overrides = load_overrides()
                 ids = item_ids()
