@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlparse
 
 from PIL import Image
 
-_DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
+_STATIC = Path(__file__).resolve().parent / "static"
 from engine.icons import panel as panel_sprites
 from engine.icons import studio as icon_studio
 from engine.icons.icon_overrides import load_overrides, save_overrides
@@ -51,10 +51,10 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         try:
             if path == "/" or path == "/index.html":
-                html = (_DEPLOY / "icon_tuner.html").read_text(encoding="utf-8")
+                html = (_STATIC / "icon_tuner.html").read_text(encoding="utf-8")
                 self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
             elif path == "/icon_tuner.js":
-                script = (_DEPLOY / "icon_tuner.js").read_text(encoding="utf-8")
+                script = (_STATIC / "icon_tuner.js").read_text(encoding="utf-8")
                 self._send(200, script.encode("utf-8"), "text/javascript; charset=utf-8")
             elif path == "/api/items":
                 overrides = load_overrides()

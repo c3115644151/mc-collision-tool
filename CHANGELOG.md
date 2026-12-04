@@ -2,6 +2,14 @@
 
 按仓库版本记录；mod 工程侧的改动记在 mod 仓库。
 
+## 未发布 — 工作室页面搬进 engine/studio/static
+
+`collision_tuner.html` / `studio.js` / `icon_tuner.html` / `icon_tuner.js` 从 `deploy/` 移到
+`engine/studio/static/`：服务器除路由与 JSON 外不再拥有别的资产，而 `deploy/` 只剩入口脚本。
+`server.STATIC` / `icon_server._STATIC` 由 `__file__` 推出，page-integrity 门与入口烟测跟着改路径。
+验证：`gate-page-integrity`（页面 200 行/脚本 1200 行下限 + 成对括号 + `node --check`）、
+`gate-engine-entry-smoke` 全绿；两个 `_STATIC.read_text()` 实读 11 KB / 65 KB 页面与脚本。
+
 ## 未发布 — 自举收敛到 3 处，architecture-audit 转硬门
 
 34 个 `deploy/*.py` 入口各自那 4 行 `sys.path.insert` guard（`import sys as _sys` + `_TOOLS_ROOT` + 条件插入）删掉，
