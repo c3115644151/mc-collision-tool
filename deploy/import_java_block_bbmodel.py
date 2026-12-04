@@ -68,7 +68,7 @@ def main() -> None:
                         help="Filename prefix for additional textures; defaults to --texture-name")
     args = parser.parse_args()
     if not args.mod_id:
-        from project_paths import mod_id
+        from engine.project import mod_id
         args.mod_id = mod_id()
 
     data = json.loads(args.source.read_text(encoding="utf-8"))

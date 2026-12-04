@@ -84,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import project_paths  # noqa: E402
+    from engine import project as project_paths  # noqa: E402
 
     shapes_path = args.shapes or project_paths.ROOT / "build" / "index" / "shapes_runtime.json"
     out = args.out or project_paths.ROOT / "build" / "shape_report.json"

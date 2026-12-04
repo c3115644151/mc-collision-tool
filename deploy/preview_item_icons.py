@@ -7,6 +7,14 @@ the game's rasterization pipeline; it is an asset QA report, not a screenshot.
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import argparse
 import json
 import re
@@ -30,7 +38,7 @@ CELL_PAD = 4                            # 格子外的留白，不属于格子�
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
-from project_paths import overrides_root
+from engine.project import overrides_root
 from item_icon_proxy import VANILLA_BLOCK_GUI, collect_model_ids
 from icon_overrides import effective_params, load_overrides
 from item_icon_preview import (clamp_shade_strength, project_gui_translation,

@@ -176,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import project_paths  # noqa: E402  (the only place that knows where the project lives)
+    from engine import project as project_paths  # noqa: E402  (the only place that knows where the project lives)
 
     assets = args.assets or project_paths.assets_root()
     artifacts = args.artifacts or project_paths.ROOT / "build" / "collision"

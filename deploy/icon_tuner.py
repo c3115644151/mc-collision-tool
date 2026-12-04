@@ -13,6 +13,14 @@ preview, not the game's GPU output; use game screenshots for final acceptance.
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import argparse
 import base64
 import io
@@ -29,7 +37,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
-from project_paths import assets_root, mod_id as detect_mod_id
+from engine.project import assets_root, mod_id as detect_mod_id
 from item_ids import official_items, tab_sections
 from icon_overrides import (FIELDS, apply_screen_offset, yaw_gui_rotation,
                              effective_params, load_overrides, save_overrides)

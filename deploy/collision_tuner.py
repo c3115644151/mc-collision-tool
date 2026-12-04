@@ -23,6 +23,14 @@ the step where a person decides the block class has changed.
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import argparse
 import io
 import functools
@@ -44,7 +52,7 @@ ARTIFACTS = ROOT / "build" / "collision"
 INDEX = ROOT / "build" / "index" / "blocks.json"
 
 sys.path.insert(0, str(DEPLOY))
-from project_paths import collision_overrides, model_sources  # noqa: E402
+from engine.project import collision_overrides, model_sources  # noqa: E402
 
 SOURCES = model_sources()
 OVERRIDES = collision_overrides()
@@ -56,7 +64,7 @@ from PIL import Image, ImageDraw  # noqa: E402
 
 import base64  # noqa: E402
 
-import project_paths  # noqa: E402
+from engine import project as project_paths  # noqa: E402
 from apply_collision import boxes_are_sane, load_overrides, resolve  # noqa: E402
 import re  # noqa: E402
 

@@ -17,6 +17,14 @@ transparent (the client's alpha test would punch the whole face away).
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import base64
 import io
 import json
@@ -25,8 +33,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from project_paths import model_sources
-from project_paths import ROOT, assets_root
+from engine.project import model_sources
+from engine.project import ROOT, assets_root
 
 MODEL_SPACE = 16.0
 

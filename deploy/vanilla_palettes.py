@@ -13,6 +13,14 @@ Usage:
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import argparse
 import hashlib
 import io
@@ -20,7 +28,7 @@ import json
 import zipfile
 from pathlib import Path
 
-import project_paths
+from engine import project as project_paths
 
 from PIL import Image
 

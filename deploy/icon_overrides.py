@@ -58,7 +58,7 @@ def overrides_path(base: Path | None = None) -> Path:
     it fails here instead of returning an empty table.
     """
     if base is None:
-        from project_paths import overrides_root
+        from engine.project import overrides_root
         base = overrides_root()
     base = Path(base)
     if (base / "gradle.properties").is_file() or (base / "src" / "main").is_dir():

@@ -2,11 +2,19 @@
 """Restore vanilla block shading unless a model has an explicit masking exception."""
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import argparse
 import json
 from pathlib import Path
 
-from project_paths import ROOT, artwork_root, block_models
+from engine.project import ROOT, artwork_root, block_models
 
 MODEL_ROOT = block_models()
 REPORT = ROOT / "build/model_lighting_audit.json"

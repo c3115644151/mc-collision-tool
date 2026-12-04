@@ -26,13 +26,21 @@ Every rule here is a failure that actually shipped and had to be diagnosed from 
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import argparse
 import json
 from pathlib import Path
 
 from PIL import Image
 
-from project_paths import ROOT, assets_root, mod_id
+from engine.project import ROOT, assets_root, mod_id
 
 ASSETS = assets_root()
 BLOCK_MODELS = ASSETS / "models/block"
