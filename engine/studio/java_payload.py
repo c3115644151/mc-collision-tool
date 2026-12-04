@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 
 from engine import project as project_paths
+from engine.studio.index import shipped_shapes
+from engine.studio.payload import index_blocks
 
 
 def java_payload(name: str) -> dict:

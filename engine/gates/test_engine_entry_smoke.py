@@ -15,7 +15,7 @@ from pathlib import Path
 
 from engine import mesh  # noqa: E402
 from engine.icons import gui_measure, item_icon_proxy  # noqa: E402
-from engine.studio import artifacts, cells, index, pieces  # noqa: E402
+from engine.studio import artifacts, cells, index, java_payload, pieces  # noqa: E402
 
 
 class MeshEntriesTest(unittest.TestCase):
@@ -51,6 +51,10 @@ class StudioEntriesTest(unittest.TestCase):
 
     def test_shipped_shapes_is_a_mapping(self):
         self.assertIsInstance(index.shipped_shapes(), dict)
+
+    def test_java_payload_answers_a_block_that_does_not_exist(self):
+        answered = java_payload.java_payload("example:block/absent")
+        self.assertEqual(answered.get("lines"), [])
 
 
 class IconEntriesTest(unittest.TestCase):
