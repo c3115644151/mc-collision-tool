@@ -57,6 +57,20 @@ from urllib.parse import parse_qs, quote, urlparse
 TOOLS = Path(__file__).resolve().parents[1]
 ROOT = TOOLS.parent
 DEPLOY = Path(__file__).resolve().parent
+_STUDIO_JS = DEPLOY / "studio.js"
+
+
+def studio_script(skip: set[str]) -> bytes:
+    """The page's script as served, with the named parts switched off for bisecting."""
+    text = _STUDIO_JS.read_text(encoding="utf-8")
+    if "gl" in skip:
+        text = re.sub(r'gl = \$\(\"gl\"\)\.getContext\([^;]*;',
+                      "gl = null;   /* bisect: WebGL 关掉 */", text)
+    if "select" in skip:
+        text = text.replace("if (first) await select(first.name);", "/* bisect: 不选默认方块 */")
+    if "mesh" in skip:
+        text = text.replace("    buildGeometry();", "    /* bisect: 不上传几何 */")
+    return text.encode("utf-8")
 
 
 sys.path.insert(0, str(DEPLOY))
@@ -403,23 +417,20 @@ class Handler(BaseHTTPRequestHandler):
                     "<div id='t' style='margin-top:10px;font-size:16px'>脚本…</div></div>"
                     "<script>document.getElementById('t').textContent='脚本也跑了 · '+innerWidth+'x'+innerHeight+' dpr '+devicePixelRatio;</script>"
                 ).encode("utf-8"), "text/html; charset=utf-8")
+            elif parsed.path == "/studio.js":
+                skip = {part for part in (qs.get("bisect") or [""])[0].split(",") if part}
+                self._send(200, studio_script(skip), "text/javascript; charset=utf-8")
             elif parsed.path.startswith("/v/"):
-                # 排查用：同一份文档，按名字关掉一段。用于把"整页黑"缩到某一步。
-                skip = {part for part in parsed.path[3:].split(",") if part}
+                # 排查用：同一份页面，按名字关掉一段。用于把"整页黑"缩到某一步。
+                skip = sorted(part for part in parsed.path[3:].split(",") if part)
                 html = (DEPLOY / "collision_tuner.html").read_text(encoding="utf-8")
-                if "gl" in skip:
-                    html = re.sub(r"gl = \$\(\"gl\"\)\.getContext\([^;]*;",
-                                  "gl = null;   /* bisect: WebGL 关掉 */", html)
-                if "select" in skip:
-                    html = html.replace("if (first) await select(first.name);", "/* bisect: 不选默认方块 */")
-                if "mesh" in skip:
-                    html = html.replace("    buildGeometry();", "    /* bisect: 不上传几何 */")
+                html = html.replace('/studio.js"', '/studio.js?bisect=' + "%2C".join(skip) + '"')
                 self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
             elif parsed.path in ("/", "/index.html", "/raw"):
                 html = (DEPLOY / "collision_tuner.html").read_text(encoding="utf-8")
                 if parsed.path == "/raw":
                     # 排查用：同一份文档去掉脚本。能画出来就是脚本/画布的问题，画不出来就是样式或结构。
-                    html = re.sub(r"<script[\s\S]*?</script>", "", html)
+                    html = html.replace('<script src="/studio.js"></script>', "")
                 self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
             elif parsed.path == "/api/blocks":
                 self._json(blocks_payload())
