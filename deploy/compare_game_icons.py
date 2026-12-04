@@ -24,6 +24,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from icon_crop import SLOT_BACKGROUND, slot_grid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
