@@ -18,6 +18,8 @@ import hashlib
 import io
 import json
 import zipfile
+
+from engine.project import ROOT
 from pathlib import Path
 
 from engine import project as project_paths

@@ -1,7 +1,12 @@
 """旋转 cube 的分段阶梯与 box 去重/合并。"""
 from __future__ import annotations
 
+import math
+
+import numpy as np
+
 from engine.collision.parse_model import cube_aabb, inverse_rotate_point
+from engine.collision.voxel import VoxelGrid, compress_voxels
 
 
 def _is_gradient(cube, res=8):

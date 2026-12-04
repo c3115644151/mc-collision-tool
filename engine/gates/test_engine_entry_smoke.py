@@ -14,6 +14,8 @@ from pathlib import Path
 
 
 from engine import mesh  # noqa: E402
+from engine.collision import boxes, solve  # noqa: E402
+from engine.collision.metrics import measure_collision  # noqa: E402
 from engine.icons import gui_measure, item_icon_proxy  # noqa: E402
 from engine.icons import panel as icon_panel  # noqa: E402
 from engine.studio import artifacts, cells, icon_server, index, java_payload, jobs, pieces, server  # noqa: E402
@@ -112,6 +114,38 @@ class ProxyEntriesTest(unittest.TestCase):
     def test_unwrap_leaves_a_plain_model_alone(self):
         plain = {"type": "minecraft:model", "model": "example:world"}
         self.assertEqual(item_icon_proxy.unwrap_generated_gui_select(plain, "example"), plain)
+
+
+class CollisionEntriesTest(unittest.TestCase):
+    """The collision layer's real entries, after the generate/run split moved names between modules."""
+
+    @staticmethod
+    def _cube(rotation=None):
+        return {"from": [0, 0, 0], "to": [8, 8, 8], "rotation": rotation,
+                "faces": {face: {"texture": "#solid", "uv": [0, 0, 1, 1]}
+                          for face in ("north", "south", "east", "west", "up", "down")}}
+
+    def test_compress_adaptive_answers_a_tilted_cube(self):
+        tilted = self._cube({"origin": [0, 0, 0], "angles": [0, 0, 30], "raw": {"angle": 30}})
+        main, rotated = boxes.compress_adaptive([tilted], res=8, seg_count=2)
+        self.assertTrue(main or rotated)
+        self.assertTrue(all(len(box) == 6 for box in main + rotated))
+
+    def test_measure_collision_of_a_box_covering_its_cube_is_full(self):
+        metrics = measure_collision([self._cube()], [(0, 0, 0, 8, 8, 8)], 8)
+        self.assertEqual(metrics["miss_voxels"], 0)
+        self.assertEqual(metrics["air_voxels"], 0)
+        self.assertEqual(metrics["coverage_percent"], 100.0)
+
+    def test_solve_command_runs_the_solver_as_a_module(self):
+        command = solve.solve_command(Path("model.bbmodel"), Path("out.json"), 8, "fast")
+        self.assertIn("-m", command)
+        self.assertIn("engine.collision.run", command)
+        self.assertIn("--allow-exposure", command)
+
+    def test_studio_solve_flags_are_the_solver_flags(self):
+        self.assertEqual(jobs.SOLVE_MODES["fast"][1], solve.MODES["fast"])
+        self.assertEqual(jobs.SOLVE_MODES["exact"][1], solve.MODES["exact"])
 
 
 if __name__ == "__main__":

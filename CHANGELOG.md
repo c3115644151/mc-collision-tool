@@ -2,6 +2,34 @@
 
 按仓库版本记录；mod 工程侧的改动记在 mod 仓库。
 
+## 未发布 — 分层 P3-run：run.py 拆出 metrics，求解器按模块调用
+
+`engine/collision/run.py` 429 → 326 行，oversized (>400) 归零：
+
+- 新增 `engine/collision/metrics.py`：`_solid_cube` / `_shared_grids` / `_limit_to_cell` / `measure_collision`
+  原样搬入（正文与原 109–212 行逐字节相同），`run.py` 从 metrics 取 `measure_collision`。
+- 求解器不再 chdir 到一条不存在的 `tools/collision/`：`solve.solve_command()` 出
+  `python -m engine.collision.run`，`solve.solver_env()` 补 PYTHONPATH，批处理与工作室任务共用同一张
+  `MODES` 表（此前两处各写一份 flag 列表，studio 侧还引用着不存在的目录）。
+- 真实入口实测：`mcmodel run collision-solve-all --only <stem>` 0.4 s / 2 格 / 2 盒；
+  工作室 `jobs.start_solve` 走 Popen 跑完 code 0 并写出 `build/collision/<stem>.json`。
+
+**修复：分层搬迁后留在函数体里的 8 个未定义名**（compileall 与 import 门都绿，调用才炸）：
+
+| 位置 | 症状 |
+|---|---|
+| `collision/boxes.py` | `compress_adaptive` 里 `VoxelGrid` / `compress_voxels` / `math` / `np` 全未导入 → 任何模型部署碰撞即 NameError |
+| `collision/solve.py` | `COLLISION = TOOLS / "collision"` 指向已不存在的目录 |
+| `studio/jobs.py` | `uuid` / `solvable_model` / `TOOLS` 未导入，`solve_command` 自带一份 flag 列表 |
+| `icons/sheet.py`、`model/vanilla_palettes.py` | `ROOT` 未导入 |
+| `icons/proxy_fit.py`、`studio/icon_server.py` | `Any` 未导入 |
+| `icons/proxy_select.py` | `json` / `Path` 未导入 |
+| `icons/normalizer.py` | 入口 guard 调 `main()` 却只在 `normalize_run` 里有 → 改为 guard 内惰性导入 |
+| `collision/face_coverage.py` | `rebuild_voxel_from_faces` 调不存在的 `_face_solid_rect` 且必抛 NotImplementedError —— 无调用方，删除 |
+
+- `gate-engine-entry-smoke` 加 `CollisionEntriesTest` 4 条（斜体 `compress_adaptive` 出六元盒、盒覆盖自身时
+  air/miss 为 0、`solve_command` 走 `-m`、工作室 mode flag 与求解器同一张表），21 → 25 tests。
+
 ## 未发布 — 求解器热循环改为数组（输出逐位不变）
 
 `collision/` 的求解路径从"逐体素 Python 循环"改成数组切片，盒坐标与 metrics 由金标准验证未变：

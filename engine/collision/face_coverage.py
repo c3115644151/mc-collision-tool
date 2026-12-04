@@ -80,31 +80,6 @@ def is_solid_cube(cube, img=None, W=0, H=0, thresh=0.5):
     return len(solid) >= 6
 
 
-def rebuild_voxel_from_faces(cube, img, W, H, res, model_min):
-    """按"相对面对齐"规则重建 cube 实体体素。
-
-    规则 (用户直觉): 对每对相对面(顶/底, 前/后, 左/右), 取两个面实心区在
-    "共同方向轴"上的交集区间 —— 窄面(实心区小)约束宽面(实心区大), 形成收缩柱体。
-
-    返回 set[(vx,vy,vz)] 模型坐标体素 (归一化到 res 网格).
-    """
-    a = cube_aabb(cube)
-    x0, y0, z0, x1, y1, z1 = a
-
-    def rect(face):
-        r = _face_solid_rect(cube, face, img, W, H)
-        return r  # (umin,vmin,umax,vmax) or None
-
-    # 提取每对相对面实心区间. 需要把面uv的2D实心区映射到体素的(轴范围).
-    # 这里用"该面色块在该方向轴的跨度" — 但轴映射有歧义, 用保守推断:
-    # 体素实心 = 它被每个方向的相对面实心区都覆盖.
-    # 为简化且稳, 这里直接用"3轴都落在相对实心区间内".
-    # 具体: 对axis, 由两个相对面的实心区在"该轴"上的范围取交集.
-    # 由于无可靠轴映射, 我们用启发式: up/down 面的 v 高 → y轴? north/south 的 u宽→x?
-    # 这块依赖轴映射, 暂不自动推断. 由调用方传入 axis_map.
-    raise NotImplementedError("轴映射需显式提供, 见 rebuild: axis_map")
-
-
 def rebuild_voxels_from_texture(cube, img, W, H, grid, ox, oy, oz, w, h, d, res):
     """按"对面相交 + MC标准UV映射"逐体素重建 cube 实体。
 
