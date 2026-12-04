@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PIL import Image
 
-import audit_model_render_semantics as gate
+from engine.model import render_semantics as gate
 
 
 def make_assets(root: Path, shell_alpha: int) -> Path:

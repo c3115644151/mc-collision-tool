@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 from PIL import Image
 
-from import_java_block_bbmodel import main
+from engine.model.importer import main
 
 
 def texture_png() -> bytes:

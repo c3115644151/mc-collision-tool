@@ -1,6 +1,6 @@
 import unittest
 
-from split_model_cells import split_element
+from engine.model.cells import split_element
 
 
 class SplitModelCellsTests(unittest.TestCase):

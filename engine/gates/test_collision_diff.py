@@ -14,14 +14,14 @@ from pathlib import Path
 from unittest import mock
 
 
-import collision_diff  # noqa: E402
+from engine.collision import diff as collision_diff
 
 
 class CollisionDiffTest(unittest.TestCase):
     def test_no_game_reading_means_no_row(self):
         with mock.patch.object(collision_diff, "load_overrides", lambda: {"probe": {"cells": {"0,0,0": [[0, 0, 0, 16, 2, 16]]}}}), \
              mock.patch.object(collision_diff, "arm", lambda name: [name], create=True):
-            with mock.patch("collision_tuner.shipped_cells", lambda name, state=None: {"0,0,0": [[0, 0, 0, 16, 8, 16]]}), \
+            with mock.patch.object(collision_diff, "shipped_cells", lambda name, state=None: {"0,0,0": [[0, 0, 0, 16, 8, 16]]}), \
                  mock.patch.object(collision_diff, "game_cells", lambda name, state=None, index=None: {}):
                 self.assertEqual(collision_diff.rows(), [])
 
@@ -38,8 +38,8 @@ class CollisionDiffTest(unittest.TestCase):
                                lambda: {"probe": {"cells": {"0,0,0": [[0, 0, 0, 16, 8, 16]]}}}), \
              mock.patch.object(collision_diff, "game_cells",
                                lambda name, state=None, index=None: {"0,0,0": [[0, 0, 0, 16, 8, 16]]}), \
-             mock.patch("collision_tuner.shipped_cells", lambda name, state=None: {"0,0,0": [[0, 0, 0, 16, 8, 16]]}), \
-             mock.patch("collision_tuner.apply_state",
+             mock.patch.object(collision_diff, "shipped_cells", lambda name, state=None: {"0,0,0": [[0, 0, 0, 16, 8, 16]]}), \
+             mock.patch.object(collision_diff, "apply_state",
                        lambda name, cells, state: (dict(cells), {"cells": {"0,0,0": [[0, 0, 0, 16, 8, 16]]}})):
             self.assertEqual(collision_diff.rows(), [])
 
@@ -49,8 +49,8 @@ class CollisionDiffTest(unittest.TestCase):
         with mock.patch.object(collision_diff, "artifact_names", lambda: ["probe"]), \
              mock.patch.object(collision_diff, "load_overrides", lambda: {"probe": {"cells": over}}), \
              mock.patch.object(collision_diff, "game_cells", lambda name, state=None, index=None: dict(base)), \
-             mock.patch("collision_tuner.shipped_cells", lambda name, state=None: dict(base)), \
-             mock.patch("collision_tuner.apply_state", lambda name, cells, state: (dict(over), {"cells": over})), \
+             mock.patch.object(collision_diff, "shipped_cells", lambda name, state=None: dict(base)), \
+             mock.patch.object(collision_diff, "apply_state", lambda name, cells, state: (dict(over), {"cells": over})), \
              mock.patch.object(collision_diff, "java_payload",
                                lambda name: {"file": "src/main/java/x/ProbeBlock.java",
                                              "lines": [{"line": 12, "name": "SHAPE"}]}):

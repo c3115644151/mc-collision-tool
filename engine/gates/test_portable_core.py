@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2]
-DEPLOY = Path(__file__).resolve().parent
+DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 
 from mcmodel.registry import engine_commands  # noqa: E402
 

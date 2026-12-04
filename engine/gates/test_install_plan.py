@@ -16,8 +16,9 @@ import unittest
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2]
+DEFAULTS = {"norm-icons": ["--apply"]}
 
-from install_piece import SpecError, load_spec, plan  # noqa: E402
+from engine.model.install import SpecError, load_spec, plan
 
 ROOT = TOOLS.parent
 
@@ -39,21 +40,21 @@ def spec_file(payload: dict) -> Path:
 class InstallPlanTests(unittest.TestCase):
     def test_order_puts_normalisers_after_the_importer(self):
         spec = load_spec(spec_file({"source": "s.bbmodel", "block_id": "probe"}))
-        names = [name for name, _ in plan(spec, ROOT)]
+        names = [name for name, _ in plan(spec, ROOT, DEFAULTS)]
         self.assertEqual(names[:4], ["uv-audit", "import-bbmodel", "norm-light", "norm-particles"])
         self.assertLess(names.index("norm-particles"), names.index("gate-light"))
         self.assertEqual(names[-1], "gate-portable")
 
     def test_icon_steps_only_exist_when_the_spec_asks_for_an_icon(self):
-        without = [name for name, _ in plan(load_spec(spec_file({"source": "s.bbmodel", "block_id": "p"})), ROOT)]
-        with_icon = [name for name, _ in plan(load_spec(spec_file({"source": "s.bbmodel", "block_id": "p", "icon": True})), ROOT)]
+        without = [name for name, _ in plan(load_spec(spec_file({"source": "s.bbmodel", "block_id": "p"})), ROOT, DEFAULTS)]
+        with_icon = [name for name, _ in plan(load_spec(spec_file({"source": "s.bbmodel", "block_id": "p", "icon": True})), ROOT, DEFAULTS)]
         self.assertNotIn("norm-icons", without)
         self.assertIn("norm-icons", with_icon)
         self.assertEqual(len(with_icon) - len(without), 2)  # norm-icons + its gate
 
     def test_plan_writes_into_the_detected_project(self):
         spec = load_spec(spec_file({"source": "s.bbmodel", "block_id": "probe"}))
-        _, arguments = plan(spec, ROOT)[1]
+        _, arguments = plan(spec, ROOT, DEFAULTS)[1]
         joined = " ".join(arguments).replace("\\", "/")
         self.assertNotIn("<mod_id>", joined)
         self.assertIn("src/main/resources/assets/", joined)

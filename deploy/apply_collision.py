@@ -45,7 +45,7 @@ sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "collision"))
 
 from engine.collision.generate import to_java
-from engine.collision.apply import (load_overrides, boxes_are_sane, state_entry, resolve, game_cells, diff_game)  # noqa: E402
+from engine.collision.apply import (load_overrides, boxes_are_sane, state_entry, resolve, game_cells, diff_game, variant_states)
 from engine.project import collision_overrides  # noqa: E402
 
 # The overrides are the project's own judgement about its content, so they live with the project's
@@ -65,12 +65,6 @@ OVERRIDES = collision_overrides()
 
 
 
-
-
-def variant_states(overrides: dict, block_id: str) -> list[str]:
-    """States this block has tuned boxes for, in file order."""
-    entry = overrides.get(block_id) or {}
-    return list((entry.get("variants") or {}).keys())
 
 
 def main() -> int:

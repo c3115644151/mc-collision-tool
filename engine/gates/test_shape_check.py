@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 
-import shape_check  # noqa: E402
+from engine.collision import shape_check
 
 
 class OutsideTest(unittest.TestCase):

@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 
-import quad_parity
+from engine.mesh import parity as quad_parity
 
 
 class ReferenceTest(unittest.TestCase):

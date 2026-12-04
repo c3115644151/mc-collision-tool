@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 
-import model_spec  # noqa: E402
+from engine.model import spec as model_spec
 
 
 class SpecTest(unittest.TestCase):

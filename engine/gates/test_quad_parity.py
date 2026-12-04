@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 
-import quad_parity as qp
+from engine.mesh import parity as qp
 
 
 def quad(pos, texel, sprite="example:block/fixture", mirror=False):

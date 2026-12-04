@@ -13,7 +13,7 @@ import sys
 import unittest
 from pathlib import Path
 
-DEPLOY = Path(__file__).resolve().parent
+DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 PAGE = DEPLOY / "collision_tuner.html"
 
 

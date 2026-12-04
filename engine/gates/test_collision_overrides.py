@@ -17,7 +17,8 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2]
 
-import apply_collision  # noqa: E402
+from engine.collision import apply as apply_collision
+from engine.collision.generate import to_java
 
 ARTIFACT = {"model": "probe", "res": 16, "cells": {"0,0,0": [[4, 0, 4, 12, 16, 12]]}}
 
@@ -55,7 +56,7 @@ class CollisionOverrideTests(unittest.TestCase):
     def test_java_of_an_overridden_cell_follows_the_override(self):
         overrides = {"probe": {"cells": {"0,0,0": [[4, 0, 4, 12, 8, 12]]}}}
         cells, _ = apply_collision.resolve(ARTIFACT, "probe", overrides)
-        java = apply_collision.to_java(cells["0,0,0"])
+        java = to_java(cells["0,0,0"])
         self.assertIn("0.5000", java)
         self.assertIn("0.2500, 0.0000, 0.2500, 0.7500, 0.5000, 0.7500", java)
 
