@@ -22,16 +22,6 @@ Nothing here writes Java: the Java pane is an output of the resolved cells, and 
 the step where a person decides the block class has changed.
 """
 from __future__ import annotations
-from engine.studio import artifacts, paths
-from engine.studio.cache import cached, invalidate_cache
-from engine.studio.java_payload import java_payload
-from engine.studio.payload import (atlas_png_for, block_payload, blocks_payload, index_blocks, mesh_payload, reset_cell, save_cell, thumb_png)
-from engine.studio.views import (VIEWS, VIEW_ORDER, VIEW_PX, _CUBES, cubes_for, global_boxes,
-                                  parsed_cell, view_bounds, view_png, views_payload)
-from engine.studio.artifacts import artifact_names, artifact_path, load_artifact, artifact_path, load_artifact
-from engine.studio.pieces import (state_entry, apply_state, _labelled_variants, default_state, resolve_state, _quirks, variant_label, label_groups, _lanes_label, _shape_table_variants, shape_variants_for, block_spec, blockstate_stamp, _non_numeric_props, shipped_cells, piece_cells, piece_overlay, piece_game_cells, unsynced_cells, _placement_item, _row_for)
-from engine.studio.cells import (without_cell_props, drawn_cells, cell_offsets, declared_anchor, _anchor_candidate, anchor_triple, cell_offset_of, _cell_key, facing_cell, _variant_rotation, bbox_for, model_bbox, property_ranges, grid_offset, model_span, _cells_from_shape_table, _state_string, STACK_LEVELS, CELL_AXES, FACING_OFFSETS, CELL_AXIS, CELL_PROP_NAMES)
-
 import sys as _sys
 from pathlib import Path as _Path
 
@@ -39,6 +29,15 @@ _TOOLS_ROOT = _Path(__file__).resolve().parents[1]
 if str(_TOOLS_ROOT) not in _sys.path:
     _sys.path.insert(0, str(_TOOLS_ROOT))
 
+from engine.studio import artifacts, paths
+from engine.studio.cache import cached, invalidate_cache
+from engine.studio.java_payload import java_payload
+from engine.studio.payload import (atlas_png_for, block_payload, blocks_payload, index_blocks, mesh_payload, reset_cell, save_cell, thumb_png)
+from engine.studio.views import (VIEWS, VIEW_ORDER, VIEW_PX, _CUBES, cubes_for, global_boxes,
+                                  parsed_cell, view_bounds, view_png, views_payload)
+from engine.studio.artifacts import artifact_names, artifact_path, load_artifact
+from engine.studio.pieces import (state_entry, apply_state, _labelled_variants, default_state, resolve_state, _quirks, variant_label, label_groups, _lanes_label, _shape_table_variants, shape_variants_for, block_spec, blockstate_stamp, _non_numeric_props, shipped_cells, piece_cells, piece_overlay, piece_game_cells, unsynced_cells, _placement_item, _row_for)
+from engine.studio.cells import (without_cell_props, drawn_cells, cell_offsets, declared_anchor, _anchor_candidate, anchor_triple, cell_offset_of, _cell_key, facing_cell, _variant_rotation, bbox_for, model_bbox, property_ranges, grid_offset, model_span, _cells_from_shape_table, _state_string, STACK_LEVELS, CELL_AXES, FACING_OFFSETS, CELL_AXIS, CELL_PROP_NAMES)
 
 import argparse
 import io
