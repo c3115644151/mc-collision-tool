@@ -18,7 +18,7 @@ from PIL import Image
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
-from config import resolve
+from engine.config import resolve
 
 FACES = ("north", "east", "south", "west", "up", "down")
 SIDE_FACES = ("north", "east", "south", "west")

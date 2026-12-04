@@ -36,7 +36,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import resolve
+from engine.config import resolve
 from engine.project import assets_root, mod_id as detect_mod_id
 from item_ids import official_items, tab_sections
 from engine.icons.icon_overrides import (FIELDS, apply_screen_offset, yaw_gui_rotation,

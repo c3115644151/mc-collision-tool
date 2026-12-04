@@ -37,7 +37,7 @@ CELL_PAD = 4                            # 格子外的留白，不属于格子�
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import resolve
+from engine.config import resolve
 from engine.project import overrides_root
 from engine.icons.item_icon_proxy import VANILLA_BLOCK_GUI, collect_model_ids
 from engine.icons.icon_overrides import effective_params, load_overrides

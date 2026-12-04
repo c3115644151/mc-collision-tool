@@ -33,7 +33,7 @@ COMMON = Path(__file__).resolve().parents[1] / "common"
 if str(COMMON) not in sys.path:
     sys.path.insert(0, str(COMMON))
 
-from config import get_artwork_dir, get_mod_id  # noqa: E402  (path bootstrap must run first)
+from engine.config import get_artwork_dir, get_mod_id  # noqa: E402  (path bootstrap must run first)
 
 
 def mod_id(override: str | None = None) -> str:

@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from icon_crop import SLOT_BACKGROUND, slot_grid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
-from config import resolve
+from engine.config import resolve
 from engine.icons.item_icon_proxy import VANILLA_BLOCK_GUI
 from engine.icons.item_icon_preview import (project_gui_translation, render_projected_icon,
                                visible_projected_measurements)

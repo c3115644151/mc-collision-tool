@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import resolve
+from engine.config import resolve
 from engine.project import ROOT as PROJECT_ROOT
 from engine.icons.item_icon_proxy import (
     GUI_FLOOR_Y,

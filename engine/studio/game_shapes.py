@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 from engine import project as project_paths
+from engine.studio.index import normalise_state
 
 TOOLS = Path(__file__).resolve().parent
 from engine.collision import audit_java_shapes  # noqa: E402

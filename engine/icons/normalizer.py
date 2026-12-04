@@ -26,7 +26,7 @@ import time
 from copy import deepcopy
 from pathlib import Path
 
-from config import resolve
+from engine.config import resolve
 from engine.project import overrides_root, resolve_texture
 from engine.icons.icon_overrides import (apply_screen_offset, effective_params, yaw_gui_rotation,
                              load_overrides)
