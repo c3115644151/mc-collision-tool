@@ -15,7 +15,7 @@ from pathlib import Path
 
 from engine import mesh  # noqa: E402
 from engine.icons import gui_measure, item_icon_proxy  # noqa: E402
-from engine.studio import artifacts, cells, index, java_payload, pieces  # noqa: E402
+from engine.studio import artifacts, cells, index, java_payload, jobs, pieces, server  # noqa: E402
 
 
 class MeshEntriesTest(unittest.TestCase):
@@ -55,6 +55,13 @@ class StudioEntriesTest(unittest.TestCase):
     def test_java_payload_answers_a_block_that_does_not_exist(self):
         answered = java_payload.java_payload("example:block/absent")
         self.assertEqual(answered.get("lines"), [])
+
+    def test_jobs_payload_has_a_jobs_list(self):
+        self.assertIsInstance(jobs.jobs_payload().get("jobs"), list)
+
+    def test_studio_script_serves_the_page_without_a_bisect(self):
+        served = server.studio_script(set())
+        self.assertIn(b"function main(", served)
 
 
 class IconEntriesTest(unittest.TestCase):
