@@ -1,68 +1,95 @@
 #!/usr/bin/env python3
-"""Gate: the studio page and its script are both whole.
+"""Gate: both studio pages and their scripts are whole.
 
 The failure this pins: a 48 KB page was rewritten from paged reads, the last ~180 lines (the drag
 handlers and boot) were silently dropped, and the page still served -- it just threw "select is not
-defined" in the browser. A truncated file that still parses is exactly the kind of damage a byte
+defined" in the browser. A truncated file that still parses is exactly the kind of damage a line
 count catches and a screenshot does not.
 
-The script now lives in `studio.js` (the page carries `<script src="/studio.js">`); the two halves
-are checked separately because each can be truncated on its own.
+Each page now carries `<script src="/<page>.js">`, so the page and its script are checked
+separately: either half can be truncated on its own.
 """
 from __future__ import annotations
 
-import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
-PAGE = DEPLOY / "collision_tuner.html"
-SCRIPT = DEPLOY / "studio.js"
+
+PAGES = {
+    "collision_tuner": {
+        "page": DEPLOY / "collision_tuner.html",
+        "script": DEPLOY / "studio.js",
+        "min_page_lines": 200,
+        "min_script_lines": 1200,
+        "markers": ("id=\"gl\"", "id=\"stage\"", "class=\"insp\""),
+        "functions": ("function main(", "function updateHud(", "async function loadUv(",
+                      "function onPointerDown(", "function onPointerMove(", "function addBoxAt("),
+    },
+    "icon_tuner": {
+        "page": DEPLOY / "icon_tuner.html",
+        "script": DEPLOY / "icon_tuner.js",
+        "min_page_lines": 120,
+        "min_script_lines": 300,
+        "markers": ("id=\"grid\"", "id=\"cells\"", "id=\"big\""),
+        "functions": ("function computeFit(", "function visibleItems(", "function thumbUrl(",
+                      "function toast("),
+    },
+}
 
 
-class PageIntegrityTest(unittest.TestCase):
-    def setUp(self):
-        self.text = PAGE.read_text(encoding="utf-8")
-        self.lines = self.text.splitlines()
-        self.script = SCRIPT.read_text(encoding="utf-8")
+def parse_check(text: str, label: str, case: unittest.TestCase) -> None:
+    for left, right in (("{", "}"), ("(", ")"), ("[", "]")):
+        case.assertEqual(text.count(left), text.count(right), f"{label}: unbalanced {left}{right}")
 
-    def test_page_is_closed_and_loads_the_script(self):
-        self.assertTrue(self.text.rstrip().endswith("</html>"), "page does not end with </html>")
-        self.assertEqual(self.text.count('<script src="/studio.js"></script>'), 1,
-                         "the page must load exactly one studio script")
 
-    def test_page_kept_its_structure(self):
-        self.assertGreater(len(self.lines), 200, f"page shrank to {len(self.lines)} lines")
-        for marker in ("id=\"gl\"", "id=\"stage\"", "class=\"insp\""):
-            self.assertIn(marker, self.text, marker + " is missing: the page cannot draw")
+def node_check(text: str, name: str, case: unittest.TestCase) -> None:
+    node = shutil.which("node")
+    if not node:
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / name
+        path.write_text(text, encoding="utf-8")
+        done = subprocess.run([node, "--check", str(path)], capture_output=True, text=True)
+    case.assertEqual(done.returncode, 0, done.stderr[-400:])
 
-    def test_the_boot_path_is_in_the_script(self):
-        for name in ("function main(", "function updateHud(", "async function loadUv(",
-                     "function onPointerDown(", "function onPointerMove(", "function addBoxAt("):
-            self.assertIn(name, self.script, name + " is missing: the page would load and do nothing")
 
-    def test_script_kept_its_size(self):
-        self.assertGreater(len(self.script.splitlines()), 1200,
-                           f"script shrank to {len(self.script.splitlines())} lines")
+class StudioPageTests(unittest.TestCase):
+    def test_pages_load_their_script(self):
+        for name, spec in PAGES.items():
+            with self.subTest(page=name):
+                text = spec["page"].read_text(encoding="utf-8")
+                self.assertTrue(text.rstrip().endswith("</html>"), f"{name}: page does not end with </html>")
+                tag = f'<script src="/{spec["script"].name}"></script>'
+                self.assertEqual(text.count(tag), 1, f"{name}: the page must load exactly one script")
 
-    def test_script_parses_as_javascript(self):
-        # 括号配对是便宜的替身：node 不在 CI 的每一步都有，但少一个右括号一定配不上。
-        for left, right in (("{", "}"), ("(", ")"), ("[", "]")):
-            self.assertEqual(self.script.count(left), self.script.count(right), f"unbalanced {left}{right}")
+    def test_pages_kept_their_structure(self):
+        for name, spec in PAGES.items():
+            with self.subTest(page=name):
+                text = spec["page"].read_text(encoding="utf-8")
+                self.assertGreater(len(text.splitlines()), spec["min_page_lines"],
+                                   f"{name}: page shrank to {len(text.splitlines())} lines")
+                for marker in spec["markers"]:
+                    self.assertIn(marker, text, f"{name}: {marker} is missing")
 
-    def test_script_parses_with_node_when_available(self):
-        import shutil
-        import subprocess
-        import tempfile
+    def test_scripts_kept_their_size_and_boot_path(self):
+        for name, spec in PAGES.items():
+            with self.subTest(page=name):
+                script = spec["script"].read_text(encoding="utf-8")
+                self.assertGreater(len(script.splitlines()), spec["min_script_lines"],
+                                   f"{name}: script shrank to {len(script.splitlines())} lines")
+                for function in spec["functions"]:
+                    self.assertIn(function, script, f"{name}: {function} is missing")
 
-        node = shutil.which("node")
-        if not node:
-            self.skipTest("node is not installed here")
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "studio.js"
-            path.write_text(self.script, encoding="utf-8")
-            done = subprocess.run([node, "--check", str(path)], capture_output=True, text=True)
-        self.assertEqual(done.returncode, 0, done.stderr[-400:])
+    def test_scripts_parse(self):
+        for name, spec in PAGES.items():
+            with self.subTest(page=name):
+                script = spec["script"].read_text(encoding="utf-8")
+                parse_check(script, name, self)
+                node_check(script, spec["script"].name, self)
 
 
 if __name__ == "__main__":
