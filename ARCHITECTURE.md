@@ -57,7 +57,7 @@ tools/
 
 ## 当前欠账（P0 基线的残留，逐步归零）
 
-- 自举：126 个模块里还有 39 个用 `sys.path.insert`（P0 41、P1 后 56、P3b 60、P4 39）；门脚本已全部脱离自举，剩下的是 deploy 里还没搬的库。
+- 自举：128 个模块里还有 38 个用 `sys.path.insert`（P0 41、P1 后 56、P3b 60、P4 39）；门脚本已全部脱离自举，剩下的是 deploy 里还没搬的库。
 - `deploy/` 已经没有测试脚本：26 个 `test_*.py` 在 `engine/gates/`，门在 `deploy` 之前被查。
 - 8 个文件 > 400 行（`engine/icons/item_icon_preview.py` 826、`deploy/normalize_item_icons.py` 634、`engine/collision/generate.py` 613、`deploy/collision_tuner.py` 574、`engine/icons/item_icon_proxy.py` 551、`deploy/icon_tuner.py` 526、`engine/studio/pieces.py` 516、`engine/collision/run.py` 429、`deploy/recolor.py` 412）；`block_mesh.py`（1390）已拆进 `engine/mesh/`，`collision_tuner.py` 从 1862 降到 574。
 - 模块级可变缓存 3 处，都在测试夹具里；生产模块的 `_MESHES`/`_THUMBS`/`_PAYLOAD_CACHE` 已随视图层进入 `engine/studio`。
