@@ -23,17 +23,14 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from icon_crop import SLOT_BACKGROUND, slot_grid
+from engine.icons.crop import SLOT_BACKGROUND, slot_grid
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 from engine.config import resolve
 from engine.icons.item_icon_proxy import VANILLA_BLOCK_GUI
 from engine.icons.item_icon_preview import (project_gui_translation, render_projected_icon,
                                visible_projected_measurements)
 from engine.icons.normalizer import load_model_with_parent, resolve_model, resolve_texture
-from preview_item_icons import preview_model_ids
+from engine.icons.preview import preview_model_ids
 
 ROOT = Path(__file__).resolve().parents[2]
 

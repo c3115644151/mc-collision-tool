@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from icon_crop import SLOT_SIZE, slot_grid
+from engine.icons.crop import SLOT_SIZE, slot_grid
 
 ROOT = Path(__file__).resolve().parents[2]
 

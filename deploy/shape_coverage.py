@@ -10,20 +10,22 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from engine import mesh as block_mesh
-import collision_tuner
+from engine.studio.index import shipped_shapes
+from engine.studio.payload import index_blocks
+from engine.studio.pieces import shipped_cells
 
 
 def main() -> int:
-    names = sorted(collision_tuner.index_blocks())
+    names = sorted(index_blocks())
     total = answered = dynamic = 0
     holes = {}
     for name in names:
-        shape = collision_tuner.shipped_shapes().get(name) or {}
+        shape = shipped_shapes().get(name) or {}
         for state in block_mesh.variant_states(name):
             if "=" not in state:
                 continue
             total += 1
-            cells = collision_tuner.shipped_cells(name, state)
+            cells = shipped_cells(name, state)
             if cells is None:
                 holes[name] = holes.get(name, 0) + 1
             else:

@@ -6,7 +6,7 @@ The engine half (item list, override table, preview, regeneration) lives in
 engine/icons/studio.py; the HTTP surface in engine/studio/icon_server.py. This is
 the process that starts them.
 
-    .venv\Scripts\python.exe tools/deploy/icon_tuner.py [--port 8765]
+    python tools/deploy/icon_tuner.py [--port 8765]
 """
 from __future__ import annotations
 
