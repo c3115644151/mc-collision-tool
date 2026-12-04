@@ -91,7 +91,7 @@ def apply_rotation(p, rot, element_origin=None):
 
 
 def corners(model):
-    from item_icon_preview import apply_root_transform
+    from engine.icons.item_icon_preview import apply_root_transform
 
     # NeoForge 模型根的 transform 烘焙进几何，必须在取样包围盒时一起算，
     # 否则 fit 会把 [0,1,0]（整整一格）的位移当成 0，图标在游戏里被顶出格子。

@@ -13,8 +13,8 @@ from typing import Callable
 
 from PIL import Image, ImageChops, ImageDraw
 
-from gui_measure import apply_rotation, project_iso
-from item_icon_proxy import rotate_for_display, rotate_relative_to_vanilla_gui
+from engine.icons.gui_measure import apply_rotation, project_iso
+from engine.icons.item_icon_proxy import rotate_for_display, rotate_relative_to_vanilla_gui
 
 
 FACE_VERTICES = {

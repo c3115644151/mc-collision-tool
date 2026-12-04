@@ -1,6 +1,10 @@
+import sys
 import unittest
+from pathlib import Path
 
-from gui_measure import measure
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from engine.icons.gui_measure import measure
 
 
 class GuiMeasureTranslationTests(unittest.TestCase):

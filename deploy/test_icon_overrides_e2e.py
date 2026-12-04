@@ -12,9 +12,9 @@ import unittest
 from pathlib import Path
 
 from engine import project as project_paths
-from icon_overrides import effective_params, load_overrides, save_overrides
+from engine.icons.icon_overrides import effective_params, load_overrides, save_overrides
 from engine.project import overrides_root
-from item_icon_proxy import VANILLA_BLOCK_GUI
+from engine.icons.item_icon_proxy import VANILLA_BLOCK_GUI
 
 
 class IconOverrideE2ETests(unittest.TestCase):

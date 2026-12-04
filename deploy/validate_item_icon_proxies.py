@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
 from engine.project import ROOT as PROJECT_ROOT
-from item_icon_proxy import (
+from engine.icons.item_icon_proxy import (
     GUI_FLOOR_Y,
     GUI_ICON_TARGET_PX,
     ITEM_ICON_MANIFEST,
@@ -30,7 +30,7 @@ from item_icon_proxy import (
     geometry_bounds,
 )
 from normalize_item_icons import load_model_with_parent, resolve_model, resolve_texture
-from item_icon_preview import project_gui_translation, visible_projected_measurements
+from engine.icons.item_icon_preview import project_gui_translation, visible_projected_measurements
 
 
 _BAKED_REF = re.compile(r"^(?P<mod>[a-z0-9_]+):(?P<path>[\w/.-]+)_gui_s(?P<pct>\d{1,3})$")

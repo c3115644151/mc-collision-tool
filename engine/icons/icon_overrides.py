@@ -203,7 +203,7 @@ def screen_offset_to_geometry(offset_x: float, offset_y: float, gui_scale: float
     item_icon_proxy.translation_for_screen), so it stays exact when an extra yaw
     moves the display rotation off the vanilla 225.
     """
-    from item_icon_proxy import translation_for_screen
+    from engine.icons.item_icon_proxy import translation_for_screen
 
     return translation_for_screen(offset_x / gui_scale, offset_y / gui_scale, gui_rotation)
 
@@ -215,7 +215,7 @@ def apply_screen_offset(model: dict[str, Any], texture_resolver,
     offset. Includes one residual-correction pass for rasterisation rounding.
     Returns None only if the offset model cannot be measured.
     """
-    from item_icon_preview import visible_projected_measurements
+    from engine.icons.item_icon_preview import visible_projected_measurements
 
     if abs(offset_x) < 1e-9 and abs(offset_y) < 1e-9:
         return model
@@ -261,7 +261,7 @@ def apply_screen_offset(model: dict[str, Any], texture_resolver,
     residual_x = (bounds[0] + bounds[2]) * 0.5 - target_cx
     residual_y = (bounds[1] + bounds[3]) * 0.5 - target_cy
     if abs(residual_x) > 1e-4 or abs(residual_y) > 1e-4:
-        from item_icon_proxy import translation_for_screen
+        from engine.icons.item_icon_proxy import translation_for_screen
         rx, ry, rz = translation_for_screen(-residual_x, -residual_y, rotation)
         for element in result.get("elements", []):
             shift(element, rx, ry, rz)
