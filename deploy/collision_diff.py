@@ -13,6 +13,14 @@ Read-only — it reports file:line targets, it never edits Java.
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import argparse
 import json
 import sys
@@ -23,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apply_collision import diff_game, game_cells, load_overrides, state_entry  # noqa: E402
 from block_index import shipped_shapes  # noqa: E402
 from collision_tuner import artifact_names, java_payload, load_artifact  # noqa: E402
-from project_paths import ROOT  # noqa: E402
+from engine.project import ROOT  # noqa: E402
 
 
 def rows(json_out: Path | None = None) -> list[dict]:

@@ -12,12 +12,20 @@ rather than a constant is flagged dynamic so the studio can say so instead of pr
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import json
 import re
 import sys
 from pathlib import Path
 
-import project_paths
+from engine import project as project_paths
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS.parent / "collision"))

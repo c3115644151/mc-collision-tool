@@ -56,7 +56,7 @@ def load_spec(path: Path) -> dict:
 
 def plan(spec: dict, root: Path) -> list[tuple[str, list[str]]]:
     """The steps, in order, as (command name, arguments) pairs."""
-    from project_paths import mod_id as project_mod_id
+    from engine.project import mod_id as project_mod_id
 
     namespace = spec.get("mod_id") or project_mod_id()
     assets = root / "src/main/resources/assets" / namespace

@@ -13,6 +13,14 @@ not. Wording that belongs to the content lives in artwork/index/*.json.
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import re
 import sys
 from pathlib import Path
@@ -29,7 +37,7 @@ from mcmodel.registry import engine_commands  # noqa: E402
 sys.path.insert(0, str(DEPLOY))
 sys.path.insert(0, str(TOOLS / "common"))
 import json  # noqa: E402
-from project_paths import artwork_root  # noqa: E402
+from engine.project import artwork_root  # noqa: E402
 
 _terms_path = artwork_root() / "index" / "engine_purity_terms.json"
 if not _terms_path.is_file():

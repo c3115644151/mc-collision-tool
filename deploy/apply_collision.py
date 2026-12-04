@@ -25,18 +25,26 @@ box is inside the 0..16 grid with min < max on all three axes, and no cell silen
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import argparse
 import json
 import sys
 from pathlib import Path
 
-from project_paths import ROOT  # noqa: E402  (imported with the rest below, before first use)
+from engine.project import ROOT  # noqa: E402  (imported with the rest below, before first use)
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS / "collision"))
 
 from generate import to_java  # noqa: E402
-from project_paths import collision_overrides  # noqa: E402
+from engine.project import collision_overrides  # noqa: E402
 
 # The overrides are the project's own judgement about its content, so they live with the project's
 # authoring data (artwork/overrides), not inside the toolkit.

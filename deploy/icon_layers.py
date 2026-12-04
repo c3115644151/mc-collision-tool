@@ -8,12 +8,20 @@
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import copy
 import json
 from pathlib import Path
 from typing import Iterable
 
-from project_paths import mod_id
+from engine.project import mod_id
 
 # 规则在 artwork/index/icon_layers.json（项目数据），这里只解释它：
 #   {"block": {"append": ["block/xxx_flame"], "generator": "<name>"}}
@@ -123,7 +131,7 @@ def merge_models(base: dict, layer: dict, prefix: str) -> dict:
 
 def project_root() -> Path:
     """规则住在工程根的 artwork/index 下，不随 asset 根一起搬家。"""
-    from project_paths import ROOT
+    from engine.project import ROOT
     return ROOT
 
 

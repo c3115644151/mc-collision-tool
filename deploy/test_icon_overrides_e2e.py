@@ -1,12 +1,19 @@
 """End-to-end checks that icon overrides flow through the generator unchanged."""
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-import project_paths
+from engine import project as project_paths
 from icon_overrides import effective_params, load_overrides, save_overrides
-from project_paths import overrides_root
+from engine.project import overrides_root
 from item_icon_proxy import VANILLA_BLOCK_GUI
 
 

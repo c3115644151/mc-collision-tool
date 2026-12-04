@@ -12,6 +12,14 @@ or column - the three ways a face ends up invisible or split in game.
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import io
 import contextlib
 import sys
@@ -20,7 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import model_uv_audit
-from project_paths import model_sources
+from engine.project import model_sources
 
 # The authoring sources are the project's, wherever its artwork_dir points; the audit works both
 # inside a mod checkout and in the standalone tool repository.

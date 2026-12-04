@@ -2,6 +2,14 @@
 """Validate generated GUI-only item proxies before starting the client."""
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import json
 import argparse
 import re
@@ -11,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
-from project_paths import ROOT as PROJECT_ROOT
+from engine.project import ROOT as PROJECT_ROOT
 from item_icon_proxy import (
     GUI_FLOOR_Y,
     GUI_ICON_TARGET_PX,

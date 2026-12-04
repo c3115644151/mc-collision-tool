@@ -14,6 +14,14 @@ look crooked, oversized and occasionally invisible.
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import argparse
 import json
 import os
@@ -28,7 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
-from project_paths import overrides_root
+from engine.project import overrides_root
 from icon_overrides import (apply_screen_offset, effective_params, yaw_gui_rotation,
                              load_overrides)
 from gui_shade import bake_proxy_textures, prune_unreferenced

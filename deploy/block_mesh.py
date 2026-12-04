@@ -14,6 +14,14 @@ not one square).
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import io
 import functools
 import json
@@ -23,9 +31,9 @@ from pathlib import Path
 
 from PIL import Image
 
-import project_paths
+from engine import project as project_paths
 from normalize_item_icons import resolve_texture
-from project_paths import ROOT
+from engine.project import ROOT
 
 TILE = 16.0
 MAX_CELL = 512      # one texture may occupy this much of the atlas before it is scaled down
@@ -868,7 +876,7 @@ def _multipart_variants(block_id: str, parts: list) -> list[dict]:
 
 
 def _label_groups(block_id: str, ordered: list, skip: set | None = None) -> list:
-    import project_paths
+    from engine import project as project_paths
     import variant_labels
     table = variant_labels.words(project_paths.ROOT)
     spec = variant_labels.spec_for(project_paths.ROOT, block_id)

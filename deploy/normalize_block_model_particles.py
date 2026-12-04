@@ -2,11 +2,19 @@
 """Give atlas-backed block models a compact particle tile cropped from a real face UV."""
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
+if str(_TOOLS_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_TOOLS_ROOT))
+
+
 import json
 from pathlib import Path
 from PIL import Image
 
-from project_paths import ROOT, block_textures, block_models, mod_id
+from engine.project import ROOT, block_textures, block_models, mod_id
 
 MOD_ID = mod_id()
 MODEL_ROOT = block_models()
