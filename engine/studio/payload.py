@@ -20,8 +20,12 @@ from engine.collision.generate import to_java
 from urllib.parse import quote
 
 from engine import geometry_plugin
+from engine.studio.pieces import _quirks
+import engine.mesh as block_mesh
+import base64
 from engine.mesh.api import atlas_png, atlas_png_for_block, build_block_mesh, build_mesh
 from engine.mesh.states import variant_props, variant_states
+from engine.studio import uv_probe
 from engine.studio.index import shipped_shapes
 _THUMBS: dict[str, bytes | None] = {}
 _MESHES: dict[tuple[str, float], dict] = {}
@@ -333,3 +337,30 @@ def reset_cell(block: str, cell: str | None, state: str | None = None) -> dict:
     write_overrides(overrides)
     invalidate_cache(block)
     return {"removed": True, "block": block, "cell": cell, "state": state}
+
+
+def uv_payload(name: str, threshold: float = 0.2) -> dict:
+    """Where each face of this block's own model samples the texture (uv_probe).
+
+    "This face is white" is a question about the asset until the uv says otherwise; the studio
+    answers it with numbers instead of a screenshot argument.
+    """
+    entry = index_blocks().get(name) or {}
+    models = entry.get("models") or []
+    if not models:
+        artifact = load_artifact(name)
+        models = [artifact.get("model") or ""]
+    for model_id in models:
+        if not model_id:
+            continue
+        try:
+            report = uv_probe.probe(model_id, threshold)
+        except Exception as error:  # a broken model must not take the inspector down
+            return {"name": name, "model": model_id, "error": str(error), "pale": [], "faces": [],
+                    "quirks": _quirks(name)}
+        if report.get("faces"):
+            report["name"] = name
+            report["quirks"] = _quirks(name)
+            return report
+    return {"name": name, "model": models[0] if models else None, "faces": [], "pale": [],
+            "quirks": _quirks(name), "note": "no model with packed textures"}

@@ -10,6 +10,7 @@ from urllib.parse import quote
 from PIL import Image, ImageDraw
 
 from engine.collision.parse_model import load_cubes
+from engine.collision.visualize import aabb
 from engine.studio import paths
 from engine.studio.artifacts import artifact_path
 from engine.studio.cells import anchor_triple, cell_offset_of
