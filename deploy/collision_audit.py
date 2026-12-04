@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import block_mesh  # noqa: E402
+from engine import mesh  # noqa: E402
 import collision_tuner as tuner  # noqa: E402
 
 TOLERANCE = 4.0   # px, 四分之一格；再远就是"红框和模型分家"而不是描边误差

@@ -36,7 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import resolve
-from engine.project import overrides_root
+from engine.project import overrides_root, resolve_texture
 from icon_overrides import (apply_screen_offset, effective_params, yaw_gui_rotation,
                              load_overrides)
 from gui_shade import bake_proxy_textures, prune_unreferenced
@@ -150,33 +150,6 @@ def resolve_model(model_id: str, assets_root: Path, mod_id: str) -> Path | None:
     if namespace != mod_id:
         return None
     return assets_root / "models" / f"{relative}.json"
-
-
-def resolve_texture(root: Path, texture_id: str) -> Path | None:
-    namespace, separator, relative = texture_id.partition(":")
-    if not separator:
-        namespace, relative = "minecraft", texture_id
-    if "/" not in relative:
-        return None
-    texture_type, name = relative.split("/", 1)
-    direct = root / "src/main/resources/assets" / namespace / "textures" / texture_type / f"{name}.png"
-    if direct.is_file():
-        return direct
-    # Vanilla textures are NOT copied into src/main/resources; NeoGradle unpacks
-    # them into build/neoForm/<step>/steps/transformSource/transformed/assets.
-    # Without this fallback a composite GUI layer that references e.g.
-    # minecraft:block/water_still (water in a barrel) has no texture and renders
-    # as a flat grey block in the offline preview.
-    if namespace == "minecraft":
-        transformed_root = root / "build" / "neoForm"
-        if transformed_root.is_dir():
-            for step in sorted(transformed_root.iterdir()):
-                candidate = (step / "steps" / "transformSource" / "transformed"
-                             / "assets" / "minecraft" / "textures"
-                             / texture_type / f"{name}.png")
-                if candidate.is_file():
-                    return candidate
-    return None
 
 
 def load_model_with_parent(path: Path, assets_root: Path, mod_id: str, visited=None) -> dict | None:

@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import block_mesh as bm  # noqa: E402
+from engine import mesh as bm  # noqa: E402
 from PIL import Image  # noqa: E402
 
 PALE = 225  # every channel at least this bright: the "white" people report

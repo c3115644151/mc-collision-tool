@@ -11,7 +11,7 @@ tools/
   engine/         纯库：不认识某个项目，不 import deploy
     kernel.py       Workspace / Command / Report / errors
     project.py     唯一允许读工程数据的模块（mod_id、assets、artwork、java_source、插件装载）
-    mesh/          模型→四边形：elements、uv、atlas、quads、quirks、variants
+    mesh/          模型→四边形：constants/files/atlas/geometry/states/shapes/quirks/api
     icons/         图标：fit（投影拟合）、render、water、selector、proxy
     collision/     碰撞：solve、compress、audit、diff
     studio/        工作室：server、routes、payload、cells、views、store
@@ -57,7 +57,7 @@ tools/
 
 ## 当前欠账（P0 基线，逐步归零）
 
-- 41 个脚本用 `sys.path.insert` 自举；
-- `deploy/` 25 个测试与库同住；
-- 6 个文件 > 400 行（`collision_tuner.py` 1854、`collision_tuner.html` 1730、`block_mesh.py` 1390、`item_icon_preview.py` 826、`icon_tuner.py` 562、`icon_tuner.html` 539）；
-- 模块级可变缓存（如 `_MESHES`）散落在工作室与网格模块。
+- P1b 后：56 个脚本用 `sys.path.insert` 自举（较 P0 的 41 有回升，P4 归零）；
+- `deploy/` 24 个测试与库同住；
+- 8 个文件 > 400 行（`collision_tuner.py` 1862、`item_icon_preview.py` 826、`normalize_item_icons.py` 634、`collision/generate.py` 613、`icon_tuner.py` 570、`item_icon_proxy.py` 551、`collision/run.py` 429、`deploy/recolor.py` 412），`block_mesh.py`（1390 行）已拆进 `engine/mesh/`；
+- 模块级可变缓存（如 `_MESHES`）散落在工作室与网格模块；`engine/mesh/constants.py` 暂时容纳网格解析缓存。

@@ -145,3 +145,30 @@ def palette_shading(override: str | None = None, root: Path | None = None) -> Pa
 def recolor_overrides(override: str | None = None, root: Path | None = None) -> Path:
     return recolor_root(override, root) / "recolor_overrides.json"
 
+
+def resolve_texture(root: Path, texture_id: str) -> Path | None:
+    """The PNG a texture reference names, in the project first and vanilla's unpacked tree second.
+
+    Vanilla textures are NOT copied into src/main/resources; NeoGradle unpacks them into
+    build/neoForm/<step>/steps/transformSource/transformed/assets. Without the fallback a sprite
+    referencing e.g. minecraft:block/water_still renders as a flat grey block in offline previews.
+    """
+    namespace, separator, relative = texture_id.partition(":")
+    if not separator:
+        namespace, relative = "minecraft", texture_id
+    if "/" not in relative:
+        return None
+    texture_type, name = relative.split("/", 1)
+    direct = root / "src/main/resources/assets" / namespace / "textures" / texture_type / f"{name}.png"
+    if direct.is_file():
+        return direct
+    if namespace == "minecraft":
+        transformed_root = root / "build" / "neoForm"
+        if transformed_root.is_dir():
+            for step in sorted(transformed_root.iterdir()):
+                candidate = (step / "steps" / "transformSource" / "transformed"
+                             / "assets" / "minecraft" / "textures"
+                             / texture_type / f"{name}.png")
+                if candidate.is_file():
+                    return candidate
+    return None

@@ -6,7 +6,7 @@ looking at. The hole list is the work list, not a pass/fail.
 """
 import sys
 
-import block_mesh
+from engine import mesh as block_mesh
 import collision_tuner
 
 
