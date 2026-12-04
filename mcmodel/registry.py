@@ -268,8 +268,23 @@ COMMANDS_ENGINE: tuple[Command, ...] = (
 STAGES = ("source", "build", "gate", "observe")
 NORMALIZERS: frozenset[str] = frozenset({"norm-light", "norm-particles", "norm-icons"})
 
+def _project_table_path() -> Path | None:
+    """Where this project keeps its command table.
+
+    The package location wins: a project that has grown a `pipeline/` package keeps its table there,
+    next to the generators the table names. The flat `scripts/pipeline/commands.py` stays readable
+    during the move, so a checkout that has not switched yet keeps working.
+    """
+    root = Path(__file__).resolve().parents[2]
+    for relative in ("pipeline/registry.py", "scripts/pipeline/commands.py"):
+        candidate = root / relative
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def _load_project_table():
-    """<project>/scripts/pipeline/commands.py, when a project checkout is present.
+    """<project>/pipeline/registry.py (or the older scripts/pipeline/commands.py).
 
     Which pieces a mod ships, their defaults and the gates that assert them are data about that
     mod, not a toolkit capability. A standalone toolkit checkout has no such file and still runs
@@ -278,8 +293,8 @@ def _load_project_table():
     import importlib.util
     import sys
 
-    path = Path(__file__).resolve().parents[2] / "scripts" / "pipeline" / "commands.py"
-    if not path.is_file():
+    path = _project_table_path()
+    if path is None:
         return None
     spec = importlib.util.spec_from_file_location("project_commands_table", path)
     if not spec or not spec.loader:
