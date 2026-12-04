@@ -46,7 +46,7 @@ from engine.icons.item_icon_proxy import (VANILLA_BLOCK_GUI, geometry_bounds, gu
                               normalize_to_block, fit_gui_projection)
 from engine.icons.item_icon_preview import (SHADE_GAME, render_projected_icon, shade_profile,
                                visible_projected_measurements)
-from normalize_item_icons import (collect_model_sources, resolve_model,
+from engine.icons.normalizer import (collect_model_sources, resolve_model,
                                    load_model_with_parent, resolve_texture,
                                    collect_model_ids, source_model_id,
                                    resolve_gui_sources, resolve_icon_sources)

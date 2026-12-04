@@ -93,7 +93,7 @@ def main() -> None:
             # 否则流水线里先后顺序一颠倒（图标烘焙在粒子归一化之前），validateItemIconProxies 就
             # 拿新源图去对旧副本，报 "has N pixels that are not 118% of the source" —— 两边内容
             # 都对，只是不是同一版。
-            from gui_shade import write_shaded_png
+            from engine.icons.shade import write_shaded_png
             for sibling in target_file.parent.glob(f"{target_file.stem}{"_gui_s"}*.png"):
                 suffix = sibling.stem.rsplit("_gui_s", 1)[1]
                 if suffix.isdigit():

@@ -29,7 +29,7 @@ from engine.icons.item_icon_proxy import (
     collect_model_ids,
     geometry_bounds,
 )
-from normalize_item_icons import load_model_with_parent, resolve_model, resolve_texture
+from engine.icons.normalizer import load_model_with_parent, resolve_model, resolve_texture
 from engine.icons.item_icon_preview import project_gui_translation, visible_projected_measurements
 
 

@@ -45,7 +45,7 @@ from engine.icons.item_icon_preview import (clamp_shade_strength, project_gui_tr
                                render_projected_icon, shade_profile,
                                visible_projected_measurements)
 from item_ids import official_items
-from normalize_item_icons import load_model_with_parent, resolve_model, resolve_texture
+from engine.icons.normalizer import load_model_with_parent, resolve_model, resolve_texture
 
 
 def preview_model_ids(gui_node: dict) -> list[str]:

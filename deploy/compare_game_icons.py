@@ -32,7 +32,7 @@ from config import resolve
 from engine.icons.item_icon_proxy import VANILLA_BLOCK_GUI
 from engine.icons.item_icon_preview import (project_gui_translation, render_projected_icon,
                                visible_projected_measurements)
-from normalize_item_icons import load_model_with_parent, resolve_model, resolve_texture
+from engine.icons.normalizer import load_model_with_parent, resolve_model, resolve_texture
 from preview_item_icons import preview_model_ids
 
 ROOT = Path(__file__).resolve().parents[2]

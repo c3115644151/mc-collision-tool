@@ -158,7 +158,7 @@ def main() -> int:
 
 
 def resolve_meta():
-    from normalize_item_icons import resolve
+    from engine.icons.normalizer import resolve
     return resolve({"root": str(ROOT)})
 
 
