@@ -20,7 +20,17 @@ import sys
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2]
-DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
+GATES = TOOLS / "engine" / "gates"
+DEPLOY = TOOLS / "deploy"
+
+
+def module_path(name: str) -> Path | None:
+    """Where a script named in the command table actually lives: gates first, then entries."""
+    for base in (GATES, DEPLOY):
+        candidate = base / f"{name}.py"
+        if candidate.is_file():
+            return candidate
+    return None
 
 from mcmodel.registry import engine_commands  # noqa: E402
 
@@ -45,7 +55,7 @@ def local_imports(path: Path) -> set[str]:
     names = set()
     for match in IMPORT.finditer(path.read_text(encoding="utf-8", errors="replace")):
         name = match.group(1) or match.group(2)
-        if (DEPLOY / f"{name}.py").is_file() and name != path.stem:
+        if module_path(name) and name != path.stem:
             names.add(name)
     return names
 
@@ -58,8 +68,8 @@ def closure(roots: set[str]) -> set[str]:
         if name in seen:
             continue
         seen.add(name)
-        path = DEPLOY / f"{name}.py"
-        if path.is_file():
+        path = module_path(name)
+        if path:
             stack.extend(local_imports(path) - seen)
     return seen
 
@@ -71,12 +81,13 @@ problems: list[str] = []
 for name in graph:
     if name.startswith("test_"):
         continue      # 测试拿我们的方块当夹具是允许的；被分发的工具里不许出现
-    path = DEPLOY / f"{name}.py"
+    path = module_path(name)
     text = path.read_text(encoding="utf-8", errors="replace")
     for number, line in enumerate(text.splitlines(), start=1):
         lowered = line.lower()
         if any(literal and literal.lower() in lowered for literal in PROJECT_LITERALS):
-            problems.append(f"deploy/{name}.py:{number}: {line.strip()[:100]}")
+            relative = path.relative_to(TOOLS).as_posix()
+            problems.append(f"{relative}:{number}: {line.strip()[:100]}")
 
 print(f"engine closure: {len(graph)} files from {len(roots)} engine commands")
 if problems:
