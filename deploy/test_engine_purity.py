@@ -25,7 +25,7 @@ TEXT = {".py", ".md", ".mjs", ".html", ".json", ".ps1", ".yml", ".yaml", ".toml"
 SKIP_DIRS = {".git", "node_modules", "build", "__pycache__", ".venv"}
 ROOT_ALLOW = {"deploy", "collision", "common", "mcmodel", "mcpfabric", "mcpmod", "tools",
               "package.json", "package-lock.json", "README.md", "CHANGELOG.md", "LICENSE",
-              ".gitignore", ".gitattributes", ".git", ".github", "build"}
+              ".gitignore", ".gitattributes", ".git", ".github", "build", "ARCHITECTURE.md"}
 
 
 def terms_file() -> Path:
