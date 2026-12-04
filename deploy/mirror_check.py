@@ -250,6 +250,17 @@ return 'ok';
     check("handedness", red_x is not None and blue_x is not None and red_x > blue_x,
           "red at x=%.0f, blue at x=%.0f, glass centre %.0f" % (red_x or -1, blue_x or -1, middle))
 
+    # The player is the one entity a mirror exists to show, and vanilla's first-person level pass never
+    # extracts him. Standing on the glass axis and then stepping aside changes the pane while the world
+    # behind stays identical, which is the difference the player's own reflection makes.
+    aside = shot("player_on_axis")
+    teleport(EYE[0] - 2.5, EYE[2])
+    aside_off = shot("player_off_axis")
+    step = float(np.abs(aside[box[1]:box[3], box[0]:box[2]]
+                        - aside_off[box[1]:box[3], box[0]:box[2]]).mean())
+    check("player-in-glass", step > 2.0,
+          "pane changes by %.2f when the player steps aside (world is static)" % step)
+
     poses = [(1993.5, 23.5), (1997.5, 23.5), (1995.5, 21.5), (1995.5, 24.5),
              (1994.2, 22.5), (1996.8, 24.0), (1993.5, 21.5), (1997.5, 24.5)]
     contents = []
