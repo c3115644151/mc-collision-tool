@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from engine import mesh  # noqa: E402
 from engine.icons import gui_measure, item_icon_proxy  # noqa: E402
-from engine.studio import artifacts, cells, index  # noqa: E402
+from engine.studio import artifacts, cells, index, pieces  # noqa: E402
 
 
 class MeshEntriesTest(unittest.TestCase):
@@ -43,6 +43,9 @@ class StudioEntriesTest(unittest.TestCase):
 
     def test_facing_cell_keeps_an_unrotated_cell(self):
         self.assertEqual(cells.facing_cell({"px": "1", "py": "0", "facing": "east"}), ("0,0,0", [0, 0, 0]))
+
+    def test_blockstate_stamp_answers_a_block_that_does_not_exist(self):
+        self.assertIsInstance(pieces.blockstate_stamp("example:block/absent"), (int, float))
 
     def test_artifact_names_is_a_list(self):
         self.assertIsInstance(artifacts.artifact_names(), list)
