@@ -22,6 +22,8 @@ Nothing here writes Java: the Java pane is an output of the resolved cells, and 
 the step where a person decides the block class has changed.
 """
 from __future__ import annotations
+from engine.studio import artifacts
+from engine.studio.artifacts import artifact_names, artifact_path, load_artifact
 from engine.studio.cells import (without_cell_props, drawn_cells, cell_offsets, declared_anchor, _anchor_candidate, anchor_triple, cell_offset_of, _cell_key, facing_cell, _variant_rotation, bbox_for, model_bbox, property_ranges, grid_offset, model_span, _cells_from_shape_table, _state_string, STACK_LEVELS, CELL_AXES, FACING_OFFSETS, CELL_AXIS, CELL_PROP_NAMES)
 
 import sys as _sys
@@ -49,7 +51,7 @@ from urllib.parse import parse_qs, quote, urlparse
 TOOLS = Path(__file__).resolve().parents[1]
 ROOT = TOOLS.parent
 DEPLOY = Path(__file__).resolve().parent
-ARTIFACTS = ROOT / "build" / "collision"
+
 INDEX = ROOT / "build" / "index" / "blocks.json"
 
 sys.path.insert(0, str(DEPLOY))
@@ -99,21 +101,10 @@ GRID_STEP = 16.0
 _CUBES: dict[str, tuple[float, list]] = {}
 
 
-def artifact_path(name: str) -> Path:
-    return ARTIFACTS / f"{name}.json"
 
 
-def artifact_names() -> list[str]:
-    if not ARTIFACTS.is_dir():
-        return []
-    return sorted(path.stem for path in ARTIFACTS.glob("*.json"))
 
 
-def load_artifact(name: str) -> dict:
-    path = artifact_path(name)
-    if not path.is_file():
-        raise FileNotFoundError(f"{name}: no artifact at {path}")
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def parsed_cell(cell: str) -> tuple[int, int, int]:
@@ -1524,7 +1515,7 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8767)
     parser.add_argument("--host", default="127.0.0.1")
     args = parser.parse_args()
-    print(f"Collision tuner: {len(artifact_names())} artifact(s) in {ARTIFACTS}")
+    print(f"Collision tuner: {len(artifact_names())} artifact(s) in {artifacts.ARTIFACTS}")
     print(f"Overrides: {OVERRIDES}")
     print(f"http://{args.host}:{args.port}")
     try:
