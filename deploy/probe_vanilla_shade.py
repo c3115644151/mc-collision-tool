@@ -25,8 +25,8 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from compare_game_icons import ROOT
-from icon_crop import slot_grid
+from engine.icons.compare import ROOT
+from engine.icons.crop import slot_grid
 from engine.icons.item_icon_preview import render_projected_icon
 from engine.icons.normalizer import load_model_with_parent
 

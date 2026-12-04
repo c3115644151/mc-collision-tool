@@ -18,7 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from engine import mesh  # noqa: E402
-import collision_tuner as tuner  # noqa: E402
+from engine.studio.cells import cell_offset_of, model_span
+from engine.studio.payload import block_payload, index_blocks, mesh_payload
 
 TOLERANCE = 4.0   # px, 四分之一格；再远就是"红框和模型分家"而不是描边误差
 
@@ -53,7 +54,7 @@ def box_cells(cells: dict[str, list], offsets: dict | None = None,
     """Lift every box to world coordinates (or keep it in its own block when local=True)."""
     out: dict[tuple[int, int, int], list[float]] = {}
     for key, boxes in cells.items():
-        off = (0, 0, 0) if local else tuple((offsets or {}).get(key) or tuner.cell_offset_of(key))
+        off = (0, 0, 0) if local else tuple((offsets or {}).get(key) or cell_offset_of(key))
         for b in boxes:
             lo = cell_of((b[0] + off[0], b[1] + off[1], b[2] + off[2]))
             hi = cell_of((max(b[0], b[3] - 1e-6) + off[0], max(b[1], b[4] - 1e-6) + off[1],
@@ -80,14 +81,14 @@ def gap(a: list[float], b: list[float]) -> float:
 
 
 def audit_state(name: str, state: str | None) -> list[dict]:
-    payload = tuner.block_payload(name, state)
+    payload = block_payload(name, state)
     cells = payload.get("cells") or {}
     if not cells:
         return []
     # 一件家具一个模型（模型跨格）时，九个格子都属于这一件，盒子要和整件模型比；
     # 一墙一格的东西（镜子/画/挂牌）每个状态各自一格，模型只覆盖它自己那格，
     # 拿别的格的盒子来比模型只会造出假警报。
-    span = tuner.model_span(name) or (0, 0, 0)
+    span = model_span(name) or (0, 0, 0)
     # 竖向 22 像素高不是跨格，是模型本身高；跨格只看水平两轴。
     multi_cell = max(span[0], span[2]) > 16.0 + 1e-6
     if not multi_cell:
@@ -95,7 +96,7 @@ def audit_state(name: str, state: str | None) -> list[dict]:
         keep = {k: v for k, v in cells.items() if own.get(k) == payload.get("state")}
         if keep:
             cells = keep
-    mesh = tuner.mesh_payload(name, payload.get("state"), assemble=True)
+    mesh = mesh_payload(name, payload.get("state"), assemble=True)
     if mesh.get("entityOnly"):
         # 本体由方块实体渲染器画（镜面、分件等）。blockstate 里只剩占位或静态框，
         # 拿它比盒子会把"渲染器画的格"误报成"模型缺失"。
@@ -140,7 +141,7 @@ def main(argv=None) -> int:
     from engine.studio import index as block_index
 
     internal = block_index.internal_blocks()
-    names = [n for n in sorted(tuner.index_blocks())
+    names = [n for n in sorted(index_blocks())
              if n.split(":")[-1] in (args.only.split(",") if args.only else [n.split(":")[-1]])
              and n not in internal and n.split(":")[-1] not in internal]
     problems: list[dict] = []
@@ -149,7 +150,7 @@ def main(argv=None) -> int:
         states = [None]
         if args.all_states:
             try:
-                entry = tuner.block_payload(name)
+                entry = block_payload(name)
             except Exception as exc:  # noqa: BLE001
                 text = str(exc)
                 problems.append({"block": name, "state": None, "cell": None, "gap": None,
