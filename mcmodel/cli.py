@@ -167,12 +167,14 @@ def run_script(script: str, extra: list[str], verb: tuple[str, ...] = ()) -> int
         command = [interpreter(), str(path)] + extra
     # A project-owned script expects the mod checkout as cwd; an engine script works in the toolkit.
     project_owned = path.parent in PROJECT_SCRIPT_DIRS
-    env = None
-    if not project_owned:
-        # engine scripts import `engine.*` directly: the toolkit root has to be importable
-        # without every gate re-inserting it into sys.path.
-        existing = os.environ.get("PYTHONPATH", "")
-        env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(_TOOLKIT), str(_TOOLKIT / "common")] + ([existing] if existing else [])))
+    # Both layouts get the same treatment: the runner supplies the import roots, so neither an engine
+    # script nor a project script has to insert them itself. A project script additionally needs its
+    # own checkout on the path, because its package (`pipeline.*`) lives at the project root.
+    roots = [str(_TOOLKIT), str(_TOOLKIT / "common")]
+    if project_owned:
+        roots.insert(0, str(PROJECT_ROOT))
+    existing = os.environ.get("PYTHONPATH", "")
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(roots + ([existing] if existing else [])))
     return subprocess.run(command, cwd=PROJECT_ROOT if project_owned else ROOT, env=env).returncode
 
 
