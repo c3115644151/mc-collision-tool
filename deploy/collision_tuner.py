@@ -77,10 +77,10 @@ from PIL import Image, ImageDraw  # noqa: E402
 import base64  # noqa: E402
 
 from engine import project as project_paths  # noqa: E402
-from apply_collision import boxes_are_sane, load_overrides, resolve  # noqa: E402
+from engine.collision.apply import boxes_are_sane, load_overrides, resolve  # noqa: E402
 import re  # noqa: E402
 
-from apply_collision import diff_game, game_cells  # noqa: E402
+from engine.collision.apply import diff_game, game_cells  # noqa: E402
 from engine import mesh as block_mesh
 from engine import geometry_plugin  # noqa: E402
 import uv_probe  # noqa: E402
