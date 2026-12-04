@@ -1,8 +1,10 @@
-"""Report the toolkit structure against tools/ARCHITECTURE.md.
+"""Check the toolkit structure against tools/ARCHITECTURE.md.
 
-Report-only at P0: it prints the debts the contract names (bootstrap imports, oversized files,
-entry scripts that are not thin, module-level mutable state, cross-layer imports, cycles) and
-exits 0. Later phases turn individual rows into hard failures with --fail.
+Each row the contract names has a budget. --fail (the gate form) fails when a row exceeds its
+budget, so the debts that were converged cannot creep back: a new sys.path insert, a new 400-line
+file, a new cycle. The three remaining bootstraps are named in ARCHITECTURE.md: deploy/_entry.py is
+the by-path entry bootstrap, and the two plug-in loaders run inside a project process where the
+toolkit root is not on sys.path yet.
 """
 from __future__ import annotations
 
@@ -13,6 +15,16 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2]
 SKIP = {".git", "node_modules", "build", "__pycache__", ".venv"}
+
+#: Row -> the most the contract still allows. Raising a number here is the deliberate act; a change
+#: that exceeds one fails the gate instead of quietly adding a line to a report nobody reads.
+BUDGET = {
+    "bootstrap": 3,      # deploy/_entry.py + geometry_plugin.py + icons/icon_layers.py
+    "oversized": 0,      # no file over 400 lines
+    "mutable-state": 3,  # three test fixtures; no production module may cache at module level
+    "cross-layer": 0,
+    "cycles": 0,
+}
 
 
 def py_files() -> list[Path]:
@@ -44,6 +56,20 @@ def local_imports(tree: ast.AST) -> set[str]:
         elif isinstance(node, ast.ImportFrom) and node.module:
             names.add(node.module.split(".")[0])
     return names
+
+
+def is_sys_path_insert(node: ast.AST) -> bool:
+    """True only for `sys.path.insert/append(...)`.
+
+    A plain `entries.insert(0, x)` is a list operation, not a bootstrap: matching any call named
+    `insert` counted one of those as a sys.path row.
+    """
+    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+        return False
+    if node.func.attr not in ("insert", "append"):
+        return False
+    owner = node.func.value
+    return isinstance(owner, ast.Attribute) and owner.attr == "path"
 
 
 def module_state(tree: ast.Module) -> list[str]:
@@ -88,9 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     imports = {p: local_imports(t) for p, t in trees.items()}
 
     sys.path_rows = [p for p, t in trees.items()
-                     if "sys" in imports[p] and any(
-                         isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "insert"
-                         for n in ast.walk(t))]
+                     if "sys" in imports[p] and any(is_sys_path_insert(n) for n in ast.walk(t))]
     big = sorted(((lines[p], p) for p in trees if lines[p] > 400 and p.suffix == ".py"), reverse=True)
     state = [(p, module_state(trees[p])) for p in trees if module_state(trees[p])]
     cross = []
@@ -139,8 +163,13 @@ def main(argv: list[str] | None = None) -> int:
     for path in cycles[:5]:
         print("  " + " → ".join(rel(p) for p in path))
 
-    if args.fail and (sys.path_rows or big or state or cross or cycles):
-        return 1
+    counts = {"bootstrap": len(sys.path_rows), "oversized": len(big), "mutable-state": len(state),
+              "cross-layer": len(cross), "cycles": len(cycles)}
+    if args.fail:
+        over = [(row, count, BUDGET[row]) for row, count in counts.items() if count > BUDGET[row]]
+        for row, count, budget in over:
+            print(f"over budget: {row} {count} > {budget}")
+        return 1 if over else 0
     return 0
 
 

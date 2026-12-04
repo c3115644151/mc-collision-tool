@@ -4,10 +4,8 @@ Reads build/index/shapes.json (written by game-shapes from the in-game dump) and
 the studio can show: a hitbox the game reported, a state the dump marked dynamic, or a hole worth
 looking at. The hole list is the work list, not a pass/fail.
 """
-import sys
-from pathlib import Path
+import _entry  # noqa: F401  按路径运行时把工具仓根放进 sys.path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from engine import mesh as block_mesh
 from engine.studio.index import shipped_shapes

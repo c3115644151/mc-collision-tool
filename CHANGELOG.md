@@ -2,6 +2,28 @@
 
 按仓库版本记录；mod 工程侧的改动记在 mod 仓库。
 
+## 未发布 — 自举收敛到 3 处，architecture-audit 转硬门
+
+34 个 `deploy/*.py` 入口各自那 4 行 `sys.path.insert` guard（`import sys as _sys` + `_TOOLS_ROOT` + 条件插入）删掉，
+统一成一行 `import _entry`；新增 `deploy/_entry.py` 作为**按路径运行**时唯一的垫片：
+
+- `python tools/deploy/x.py` 只会把 `deploy/` 放进 sys.path，入口自己 import `engine.*` 必然失败——
+  这就是那 34 份 guard 存在的原因；`python -m mcmodel run x` 用 PYTHONPATH 解决，不需要它。
+- 自举行数 39 → 3：`_entry.py`（入口垫片）+ `engine/geometry_plugin.py`、`engine/icons/icon_layers.py`
+  （在项目进程里加载工程插件，那时工具仓根还不在 `sys.path` 上）。`engine/project.py` 插空目录 `common/`、
+  `engine/icons/mesh_icon.py` 插两个用不到的目录，都是死代码，删掉。
+- `deploy/install_piece.py` 此前**按路径必崩**（import `mcmodel` 却没有 guard），现在也走 `_entry`；
+  37 个入口在清空 PYTHONPATH、cwd=项目根的子进程里逐个 `import`，0 失败。
+- `architecture_audit` 修正一处误判：任何 `x.insert(...)` 都被当成 sys.path 行（`engine/icons/preview.py`
+  的 `entries.insert(0, reference)` 被计入）。现在只认 `sys.path.insert/append`。
+- 同一文件新增 `BUDGET`（bootstrap 3 / oversized 0 / mutable-state 3 / cross-layer 0 / cycles 0），
+  `--fail` 按预算判：**涨一行就失败**；命令表里 `architecture-audit` 由 observe 转 gate（`ci=True`,
+  `default_args=("--fail",)`），名字与总数不变。
+
+验证：`mcmodel gate architecture-audit gate-imports gate-engine-purity gate-portable gate-registry
+gate-engine-entry-smoke` 全绿；`python tools\deploy\block_index.py --out build\tmp\index_probe.json`
+（清空 PYTHONPATH、cwd=项目根）写出 220 blocks / 544 items。
+
 ## 未发布 — 分层 P3-run：run.py 拆出 metrics，求解器按模块调用
 
 `engine/collision/run.py` 429 → 326 行，oversized (>400) 归零：

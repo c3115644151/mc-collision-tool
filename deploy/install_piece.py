@@ -13,6 +13,7 @@ import argparse
 import sys
 from pathlib import Path
 
+import _entry  # noqa: F401  按路径运行时把工具仓根放进 sys.path
 
 from mcmodel.registry import BY_NAME
 from engine.model.install import SpecError, load_spec, plan

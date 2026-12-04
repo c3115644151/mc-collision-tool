@@ -7,8 +7,8 @@ silent guess of some other project's id.
 """
 from __future__ import annotations
 
-import sys
 from pathlib import Path
+
 
 def _project_root() -> Path:
     """The checkout this toolkit is running inside, in either layout.
@@ -29,10 +29,6 @@ ROOT = _project_root()
 # Inside the toolkit's own directory there is no project yet: the parent that has src/main is it.
 if not (ROOT / "src" / "main").is_dir() and (ROOT.parent / "src" / "main").is_dir():
     ROOT = ROOT.parent
-COMMON = Path(__file__).resolve().parents[1] / "common"
-if str(COMMON) not in sys.path:
-    sys.path.insert(0, str(COMMON))
-
 from engine.config import get_artwork_dir, get_mod_id  # noqa: E402  (path bootstrap must run first)
 
 
