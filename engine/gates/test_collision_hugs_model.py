@@ -19,7 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[2] / "deploy"
 DEFECTS = ("detached", "no-model", "error")
 
 

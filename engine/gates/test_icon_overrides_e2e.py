@@ -1,10 +1,4 @@
 """End-to-end checks that icon overrides flow through the generator unchanged."""
-import sys as _sys
-from pathlib import Path as _Path
-
-_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
-if str(_TOOLS_ROOT) not in _sys.path:
-    _sys.path.insert(0, str(_TOOLS_ROOT))
 
 import json
 import tempfile

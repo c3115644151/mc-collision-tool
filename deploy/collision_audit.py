@@ -137,7 +137,7 @@ def main(argv=None) -> int:
                         help="walk every variant row instead of the default state")
     args = parser.parse_args(argv)
 
-    import block_index
+    from engine.studio import index as block_index
 
     internal = block_index.internal_blocks()
     names = [n for n in sorted(tuner.index_blocks())

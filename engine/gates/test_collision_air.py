@@ -14,9 +14,7 @@ import sys
 import unittest
 from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(TOOLS))
-sys.path.insert(0, str(TOOLS / "collision"))
+TOOLS = Path(__file__).resolve().parents[2]
 
 from engine.collision.optimize import calc_air  # noqa: E402
 
@@ -111,7 +109,6 @@ class PlaneThicknessTest(unittest.TestCase):
     """A flat part becomes the thinnest solid box: apply_collision refuses zero thickness."""
 
     def setUp(self):
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "collision"))
         from engine.collision import optimize
         self.optimize = optimize
 

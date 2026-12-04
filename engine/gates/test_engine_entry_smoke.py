@@ -12,7 +12,6 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from engine import mesh  # noqa: E402
 from engine.icons import gui_measure, item_icon_proxy  # noqa: E402

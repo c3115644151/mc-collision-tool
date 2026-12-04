@@ -14,6 +14,8 @@ on:
 jobs:
   static:
     runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
 
@@ -27,16 +29,16 @@ jobs:
           python -m pip install pillow numpy
 
       - name: Byte-compile every script
-        run: python -m compileall -q deploy collision common mcmodel
+        run: python -m compileall -q deploy engine common mcmodel
 
       - name: Command table describes the disk
-        run: python deploy/test_command_registry.py
+        run: python engine/gates/test_command_registry.py
 
       - name: Every import resolves
-        run: python deploy/test_python_imports.py
+        run: python engine/gates/test_python_imports.py
 
       - name: Toolkit source names no project content
-        run: python deploy/test_engine_purity.py
+        run: python engine/gates/test_engine_purity.py
 
       - name: Authoring sources pass the uv audit
         run: python deploy/audit_model_uv_sources.py

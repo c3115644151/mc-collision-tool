@@ -21,9 +21,9 @@ import importlib.util
 import sys
 from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1]
+TOOLS = Path(__file__).resolve().parents[2]
 #: Directories a tool script can import from, directly or through a sys.path insert.
-LIBRARY_DIRS = ("deploy", "collision", "common", "mcmodel")
+LIBRARY_DIRS = ("deploy", "engine", "common", "mcmodel")
 
 
 def script_paths():

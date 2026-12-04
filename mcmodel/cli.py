@@ -33,6 +33,7 @@ def _repo_root() -> Path:
 ROOT = _repo_root()
 _TOOLKIT = (ROOT / "tools") if (ROOT / "tools" / "deploy").is_dir() else ROOT
 DEPLOY = _TOOLKIT / "deploy"
+GATES = _TOOLKIT / "engine" / "gates"
 
 
 def _mod_root(root: Path) -> Path:
@@ -103,7 +104,7 @@ def unpacked_gradle(root: Path, dists: Path | None = None) -> Path | None:
 
 def script_path(script: str) -> Path:
     """Where a command's script lives: the project pipeline, then the toolkit (either layout)."""
-    for base in (PROJECT_PIPELINE, DEPLOY):
+    for base in (PROJECT_PIPELINE, GATES, DEPLOY):
         candidate = base / script
         if candidate.exists():
             return candidate
@@ -153,7 +154,13 @@ def run_script(script: str, extra: list[str], verb: tuple[str, ...] = ()) -> int
         command = [interpreter(), str(path)] + extra
     # A project-owned script expects the mod checkout as cwd; an engine script works in the toolkit.
     project_owned = path.parent == PROJECT_PIPELINE
-    return subprocess.run(command, cwd=PROJECT_ROOT if project_owned else ROOT).returncode
+    env = None
+    if not project_owned:
+        # engine scripts import `engine.*` directly: the toolkit root has to be importable
+        # without every gate re-inserting it into sys.path.
+        existing = os.environ.get("PYTHONPATH", "")
+        env = dict(os.environ, PYTHONPATH=str(_TOOLKIT) + (os.pathsep + existing if existing else ""))
+    return subprocess.run(command, cwd=PROJECT_ROOT if project_owned else ROOT, env=env).returncode
 
 
 def expand(commands: list) -> list:

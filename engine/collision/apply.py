@@ -107,3 +107,9 @@ def diff_game(cells: dict, game: dict, state: str | None = None) -> list[str]:
         problems.append(f"{state or 'default'} cell {cell}: tuned {len(tuned)} box, game "
                         f"{len(shipped)} box — the game collides with a different shape")
     return problems
+
+
+def variant_states(overrides: dict, block_id: str) -> list[str]:
+    """States this block has tuned boxes for, in file order."""
+    entry = overrides.get(block_id) or {}
+    return list((entry.get("variants") or {}).keys())

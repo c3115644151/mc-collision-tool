@@ -11,12 +11,6 @@ part only (a toolkit root holds toolkit files, no stray build or scratch directo
 """
 from __future__ import annotations
 
-import sys as _sys
-from pathlib import Path as _Path
-
-_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
-if str(_TOOLS_ROOT) not in _sys.path:
-    _sys.path.insert(0, str(_TOOLS_ROOT))
 
 
 import json
@@ -25,10 +19,9 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from engine.project import ROOT, artwork_root  # noqa: E402
 
-TOOLKIT = Path(__file__).resolve().parents[1]
+TOOLKIT = Path(__file__).resolve().parents[2]
 TEXT = {".py", ".md", ".mjs", ".html", ".json", ".ps1", ".yml", ".yaml", ".toml", ".txt", ".css"}
 SKIP_DIRS = {".git", "node_modules", "build", "__pycache__", ".venv"}
 ROOT_ALLOW = {"deploy", "engine", "collision", "common", "mcmodel", "mcpfabric", "mcpmod", "tools",

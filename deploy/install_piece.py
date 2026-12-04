@@ -5,77 +5,17 @@ The toolkit already had every step, but each one expected a different set of arg
 person had to remember the order (and that the normalisers must run after the importer). This
 command reads one small spec and runs those steps in that order.
 
-What it deliberately does not do:
-  * it writes no content of its own -- every step is a registry command, so `mcmodel run <name>`
-    stays the way to rerun or debug one of them;
-  * collision shapes and the GUI icon are opt-in keys: their defaults differ per piece, and a
-    silent guess is worse than a missing file the gate can point at;
-  * `--dry-run` prints the plan. Use it first: the plan is the documentation of what "install"
-    means for this piece, and it is the thing to review before a run touches src/.
+The plan itself lives in engine/model/install.py; this is the part that runs it.
 """
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(TOOLS))
 
-from mcmodel.registry import BY_NAME  # noqa: E402
-
-REQUIRED = ("source", "block_id")
-OPTIONAL = ("model_out", "texture_out", "icon", "mod_id", "notes")
-
-
-class SpecError(ValueError):
-    pass
-
-
-def load_spec(path: Path) -> dict:
-    try:
-        spec = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        raise SpecError(f"{path}: spec file does not exist")
-    except json.JSONDecodeError as error:
-        raise SpecError(f"{path}: not valid JSON ({error.msg} at line {error.lineno})")
-    if not isinstance(spec, dict):
-        raise SpecError(f"{path}: a spec is a JSON object")
-
-    missing = [key for key in REQUIRED if not spec.get(key)]
-    if missing:
-        raise SpecError(f"{path}: missing required key(s): {', '.join(missing)}")
-    unknown = sorted(set(spec) - set(REQUIRED) - set(OPTIONAL))
-    if unknown:
-        # An ignored key is a spec the author believes in and the tool does not read.
-        raise SpecError(f"{path}: unknown key(s): {', '.join(unknown)}; "
-                        f"known keys are {', '.join(REQUIRED + OPTIONAL)}")
-    return spec
-
-
-def plan(spec: dict, root: Path) -> list[tuple[str, list[str]]]:
-    """The steps, in order, as (command name, arguments) pairs."""
-    from engine.project import mod_id as project_mod_id
-
-    namespace = spec.get("mod_id") or project_mod_id()
-    assets = root / "src/main/resources/assets" / namespace
-    model_out = Path(spec.get("model_out") or assets / "models/block" / f"{spec['block_id']}.json")
-    texture_out = Path(spec.get("texture_out") or assets / "textures/block" / f"{spec['block_id']}.png")
-
-    steps: list[tuple[str, list[str]]] = [("uv-audit", [])]
-    importer = [spec["source"], "--model-out", str(model_out), "--texture-out", str(texture_out)]
-    if spec.get("mod_id"):
-        importer += ["--mod-id", spec["mod_id"]]
-    steps.append(("import-bbmodel", importer))
-    # After the importer, never before: the normalisers only clean what already exists.
-    steps += [("norm-light", []), ("norm-particles", [])]
-    if spec.get("icon"):
-        steps.append(("norm-icons", list(BY_NAME["norm-icons"].default_args)))
-        steps.append(("gate-icon-proxies", []))
-    steps += [("gate-light", []), ("gate-portable", [])]
-    return steps
-
+from mcmodel.registry import BY_NAME
+from engine.model.install import SpecError, load_spec, plan
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -90,7 +30,7 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 2
 
-    steps = plan(spec, args.root)
+    steps = plan(spec, args.root, {name: list(command.default_args) for name, command in BY_NAME.items()})
     unknown = [name for name, _ in steps if name not in BY_NAME]
     if unknown:
         print(f"install plan names commands the table does not have: {unknown}", file=sys.stderr)

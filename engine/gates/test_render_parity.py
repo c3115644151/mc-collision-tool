@@ -12,9 +12,8 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import quad_parity
+from engine.mesh import parity as quad_parity
 
 
 class ReferenceTest(unittest.TestCase):
