@@ -86,5 +86,33 @@ class IconEntriesTest(unittest.TestCase):
         self.assertEqual(tuple(item_icon_proxy.geometry_bounds(model)), (0.0, 0.0, 0.0, 16.0, 16.0, 16.0))
 
 
+
+class ProxyEntriesTest(unittest.TestCase):
+    """The proxy modules are split; every split entry must answer a real call."""
+
+    def test_gui_icon_target_px_of_a_full_block_is_the_measured_edge(self):
+        self.assertAlmostEqual(item_icon_proxy.gui_icon_target_px(16.0), 15.7, places=3)
+
+    def test_geometry_bounds_answers_six_numbers(self):
+        model = {"elements": [{"from": [0, 0, 0], "to": [16, 16, 16]}]}
+        bounds = item_icon_proxy.geometry_bounds(model)
+        self.assertEqual(len(bounds), 6)
+
+    def test_collect_model_ids_reads_a_plain_model(self):
+        ids = item_icon_proxy.collect_model_ids({"type": "minecraft:model", "model": "example:x"})
+        self.assertEqual(ids, ["example:x"])
+
+    def test_wrap_gui_only_builds_a_display_context_select(self):
+        wrapped = item_icon_proxy.wrap_gui_only({"type": "minecraft:model", "model": "example:gui"},
+                                               {"type": "minecraft:model", "model": "example:world"})
+        self.assertEqual(wrapped["type"], "minecraft:select")
+        self.assertEqual(wrapped["property"], "minecraft:display_context")
+        self.assertEqual(wrapped["fallback"]["model"], "example:world")
+
+    def test_unwrap_leaves_a_plain_model_alone(self):
+        plain = {"type": "minecraft:model", "model": "example:world"}
+        self.assertEqual(item_icon_proxy.unwrap_generated_gui_select(plain, "example"), plain)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
