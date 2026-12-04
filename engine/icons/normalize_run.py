@@ -40,6 +40,7 @@ from engine.icons.item_icon_proxy import (
 )
 from engine.icons.item_icon_preview import visible_projected_measurements
 
+from engine.project import ROOT as PROJECT_ROOT
 from engine.icons.normalizer import (collect_model_sources, equivalent_brightness_factor,
                                    generated_gui_owned, load_model_with_parent, mirror_path,
                                    resolve_gui_sources, resolve_icon_sources, resolve_model,
@@ -58,7 +59,9 @@ def main() -> int:
                         help="copy what this run rewrote into build/resources/main, where the preview client reads it")
     args = parser.parse_args()
 
-    root = (args.root or Path.cwd()).resolve()
+    # 默认根必须是项目检出，不是 cwd：cli 跑 engine 脚本时的 cwd 是工具仓，
+    # 用 cwd 会让 --apply 静默写到 tools/src/main/... 然后报目录不存在。
+    root = (args.root or PROJECT_ROOT).resolve()
     config = resolve({"root": str(root)})
     mod_id = config.get("mod_id")
     if not mod_id:
