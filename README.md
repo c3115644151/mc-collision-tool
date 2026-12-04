@@ -167,7 +167,7 @@ python -m mcmodel ship <piece>           # 生成 → 门 → 重载 → 截图 
 python -m mcmodel list --universal   # 只列 engine
 ```
 
-分界由加载决定：`<project>/scripts/pipeline/commands.py` 里的 `COMMANDS` 就是 project 集，
+分界由加载决定：`<project>/pipeline/registry.py`（旧检出为 `scripts/pipeline/commands.py`）里的 `COMMANDS` 就是 project 集，
 没有这个文件就只有 engine 集。关键词扫描分不清「默认 mod_id」和「一件真资产」，
 所以不靠扫描；`gate-registry` 守脚本存在、命名与归属推导。
 
@@ -260,7 +260,7 @@ python -m mcmodel gate-imports    # 24 条 CI 门
 决定（默认 `artwork`）。没有工程时，需要资源的门打印一行 `no mod project … nothing to audit`
 后跳过，而不是报错——跳过是结论，不是通过。
 
-项目要扩展能力，就把自己的命令表放在 `<project>/scripts/pipeline/commands.py` 里：
+项目要扩展能力，就把自己的命令表放在 `<project>/pipeline/registry.py` 里：
 引擎启动时用 importlib 加载它（没有这个文件就只跑引擎命令）。内容相关的门、生成器、
 图标合成规则、多格件几何都住在项目侧，引擎只负责调用与校验。
 
