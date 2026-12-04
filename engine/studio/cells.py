@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import math
 
-from engine.mesh import variant_props
+from engine import mesh as block_mesh
+from engine.mesh import build_block_mesh, variant_props
+from engine.studio.index import shipped_shapes
 
 STACK_LEVELS = {"lower": 0, "bottom": 0, "base": 0, "single": 0,
                 "upper": 1, "top": 1}

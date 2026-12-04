@@ -29,7 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from apply_collision import diff_game, game_cells, load_overrides, state_entry  # noqa: E402
-from block_index import shipped_shapes  # noqa: E402
+from engine.studio.index import shipped_shapes  # noqa: E402
 from collision_tuner import artifact_names, java_payload, load_artifact  # noqa: E402
 from engine.project import ROOT  # noqa: E402
 

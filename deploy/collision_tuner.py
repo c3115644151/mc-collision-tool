@@ -75,7 +75,7 @@ from apply_collision import diff_game, game_cells  # noqa: E402
 from engine import mesh as block_mesh
 from engine import geometry_plugin  # noqa: E402
 import uv_probe  # noqa: E402
-from block_index import shipped_shapes  # noqa: E402
+from engine.studio.index import shipped_shapes  # noqa: E402
 from game_shapes import normalise_state  # noqa: E402
 from engine.mesh import (atlas_png, atlas_png_for_block, build_block_mesh, build_mesh,  # noqa: E402
                         variant_props, variant_states)
