@@ -164,6 +164,10 @@ COMMANDS_ENGINE: tuple[Command, ...] = (
             ci=True,
             notes="Runs deploy/collision_audit.py and fails on detached boxes, model-less cells or "
                   "errors; a multiblock's collision-only cells and missing artifacts stay informational."),
+    Command("architecture-audit", "observe", "architecture_audit.py",
+            "The toolkit structure against ARCHITECTURE.md: layering, size, bootstrap, cycles.",
+            args=("[--fail]",), batch=False,
+            notes="Report-only until the layer move lands; --fail turns the rows into a gate."),
     Command("shape-coverage", "observe", "shape_coverage.py",
             "How many of the studio's states the game itself answered for.",
             notes="Reads build/index/shapes.json; the holes it lists are the blocks whose state "
