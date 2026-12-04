@@ -41,7 +41,8 @@ from engine.project import assets_root, mod_id as detect_mod_id
 from item_ids import official_items, tab_sections
 from engine.icons.icon_overrides import (FIELDS, apply_screen_offset, yaw_gui_rotation,
                              effective_params, load_overrides, save_overrides)
-from engine.icons.item_icon_proxy import (VANILLA_BLOCK_GUI, geometry_bounds, gui_icon_target_px,
+from engine.icons.thumb import item_shade, item_shade_strength, render_thumb
+from engine.icons.item_icon_proxy import (geometry_bounds, gui_icon_target_px,
                               normalize_to_block, fit_gui_projection)
 from engine.icons.item_icon_preview import (SHADE_GAME, render_projected_icon, shade_profile,
                                visible_projected_measurements)
@@ -215,55 +216,10 @@ def item_ids() -> list[str]:
     return sorted(ids, key=lambda item_id: (order.get(item_id, len(order)), item_id))
 
 
-def item_shade_strength(item_id: str, overrides: dict[str, Any] | None = None) -> float:
-    """Shading strength for an item: its override, else the game-matching default (1.0)."""
-    table = overrides if overrides is not None else load_overrides()
-    auto = {"target_px": 15.7, "floor_anchor": False}
-    return float(effective_params(item_id, auto, table)["shade_strength"])
 
 
-def item_shade(item_id: str, overrides: dict[str, Any] | None = None) -> str:
-    """Coarse label (game/flat) for an item's shading, kept for reports and the UI."""
-    return "flat" if item_shade_strength(item_id, overrides) <= 0 else "game"
 
 
-def render_thumb(item_id: str, shade_strength: float | None = None,
-                 size: int = ICON_SIZE) -> str | None:
-    """Render the fitted proxy already on disk (no fit pass); base64 PNG or None.
-
-    size is the canvas pixel size (multiples of 16 = 4x per slot pixel). The grid
-    can be dragged wide, so a fixed 64px canvas would be upscaled 8x and look soft;
-    the page asks for 64 or 128 depending on the cell width.
-    """
-    path = ASSETS / "models/item_icons" / item_id / "variant_0.json"
-    if not path.is_file():
-        return None
-    # 落盘 proxy 的贴图可能已经烘过明暗（gui_shade.py），再乘一次就是双重压暗。
-    # 缩略图要显示"游戏里的样子"，所以默认按 1.0 渲染。
-    strength = 1.0  # 落盘 proxy 的贴图已烘过明暗，再乘一次就是双重压暗
-    size = max(16, min(128, int(size)))
-    stat = path.stat()
-    # The shading strength changes the pixels but not the proxy file, so it belongs in
-    # the cache key; keying on mtime alone would serve a stale-lit thumbnail.
-    stamp = (stat.st_mtime_ns, stat.st_size, round(strength, 3), size)
-    cached = _THUMB_CACHE.get(item_id)
-    if cached and cached[0] == stamp:
-        return cached[1]
-    model = json.loads(path.read_text(encoding="utf-8"))
-    resolver = lambda ref: resolve_texture(ROOT, ref)
-    try:
-        # Full 16px slot canvas, icon at its true in-slot proportion. No cropping:
-        # each grid cell is one complete vanilla slot, exactly what the player sees.
-        rotation = tuple(model.get("display", {}).get("gui", {}).get("rotation",
-                                                                    VANILLA_BLOCK_GUI["rotation"]))
-        image = render_projected_icon(model, resolver, size=size,
-                                      gui_rotation=rotation,
-                                      face_shade=SHADE_GAME)
-    except Exception:
-        return None
-    data = base64.b64encode(png_response(image)).decode("ascii")
-    _THUMB_CACHE[item_id] = (stamp, data)
-    return data
 
 
 # shade_strength 不再是"纯预览参数"：它会烘进 GUI 专用贴图（gui_shade.py），

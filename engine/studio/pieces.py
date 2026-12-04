@@ -16,6 +16,7 @@ from engine.studio import paths
 from engine.studio.artifacts import artifact_path, load_artifact
 from engine.studio.cells import (CELL_AXIS, CELL_PROP_NAMES, STACK_LEVELS, _cell_key, _cells_from_shape_table, _state_string, _variant_rotation, anchor_triple, cell_offset_of, declared_anchor, grid_offset, model_bbox, model_span, property_ranges)
 from engine.studio.index import normalise_state, shipped_shapes
+from engine.collision.apply import diff_game, game_cells
 
 DIRECTIONS = {"north": "朝北", "east": "朝东", "south": "朝南", "west": "朝西",
               "up": "朝上", "down": "朝下"}
