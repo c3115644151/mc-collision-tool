@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 from engine.icons.item_icon_preview import _project_view, render_projected_icon
 from engine.icons.item_icon_proxy import rotate_relative_to_vanilla_gui
 from engine.icons.gui_measure import corners
-from normalize_item_icons import resolve_texture
+from engine.icons.normalizer import resolve_texture
 
 
 PALETTE = [

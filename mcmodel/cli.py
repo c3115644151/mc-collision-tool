@@ -159,7 +159,7 @@ def run_script(script: str, extra: list[str], verb: tuple[str, ...] = ()) -> int
         # engine scripts import `engine.*` directly: the toolkit root has to be importable
         # without every gate re-inserting it into sys.path.
         existing = os.environ.get("PYTHONPATH", "")
-        env = dict(os.environ, PYTHONPATH=str(_TOOLKIT) + (os.pathsep + existing if existing else ""))
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(_TOOLKIT), str(_TOOLKIT / "common")] + ([existing] if existing else [])))
     return subprocess.run(command, cwd=PROJECT_ROOT if project_owned else ROOT, env=env).returncode
 
 

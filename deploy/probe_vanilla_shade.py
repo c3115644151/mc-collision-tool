@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from compare_game_icons import ROOT
 from icon_crop import slot_grid
 from engine.icons.item_icon_preview import render_projected_icon
-from normalize_item_icons import load_model_with_parent
+from engine.icons.normalizer import load_model_with_parent
 
 VANILLA_ASSETS = ROOT / "build/neoform/neoFormJoined26.1.2-1/steps/transformSource/transformed/assets"
 FACE_NAMES = {1: "down", 2: "up", 3: "north", 4: "south", 5: "west", 6: "east"}
