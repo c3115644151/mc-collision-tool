@@ -13,29 +13,20 @@ not. Wording that belongs to the content lives in artwork/index/*.json.
 """
 from __future__ import annotations
 
-import sys as _sys
-from pathlib import Path as _Path
-
-_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
-if str(_TOOLS_ROOT) not in _sys.path:
-    _sys.path.insert(0, str(_TOOLS_ROOT))
 
 
 import re
 import sys
 from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1]
+TOOLS = Path(__file__).resolve().parents[2]
 DEPLOY = Path(__file__).resolve().parent
-sys.path.insert(0, str(TOOLS))
 
 from mcmodel.registry import engine_commands  # noqa: E402
 
 # The names that make a file project-bound come from the project, not from this file: the
 # same list the purity gate uses (artwork/index/engine_purity_terms.json). A toolkit with no
 # project has nothing to match against and skips.
-sys.path.insert(0, str(DEPLOY))
-sys.path.insert(0, str(TOOLS / "common"))
 import json  # noqa: E402
 from engine.project import artwork_root  # noqa: E402
 

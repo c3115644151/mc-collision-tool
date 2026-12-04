@@ -2,13 +2,6 @@
 """Fail if any custom block model disables vanilla shading without a mask exception."""
 from __future__ import annotations
 
-import sys as _sys
-from pathlib import Path as _Path
-
-_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
-if str(_TOOLS_ROOT) not in _sys.path:
-    _sys.path.insert(0, str(_TOOLS_ROOT))
-
 
 import json
 from pathlib import Path

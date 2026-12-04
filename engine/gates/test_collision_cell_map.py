@@ -12,8 +12,6 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'collision'))
 
 from engine.collision.multiblock import cell_property_map, extents, emit_state_map, to_local, split_all_boxes, compute_cell_origins
 
