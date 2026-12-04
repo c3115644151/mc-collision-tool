@@ -15,7 +15,7 @@ if str(_TOOLS_ROOT) not in _sys.path:
     _sys.path.insert(0, str(_TOOLS_ROOT))
 
 
-from engine.icons.normalizer import main
+from engine.icons.normalize_run import main
 
 
 if __name__ == "__main__":
