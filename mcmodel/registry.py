@@ -128,6 +128,12 @@ COMMANDS_ENGINE: tuple[Command, ...] = (
             "The variant labeller is an interpreter: made-up projects, no wording of ours.",
             ci=True,
             notes="Writes temporary spec files; it reads no generated artefact."),
+    Command("gate-engine-entry-smoke", "gate", "test_engine_entry_smoke.py",
+            "Every engine package answers one cheap entry call without a project.",
+            ci=True,
+            notes="Guards the name a mechanical move leaves behind inside a function body: a "
+                  "missing import is a NameError only at call time, so imports and compileall "
+                  "both stay green."),
     Command("gate-portable", "gate", "test_portable_core.py",
             "Fail if anything the engine imports mentions this project's id.",
             ci=True,
