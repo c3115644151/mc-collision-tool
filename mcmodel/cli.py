@@ -54,6 +54,19 @@ PROJECT_ROOT = _mod_root(ROOT)
 # The project's own content pipeline, as opposed to the reusable toolkit. Project-owned scripts run
 # with the mod checkout as their working directory: tools are not content, and content is not tools.
 PROJECT_PIPELINE = PROJECT_ROOT / "scripts/pipeline"
+#: Where a project's own scripts may live, in the order the package layout is expected to fill up.
+#: A project moves its generators category by category; the flat directory stays last so a checkout
+#: halfway through the move keeps resolving every command.
+PROJECT_SCRIPT_DIRS = (
+    PROJECT_ROOT / "pipeline",
+    PROJECT_ROOT / "pipeline" / "generators",
+    PROJECT_ROOT / "pipeline" / "installers",
+    PROJECT_ROOT / "pipeline" / "preview",
+    PROJECT_ROOT / "pipeline" / "audits",
+    PROJECT_ROOT / "pipeline" / "reports",
+    PROJECT_ROOT / "pipeline" / "tests",
+    PROJECT_PIPELINE,
+)
 
 from .registry import (BY_NAME, ICON_READERS, MODEL_WRITERS, NORMALIZERS, STAGES, gate_commands,
                        owner, stage_commands)
@@ -104,7 +117,7 @@ def unpacked_gradle(root: Path, dists: Path | None = None) -> Path | None:
 
 def script_path(script: str) -> Path:
     """Where a command's script lives: the project pipeline, then the toolkit (either layout)."""
-    for base in (PROJECT_PIPELINE, GATES, DEPLOY):
+    for base in PROJECT_SCRIPT_DIRS + (GATES, DEPLOY):
         candidate = base / script
         if candidate.exists():
             return candidate
@@ -153,7 +166,7 @@ def run_script(script: str, extra: list[str], verb: tuple[str, ...] = ()) -> int
     else:
         command = [interpreter(), str(path)] + extra
     # A project-owned script expects the mod checkout as cwd; an engine script works in the toolkit.
-    project_owned = path.parent == PROJECT_PIPELINE
+    project_owned = path.parent in PROJECT_SCRIPT_DIRS
     env = None
     if not project_owned:
         # engine scripts import `engine.*` directly: the toolkit root has to be importable
