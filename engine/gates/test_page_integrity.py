@@ -17,12 +17,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
+STATIC = Path(__file__).resolve().parents[1] / "studio" / "static"
 
 PAGES = {
     "collision_tuner": {
-        "page": DEPLOY / "collision_tuner.html",
-        "script": DEPLOY / "studio.js",
+        "page": STATIC / "collision_tuner.html",
+        "script": STATIC / "studio.js",
         "min_page_lines": 200,
         "min_script_lines": 1200,
         "markers": ("id=\"gl\"", "id=\"stage\"", "class=\"insp\""),
@@ -30,8 +30,8 @@ PAGES = {
                       "function onPointerDown(", "function onPointerMove(", "function addBoxAt("),
     },
     "icon_tuner": {
-        "page": DEPLOY / "icon_tuner.html",
-        "script": DEPLOY / "icon_tuner.js",
+        "page": STATIC / "icon_tuner.html",
+        "script": STATIC / "icon_tuner.js",
         "min_page_lines": 120,
         "min_script_lines": 300,
         "markers": ("id=\"grid\"", "id=\"cells\"", "id=\"big\""),
@@ -94,3 +94,4 @@ class StudioPageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

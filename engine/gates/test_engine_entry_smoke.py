@@ -81,7 +81,7 @@ class IconEntriesTest(unittest.TestCase):
         self.assertEqual(image.size, (18, 18))
 
     def test_icon_server_names_its_page(self):
-        self.assertTrue((icon_server._DEPLOY / "icon_tuner.html").is_file())
+        self.assertTrue((icon_server._STATIC / "icon_tuner.html").is_file())
 
     def test_geometry_bounds_wraps_one_element(self):
         model = {"elements": [{"from": [0, 0, 0], "to": [16, 16, 16]}]}

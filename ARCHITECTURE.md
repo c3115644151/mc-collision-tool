@@ -16,7 +16,7 @@ tools/
     collision/     碰撞：solve、compress、audit、diff
     studio/        工作室：server、routes、payload、cells、views、store
     gates/         引擎门（原 deploy/test_*.py）
-  studio/          页面资产：*.html + *.js + *.css（服务器只做路由与 JSON）
+    studio/static/  页面资产：*.html + *.js（服务器只做路由与 JSON）
   deploy/          薄命令入口：解析参数 → 调 engine → 打印，单文件 ≤ 80 行
   mcpfabric/       预览客户端（Node，独立包，不在此契约内）
   mcpmod/          模组侧 MCP（独立包）

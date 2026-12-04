@@ -30,8 +30,10 @@ from engine.studio.pieces import apply_state, resolve_state, shipped_cells
 from engine.studio.views import (VIEWS, VIEW_ORDER, VIEW_PX, _CUBES, cubes_for, global_boxes,
                                  parsed_cell, view_bounds, view_png, views_payload)
 
-DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
-_STUDIO_JS = DEPLOY / "studio.js"
+# The pages and their scripts live with the server that serves them, not in deploy/: deploy holds
+# entry scripts, and these are assets.
+STATIC = Path(__file__).resolve().parent / "static"
+_STUDIO_JS = STATIC / "studio.js"
 
 
 def studio_script(skip: set[str]) -> bytes:
@@ -97,11 +99,11 @@ class Handler(BaseHTTPRequestHandler):
             elif parsed.path.startswith("/v/"):
                 # 排查用：同一份页面，按名字关掉一段。用于把"整页黑"缩到某一步。
                 skip = sorted(part for part in parsed.path[3:].split(",") if part)
-                html = (DEPLOY / "collision_tuner.html").read_text(encoding="utf-8")
+                html = (STATIC / "collision_tuner.html").read_text(encoding="utf-8")
                 html = html.replace('/studio.js"', '/studio.js?bisect=' + "%2C".join(skip) + '"')
                 self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
             elif parsed.path in ("/", "/index.html", "/raw"):
-                html = (DEPLOY / "collision_tuner.html").read_text(encoding="utf-8")
+                html = (STATIC / "collision_tuner.html").read_text(encoding="utf-8")
                 if parsed.path == "/raw":
                     # 排查用：同一份文档去掉脚本。能画出来就是脚本/画布的问题，画不出来就是样式或结构。
                     html = html.replace('<script src="/studio.js"></script>', "")

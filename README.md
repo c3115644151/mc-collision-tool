@@ -199,17 +199,20 @@ tools/
   mcmodel/            ← 本工具：命令表 + 分发器（不重复实现逻辑）
     registry.py       命令表，一个命令一行，说明它属于哪一阶段
     cli.py            python -m mcmodel
-  deploy/             ← 具体实现脚本（113 个 .py + 2 个 .ps1），其中 53 个脚本提供 61 个入口；观测/单件驱动是 model.py
-    model_sources/    美术源 .bbmodel
+  engine/             ← 纯库：不认识某个项目，不 import deploy
+    kernel.py         Workspace / Command / Report / errors
+    project.py        唯一读工程数据的模块（mod_id、资源根、artwork、插件）
+    mesh/ icons/ collision/ model/ studio/ gates/
+    studio/static/    工作室页面与脚本（*.html + *.js）
+  deploy/             ← 薄命令入口（≤ 80 行/文件）+ _entry.py（按路径运行的唯一 sys.path 垫片）
     IMPLEMENTATION_CONTRACT.md   实装契约：一个模型完成前必须逐条判定的跨学科决策
-  collision/          ← 碰撞体层（10 个 .py）：把模型体素化、拟合、压缩成 VoxelShape
-  common/             ← 共用常量（1 个 .py）
   mcpfabric/          ← 与运行中的客户端通信（截图、方块、脚本）
   mcpmod/             ← 备用桥：只在需要 UI 输入（JEI overlay、自绘界面）时才用
 ```
 
-脚本不按阶段搬目录：它们被 `build.gradle` 的 50 处直接引用、被文档与彼此 import，改名即断链而收益为零。
-分层的载体是 `registry.py` 与这份索引，不是文件夹。
+入口文件留在 `deploy/` 是因为 `build.gradle`、runbook 与项目脚本按文件名引用它们；实现全部在
+`engine/`，入口只解析参数、调库、打印。分层的载体是 `registry.py`、这份索引和
+`architecture-audit` 的预算，不是文件夹本身。
 
 没有登记在表里的脚本不是"待整理"，而是三种已知状态：生成器的私有实现（被上面某个命令 import）、
 只跑一次的调查脚本、以及死路线留下的实现。判断一个脚本属于哪种，看 `build.gradle` 有没有引用它、
