@@ -26,6 +26,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -36,12 +37,14 @@ BUILD = ROOT / "build"
 CALL_TOOL = ROOT / "tools" / "mcpfabric" / "call-tool.mjs"
 CONFIG = ROOT / "run" / "mcpfabricPreview" / "config" / "mcpfabric.config.json"
 LOG = ROOT / "run" / "mcpfabricPreview" / "logs" / "latest.log"
+COST_FLAG = ROOT / "run" / "mcpfabricPreview" / "mirror_cost.flag"
+TRACE_FLAG = ROOT / "run" / "mcpfabricPreview" / "mirror_debug.flag"
 
 ANCHOR = (1995, 200, 26)
 EYE = (1995.5, 201.62, 23.5)
 PLAYER = "Dev"
 FOV = 70.0
-GLASS = (2.0, 14.0, 3.0, 28.0, 6.0)  # x0, x1, y0, y1, z in model pixels
+GLASS = (2.0, 14.0, 2.0, 27.0, 6.0)  # x0, x1, y0, y1, z in model pixels (north face: v is flipped)
 
 
 def bridge(tool, arguments, image_out=None):
@@ -95,6 +98,31 @@ def script(code, timeout=180):
     return answer
 
 
+def refresh_share(offset):
+    """Fraction of frames that redrew the reflection, in the windows logged since offset."""
+    if not LOG.exists():
+        return None
+    with open(LOG, "rb") as handle:
+        handle.seek(offset)
+        text = handle.read().decode("utf-8", "replace")
+    shares = []
+    for line in text.splitlines():
+        if "[MIRROR_FPS] frames=" not in line:
+            continue
+        try:
+            tail = line.split("[MIRROR_FPS]")[1]
+            frames = int(tail.split("frames=")[1].split()[0])
+            refreshed = int(tail.split("refreshFrames=")[1].split()[0])
+        except (IndexError, ValueError):
+            continue
+        if frames:
+            shares.append(refreshed / float(frames))
+    if not shares:
+        return None
+    shares.sort()
+    return shares[len(shares) // 2]
+
+
 def shot(name):
     path = BUILD / ("mirror_check_%s.png" % name)
     bridge("screenshot", {}, image_out=path)
@@ -103,8 +131,12 @@ def shot(name):
 
 def teleport(x, z, look=(ANCHOR[0] + 0.5, ANCHOR[1] + 0.9, ANCHOR[2] + 0.375)):
     """Put the player at (x, z) looking at the glass; returns the yaw/pitch the game settled on."""
+    # The turn is applied over the following ticks; reading the pose in the same call reported the
+    # orientation from before it, and every projected box was then computed for a camera the player
+    # was no longer using (the pane was drawn somewhere else on screen).
     answer = script("await mc.call('players.teleport',{player:'%s',x:%r,y:%r,z:%r});"
                     "await mc.call('control.lookAt',{x:%r,y:%r,z:%r});"
+                    "await mc.sleep(350);"
                     "const s=await mc.call('player.getState',{});"
                     "return JSON.stringify({x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch});"
                     % (PLAYER, x, EYE[1] - 1.62, z, look[0], look[1], look[2]))
@@ -218,6 +250,30 @@ def main():
         report["ok"] = report["ok"] and bool(passed)
         print("%-22s %s  %s" % (name, "PASS" if passed else "FAIL", detail))
 
+    # The cost trace is what makes the performance side of the acceptance measurable at all: it
+    # reports how many frames actually redrew the reflection. Without the flag the gate below has
+    # nothing to read, so the check turns it on and removes it again if it was absent.
+    owns_cost_flag = not COST_FLAG.exists()
+    if owns_cost_flag:
+        COST_FLAG.write_text("on\n", encoding="utf-8")
+    # The frame trace is the same story: trace-continuous reads it, so the check has to turn it on
+    # rather than depend on a developer having left the flag behind.
+    owns_trace_flag = not TRACE_FLAG.exists()
+    if owns_trace_flag:
+        TRACE_FLAG.write_text("on\n", encoding="utf-8")
+
+    # The pane itself first. The anchor is part of the scene the check builds, not furniture it can
+    # assume: with the mirror missing (a cleared room, a fresh copy) every pixel check reported an
+    # empty world and read as "the reflection is broken".
+    script("await mc.call('world.setBlock',{x:%d,y:%d,z:%d,blockId:'dwelling_craft:mirror'});"
+           "return 'ok';" % ANCHOR)
+
+    # A paused client freezes the level, and every check below would then judge a still image: the
+    # mirror would look perfect while measuring nothing. Close the pause screen first.
+    script("const s=await mc.call('screen.get',{});"
+           "if (String(s && s.screen || 'none')==='pause') { await mc.call('screen.close',{}); }"
+           "return 'ok';")
+
     # Scene: a gold pillar on the glass axis (the acceptance marker), plus a red/blue pair a block
     # apart so left and right are distinguishable in one shot.
     script("""
@@ -235,6 +291,10 @@ return 'ok';
     report["glass_box"] = box
     if box is None:
         check("glass-placeable", False, "the glass projected off screen; nothing to judge")
+        if owns_cost_flag and COST_FLAG.exists():
+            COST_FLAG.unlink()
+        if owns_trace_flag and TRACE_FLAG.exists():
+            TRACE_FLAG.unlink()
         Path(options.json).write_text(json.dumps(report, indent=2), encoding="utf-8")
         return 1
 
@@ -303,17 +363,45 @@ return 'ok';
           "%d traced frames, largest gap %d" % (len(trace), max(gaps or [0])))
 
     teleport(EYE[0], EYE[2])
+    time.sleep(0.9)
+    still_offset = LOG.stat().st_size if LOG.exists() else 0
     still_a = shot("still_a")
     still_b = shot("still_b")
-    if box[2] > box[0] and box[3] > box[1]:
-        diff = float(np.abs(still_a[box[1]:box[3], box[0]:box[2]] - still_b[box[1]:box[3], box[0]:box[2]]).mean())
+    if box[2] - box[0] > 4 and box[3] - box[1] > 4:
+        # The image may be reused while the pane's edges stay within half a pixel, so two still frames
+        # can differ by that half pixel. Judging them at zero shift would fail a picture nobody can
+        # see moving; judging them with a one-pixel allowance fails only real shivering, which moves
+        # the reflection by several pixels between frames.
+        pane_a = still_a[box[1]:box[3], box[0]:box[2]]
+        diff = 999.0
+        for shift_x in (-1, 0, 1):
+            for shift_y in (-1, 0, 1):
+                shifted = np.roll(np.roll(still_b, shift_y, axis=0), shift_x, axis=1)[box[1]:box[3], box[0]:box[2]]
+                diff = min(diff, float(np.abs(pane_a - shifted).mean()))
     else:
         diff = 999.0
-    check("static-stable", diff < 1.0, "mean pixel difference between two frames: %.3f" % diff)
+    check("static-stable", diff < 1.0,
+          "mean pixel difference between two frames, best of a one-pixel shift: %.3f" % diff)
+
+    # Standing still in front of a mirror used to redraw the reflection every frame: the eye drifts
+    # by a thousandth of a block, and the old rule compared positions for exact equality. The image
+    # is now reused until the pane's own edges move half a pixel, so a still camera must land near
+    # one redraw per interval rather than one per frame.
+    still_share = refresh_share(still_offset)
+    check("still-refresh-budget", still_share is not None and still_share <= 0.6,
+          "%.2f of frames redrew the reflection while the player stood still" % (still_share if still_share is not None else -1.0))
 
     script("await mc.call('players.teleport',{player:'%s',x:%r,y:%r,z:%r});"
-           "await mc.call('control.lookAt',{x:%r,y:%r,z:%r}); return 'ok';"
+           "await mc.call('control.lookAt',{x:%r,y:%r,z:%r}); await mc.sleep(350); return 'ok';"
            % (PLAYER, EYE[0], EYE[1] - 1.62, 29.6, ANCHOR[0] + 0.5, ANCHOR[1] + 0.9, ANCHOR[2] + 0.375))
+    # Facing away from the pane, the mirror's block entity is still submitted (its chunk section is),
+    # so the pass used to render a whole second world for an image the composite then culled.
+    time.sleep(0.8)
+    back_offset = LOG.stat().st_size if LOG.exists() else 0
+    time.sleep(1.5)
+    back_share = refresh_share(back_offset)
+    check("behind-no-refresh", back_share == 0.0,
+          "%.2f of frames redrew a pane that was behind the player" % (back_share if back_share is not None else -1.0))
     back = shot("back")
     back_box = glass_box((EYE[0], EYE[1], 29.6), 0.0, 0.0, width, height)
     leaked = 0
@@ -327,6 +415,10 @@ return 'ok';
                % (PLAYER, EYE[0], EYE[1] - 1.62, EYE[2]))
     teleport(EYE[0], EYE[2])
 
+    if owns_cost_flag and COST_FLAG.exists():
+        COST_FLAG.unlink()
+    if owns_trace_flag and TRACE_FLAG.exists():
+        TRACE_FLAG.unlink()
     Path(options.json).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print("\n%s — details in %s" % ("ALL CHECKS PASSED" if report["ok"] else "SOME CHECKS FAILED", options.json))
     return 0 if report["ok"] else 1
