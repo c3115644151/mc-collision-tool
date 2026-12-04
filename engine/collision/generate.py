@@ -18,7 +18,7 @@ import math
 
 import numpy as np
 
-from parse_model import load_cubes, cube_aabb
+from engine.collision.parse_model import load_cubes, cube_aabb
 
 
 class VoxelGrid:
@@ -38,9 +38,9 @@ class VoxelGrid:
     def _face_solid(self, cube, face):
         """该面实心占比 (读纹理). 无纹理图则退回 tex 引用判断."""
         if self.tex_img is not None:
-            from face_coverage import face_solid_ratio
+            from engine.collision.face_coverage import face_solid_ratio
             return face_solid_ratio(cube, face, self.tex_img, self.tex_w, self.tex_h)
-        from parse_model import has_face_texture
+        from engine.collision.parse_model import has_face_texture
         return 1.0 if has_face_texture(cube, face) else 0.0
 
     def mark_cube(self, cube, grid, ox, oy, oz, w, h, d):
@@ -57,7 +57,7 @@ class VoxelGrid:
 
         rot = cube.get('rotation')
         # 面壳识别: 某面覆盖率低(镂空/局部空气) → 只建实心方向薄壳
-        from parse_model import is_hollow_cube
+        from engine.collision.parse_model import is_hollow_cube
         # 用纹理覆盖率判断是否面壳(替代只看tex引用)
         solid_low = [f for f in ('north','east','south','west','up','down') if self._face_solid(cube, f) < 0.5]
         is_hollow = is_hollow_cube(cube) or len(solid_low) >= 2
@@ -69,7 +69,7 @@ class VoxelGrid:
             return
         if rot is None and self.tex_img is not None and has_partial:
             # 有局部镂空面(如箱盖楔形) → 按"对面相交+UV映射"逐体素重建
-            from face_coverage import rebuild_voxels_from_texture
+            from engine.collision.face_coverage import rebuild_voxels_from_texture
             rebuild_voxels_from_texture(cube, self.tex_img, self.tex_w, self.tex_h,
                                         grid, ox, oy, oz, w, h, d, self.res)
             return
@@ -83,7 +83,7 @@ class VoxelGrid:
 
         # 旋转: 细粒度采样。每个体素中心逆旋转后判断是否在 from/to 内
         # 体素中心在模型坐标
-        from parse_model import inverse_rotate_point
+        from engine.collision.parse_model import inverse_rotate_point
         origin = rot['origin']
         frm = cube['from']
         to = cube['to']
@@ -171,7 +171,7 @@ class VoxelGrid:
         return grid, (ox, oy, oz), (w, h, d)
 
     def mark_cube_np(self, cube, grid, ox, oy, oz):
-        from parse_model import is_hollow_cube
+        from engine.collision.parse_model import is_hollow_cube
 
         x0, y0, z0, x1, y1, z1 = cube_aabb(cube)
         vx0 = max(0, int(round(x0 * self.res)) - ox)
@@ -430,7 +430,7 @@ def segment_rotated(cube, seg_count=3, res=16):
     - 段边界非法 (负数/超出 AABB): 夹紧
     返回 [(x0,y0,z0,x1,y1,z1)] — 至少 1 段 (兜底外接 AABB)。
     """
-    from parse_model import inverse_rotate_point
+    from engine.collision.parse_model import inverse_rotate_point
     aabb = cube_aabb(cube)
     x0, y0, z0, x1, y1, z1 = aabb
     # 薄元素防护: 最小边 < 3 单位 → 分段没意义, 直接外接盒
@@ -578,7 +578,7 @@ def compress_adaptive(cubes, res=16, seg_count=3, skip_rotated_decor=True):
     - rotated: 仅空气率过高的斜体(外接 AABB 报备, 由人类决定)
     轴向 (0/90/180/270) 旋转并入 main。
     """
-    from parse_model import cube_aabb
+    from engine.collision.parse_model import cube_aabb
     main = []
     rotated = []
     for cube in cubes:

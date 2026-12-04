@@ -29,7 +29,7 @@ from engine import project as project_paths
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS.parent / "collision"))
-import audit_java_shapes  # noqa: E402
+from engine.collision import audit_java_shapes  # noqa: E402
 
 REGISTRATION = re.compile(r'BLOCKS\.registerBlock\(\s*"([a-z0-9_]+)"\s*,\s*([A-Z]\w*)::new')
 GENERIC_REGISTRATION = re.compile(r'BLOCKS\.register\(\s*"([a-z0-9_]+)"\s*,\s*\(?\)?\s*->\s*new\s+([A-Z]\w*)')

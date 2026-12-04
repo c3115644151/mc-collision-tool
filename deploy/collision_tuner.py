@@ -57,6 +57,8 @@ from engine.project import collision_overrides, model_sources  # noqa: E402
 SOURCES = model_sources()
 OVERRIDES = collision_overrides()
 
+sys.path.insert(0, str(TOOLS))
+
 sys.path.insert(0, str(TOOLS / "collision"))
 sys.path.insert(0, str(DEPLOY))
 
@@ -76,9 +78,9 @@ from block_index import shipped_shapes  # noqa: E402
 from game_shapes import normalise_state  # noqa: E402
 from engine.mesh import (atlas_png, atlas_png_for_block, build_block_mesh, build_mesh,  # noqa: E402
                         variant_props, variant_states)
-from generate import to_java  # noqa: E402
+from engine.collision.generate import to_java  # noqa: E402
 from engine import variant_labels  # noqa: E402
-from parse_model import cube_aabb, load_cubes  # noqa: E402
+from engine.collision.parse_model import cube_aabb, load_cubes  # noqa: E402
 
 # 三个正交视图，按观察者在哪一侧定义屏幕轴，而不是按"哪个轴看起来顺眼"：
 #   front 站在 +z 看 -z：x 向右、y 向上、z 越大越近

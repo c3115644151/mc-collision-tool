@@ -15,6 +15,7 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from engine import mesh as block_mesh  # noqa: E402
 from item_icon_preview import _render_projected_depth_buffer, gui_screen_point  # noqa: E402

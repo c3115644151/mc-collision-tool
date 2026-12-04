@@ -41,9 +41,10 @@ from pathlib import Path
 from engine.project import ROOT  # noqa: E402  (imported with the rest below, before first use)
 
 TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "collision"))
 
-from generate import to_java  # noqa: E402
+from engine.collision.generate import to_java  # noqa: E402
 from engine.project import collision_overrides  # noqa: E402
 
 # The overrides are the project's own judgement about its content, so they live with the project's

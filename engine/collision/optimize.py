@@ -13,8 +13,8 @@ import math
 
 import numpy as np
 
-from parse_model import load_cubes, merge_overlapping_hollow_cubes, all_bounds, cube_aabb
-from generate import VoxelGrid, compress_voxels, compress_adaptive
+from engine.collision.parse_model import load_cubes, merge_overlapping_hollow_cubes, all_bounds, cube_aabb
+from engine.collision.generate import VoxelGrid, compress_voxels, compress_adaptive
 
 
 def calc_air(grid, origin, w, h, d, res, boxes):
@@ -88,19 +88,19 @@ def solve_zero_exposure(cubes, res=16, seg_count=6, source=None):
 
     返回 (boxes, air%, box_count)。
     """
-    from generate import VoxelGrid, compress_voxels, dedupe_boxes
+    from engine.collision.generate import VoxelGrid, compress_voxels, dedupe_boxes
 
     # 加载纹理图 (Pillow) 供面覆盖检测
     tex_img, tex_w, tex_h = None, 0, 0
     if source:
         try:
-            from face_coverage import load_texture_from_bbmodel
+            from engine.collision.face_coverage import load_texture_from_bbmodel
             tex_img, tex_w, tex_h = load_texture_from_bbmodel(source)
         except Exception:
             tex_img, tex_w, tex_h = None, 0, 0
 
     # 排除斜体 + 跨格(屋脊等 x/z 超出16的横杆单独处理), 其余按"面投影生成box"
-    from face_coverage import face_pair_boxes, load_texture_from_bbmodel
+    from engine.collision.face_coverage import face_pair_boxes, load_texture_from_bbmodel
     boxes = []
     for c in cubes:
         ang = max(abs(a) for a in c['rotation']['angles']) % 180 if c.get('rotation') else 0

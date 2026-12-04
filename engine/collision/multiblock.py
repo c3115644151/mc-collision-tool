@@ -13,8 +13,8 @@ MC 一个方块的碰撞箱必须在该方块内(坐标 0-16)。
 格子原点: 最左格原点 = 模型轴最小值; 后续格原点 = 上一个切割点。
 """
 import argparse
-from parse_model import load_cubes, cube_aabb, all_bounds
-from generate import VoxelGrid, compress_voxels, to_java, format_boxlist
+from engine.collision.parse_model import load_cubes, cube_aabb, all_bounds
+from engine.collision.generate import VoxelGrid, compress_voxels, to_java, format_boxlist
 
 
 def auto_detect_grid(cubes):
@@ -310,7 +310,7 @@ def main():
         print(f"[网格] 自动检测: {grid}")
 
     # 模型范围
-    from parse_model import cube_aabb, all_bounds
+    from engine.collision.parse_model import cube_aabb, all_bounds
     bx = all_bounds(cubes)
     model_min = {'x': bx[0], 'y': bx[1], 'z': bx[2]}
     model_max = {'x': bx[3], 'y': bx[4], 'z': bx[5]}
