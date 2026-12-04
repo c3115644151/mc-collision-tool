@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Gate: every engine entry point actually runs, not just imports.
+
+Three times now a mechanical move left a name behind inside a function body --
+variant_labels, block_mesh, build_block_mesh. Compileall and the import gate both stay
+green, because Python only resolves those names at call time. This gate calls one cheap
+entry per engine package against a project-less or minimal fixture.
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from engine import mesh  # noqa: E402
+from engine.icons import gui_measure, item_icon_proxy  # noqa: E402
+from engine.studio import artifacts, cells, index  # noqa: E402
+
+
+class MeshEntriesTest(unittest.TestCase):
+    def test_shape_variants_answers_a_block_that_does_not_exist(self):
+        rows = mesh.shape_variants("example:block/absent")
+        self.assertIsInstance(rows, list)
+        self.assertTrue(all("state" in row for row in rows))
+
+    def test_variant_states_answers_a_block_that_does_not_exist(self):
+        self.assertEqual(mesh.variant_states("example:block/absent"), [])
+
+    def test_atlas_for_no_refs_is_a_transparent_sheet(self):
+        atlas, rects, size = mesh.atlas_for_refs([])
+        self.assertEqual(rects, {})
+        self.assertEqual(size, (0, 0))
+
+
+class StudioEntriesTest(unittest.TestCase):
+    def test_anchor_triple_falls_back_to_the_origin(self):
+        self.assertEqual(cells.anchor_triple("example:block/absent"), (0, 0, 0))
+
+    def test_cell_offset_of_the_first_cell_is_the_origin(self):
+        self.assertEqual(cells.cell_offset_of("0,0,0"), [0, 0, 0])
+
+    def test_facing_cell_keeps_an_unrotated_cell(self):
+        self.assertEqual(cells.facing_cell({"px": "1", "py": "0", "facing": "east"}), ("0,0,0", [0, 0, 0]))
+
+    def test_artifact_names_is_a_list(self):
+        self.assertIsInstance(artifacts.artifact_names(), list)
+
+    def test_shipped_shapes_is_a_mapping(self):
+        self.assertIsInstance(index.shipped_shapes(), dict)
+
+
+class IconEntriesTest(unittest.TestCase):
+    def test_measure_returns_a_centre_for_a_cube(self):
+        model = {"elements": [{"from": [0, 0, 0], "to": [16, 16, 16]}]}
+        self.assertIn("center", gui_measure.measure(model))
+
+    def test_geometry_bounds_wraps_one_element(self):
+        model = {"elements": [{"from": [0, 0, 0], "to": [16, 16, 16]}]}
+        self.assertEqual(tuple(item_icon_proxy.geometry_bounds(model)), (0.0, 0.0, 0.0, 16.0, 16.0, 16.0))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
