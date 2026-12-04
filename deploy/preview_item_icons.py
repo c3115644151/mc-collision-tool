@@ -44,7 +44,7 @@ from engine.icons.icon_overrides import effective_params, load_overrides
 from engine.icons.item_icon_preview import (clamp_shade_strength, project_gui_translation,
                                render_projected_icon, shade_profile,
                                visible_projected_measurements)
-from item_ids import official_items
+from engine.icons.ids import official_items
 from engine.icons.normalizer import load_model_with_parent, resolve_model, resolve_texture
 
 

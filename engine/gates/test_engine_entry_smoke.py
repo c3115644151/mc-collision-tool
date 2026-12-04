@@ -15,7 +15,8 @@ from pathlib import Path
 
 from engine import mesh  # noqa: E402
 from engine.icons import gui_measure, item_icon_proxy  # noqa: E402
-from engine.studio import artifacts, cells, index, java_payload, jobs, pieces, server  # noqa: E402
+from engine.icons import panel as icon_panel  # noqa: E402
+from engine.studio import artifacts, cells, icon_server, index, java_payload, jobs, pieces, server  # noqa: E402
 
 
 class MeshEntriesTest(unittest.TestCase):
@@ -68,6 +69,17 @@ class IconEntriesTest(unittest.TestCase):
     def test_measure_returns_a_centre_for_a_cube(self):
         model = {"elements": [{"from": [0, 0, 0], "to": [16, 16, 16]}]}
         self.assertIn("center", gui_measure.measure(model))
+
+    def test_vanilla_slot_png_is_eighteen_pixels(self):
+        from io import BytesIO
+
+        from PIL import Image
+
+        image = Image.open(BytesIO(icon_panel.vanilla_slot_png()))
+        self.assertEqual(image.size, (18, 18))
+
+    def test_icon_server_names_its_page(self):
+        self.assertTrue((icon_server._DEPLOY / "icon_tuner.html").is_file())
 
     def test_geometry_bounds_wraps_one_element(self):
         model = {"elements": [{"from": [0, 0, 0], "to": [16, 16, 16]}]}
