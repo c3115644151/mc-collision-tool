@@ -15,250 +15,49 @@ so every pose projects the real glass corners to pixels. A check that cannot pla
 fails instead of silently sampling sky.
 
 Usage:
-    python tools/deploy/mirror_check.py [--json build/mirror_check.json]
+    python tools/deploy/mirror_check.py [--json build/mirror_check.json]  (helpers: mirror_scene.py, mirror_view.py)
 Assumes a running preview client on the bridge port (see 工作流/runbook/preview-client.md) and a
 mirror at ANCHOR (default 1995,200,26, facing north, tilt 10).
 """
 import argparse
+import importlib.util
 import json
-import math
-import os
-import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
-BUILD = ROOT / "build"
-CALL_TOOL = ROOT / "tools" / "mcpfabric" / "call-tool.mjs"
-CONFIG = ROOT / "run" / "mcpfabricPreview" / "config" / "mcpfabric.config.json"
-LOG = ROOT / "run" / "mcpfabricPreview" / "logs" / "latest.log"
-COST_FLAG = ROOT / "run" / "mcpfabricPreview" / "mirror_cost.flag"
-TRACE_FLAG = ROOT / "run" / "mcpfabricPreview" / "mirror_debug.flag"
 
-ANCHOR = (1995, 200, 26)
-EYE = (1995.5, 201.62, 23.5)
-PLAYER = "Dev"
-FOV = 70.0
-GLASS = (2.0, 14.0, 2.0, 27.0, 6.0)  # x0, x1, y0, y1, z in model pixels (north face: v is flipped)
+def _helper(name):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parent / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def bridge(tool, arguments, image_out=None):
-    env = dict(os.environ)
-    env["MCPFABRIC_URL"] = env.get("MCPFABRIC_URL", "http://127.0.0.1:25612")
-    if CONFIG.exists():
-        env["MCPFABRIC_TOKEN"] = json.loads(CONFIG.read_text(encoding="utf-8"))["token"]
-    if image_out:
-        env["MCPFABRIC_IMAGE_OUT"] = str(image_out)
-    handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
-    json.dump(arguments, handle)
-    handle.close()
-    try:
-        done = subprocess.run(
-            ["node", str(CALL_TOOL), tool, "@" + handle.name],
-            cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=180)
-    finally:
-        os.unlink(handle.name)
-    text = done.stdout or ""
-    # run_script answers with a status line and "result: <json>"; plain bridge tools answer with
-    # the payload itself. The server also prints its capability banner, so both are found by marker.
-    marker = text.find("\nresult: ")
-    if marker >= 0:
-        payload = text[marker + len("\nresult: "):].strip().splitlines()[0]
-        try:
-            value = json.loads(payload)
-        except json.JSONDecodeError:
-            return {"result": payload}
-        if isinstance(value, str):
-            try:
-                value = json.loads(value)
-            except json.JSONDecodeError:
-                pass
-        return {"result": value}
-    for _ in range(8):
-        cut = text.rfind("\n{")
-        if cut < 0:
-            break
-        try:
-            return json.loads(text[cut + 1:])
-        except json.JSONDecodeError:
-            text = text[:cut]
-    # screenshot and friends answer with human text, not JSON.
-    return {"text": text, "exitCode": done.returncode}
-
-
-def script(code, timeout=180):
-    answer = bridge("run_script", {"code": code, "timeoutSeconds": timeout})
-    if "result" not in answer:
-        raise SystemExit("run_script produced no result: %s" % json.dumps(answer)[:400])
-    return answer
-
-
-def refresh_share(offset):
-    """Fraction of frames that redrew the reflection, in the windows logged since offset."""
-    if not LOG.exists():
-        return None
-    with open(LOG, "rb") as handle:
-        handle.seek(offset)
-        text = handle.read().decode("utf-8", "replace")
-    shares = []
-    for line in text.splitlines():
-        if "[MIRROR_FPS] frames=" not in line:
-            continue
-        try:
-            tail = line.split("[MIRROR_FPS]")[1]
-            frames = int(tail.split("frames=")[1].split()[0])
-            refreshed = int(tail.split("refreshFrames=")[1].split()[0])
-        except (IndexError, ValueError):
-            continue
-        if frames:
-            shares.append(refreshed / float(frames))
-    if not shares:
-        return None
-    shares.sort()
-    return shares[len(shares) // 2]
-
-
-def shot(name):
-    path = BUILD / ("mirror_check_%s.png" % name)
-    bridge("screenshot", {}, image_out=path)
-    return np.asarray(Image.open(path).convert("RGB")).astype(int)
-
-
-def teleport(x, z, look=(ANCHOR[0] + 0.5, ANCHOR[1] + 0.9, ANCHOR[2] + 0.375)):
-    """Put the player at (x, z) looking at the glass; returns the yaw/pitch the game settled on."""
-    # The turn is applied over the following ticks; reading the pose in the same call reported the
-    # orientation from before it, and every projected box was then computed for a camera the player
-    # was no longer using (the pane was drawn somewhere else on screen).
-    answer = script("await mc.call('players.teleport',{player:'%s',x:%r,y:%r,z:%r});"
-                    "await mc.call('control.lookAt',{x:%r,y:%r,z:%r});"
-                    "await mc.sleep(350);"
-                    "const s=await mc.call('player.getState',{});"
-                    "return JSON.stringify({x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch});"
-                    % (PLAYER, x, EYE[1] - 1.62, z, look[0], look[1], look[2]))
-    payload = answer.get("result")
-    if isinstance(payload, str):
-        payload = json.loads(payload)
-    if not payload or "yaw" not in payload:
-        raise SystemExit("teleport did not report a camera pose: %s" % answer)
-    return float(payload["yaw"]), float(payload["pitch"])
-
-
-def settle(tolerance=1.0e-3, tries=25):
-    """Wait until the player's own pose stops changing.
-
-    A teleport drops him a pixel or two onto the floor, and two "still" frames taken while he is
-    still settling differ by more than any sub-pixel reuse ever would - the judge then reports
-    shivering that was the test jumping the gun. Poll instead of sleeping a fixed time.
-    """
-    previous = None
-    for _ in range(tries):
-        answer = script("const s=await mc.call('player.getState',{});"
-                        "return JSON.stringify({x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch});")
-        pose = answer.get("result")
-        if isinstance(pose, str):
-            pose = json.loads(pose)
-        if not isinstance(pose, dict) or "x" not in pose:
-            return False
-        current = (pose["x"], pose["y"], pose["z"], pose["yaw"], pose["pitch"])
-        if previous is not None and all(abs(a - b) < tolerance for a, b in zip(current, previous)):
-            return True
-        previous = current
-        time.sleep(0.1)
-    return False
-
-
-def panel_matrix(anchor=ANCHOR, yaw_deg=0.0, angle=10.0, wall=False):
-    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
-    y, p = math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg))
-    m = np.eye(4)
-    m = m @ np.array([[1, 0, 0, anchor[0]], [0, 1, 0, anchor[1]], [0, 0, 1, anchor[2]], [0, 0, 0, 1]], float)
-    m = m @ np.array([[1, 0, 0, 0.5], [0, 1, 0, 0], [0, 0, 1, 0.5], [0, 0, 0, 1]], float)
-    m = m @ np.array([[y, 0, p, 0], [0, 1, 0, 0], [-p, 0, y, 0], [0, 0, 0, 1]], float)
-    m = m @ np.array([[1, 0, 0, -0.5], [0, 1, 0, 0], [0, 0, 1, -0.5], [0, 0, 0, 1]], float)
-    if wall:
-        m = m @ np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 8 / 16], [0, 0, 0, 1]], float)
-    if angle:
-        hinge = np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 6 / 16], [0, 0, 0, 1]], float)
-        back = np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, -6 / 16], [0, 0, 0, 1]], float)
-        m = m @ hinge @ np.array([[1, 0, 0, 0], [0, c, -s, 0], [0, s, c, 0], [0, 0, 0, 1]], float) @ back
-    return m
-
-
-def point(matrix, x, y, z):
-    return (matrix @ np.array([x / 16.0, y / 16.0, z / 16.0, 1.0], float))[:3]
-
-
-def camera_basis(yaw_deg, pitch_deg):
-    y, p = math.radians(yaw_deg), math.radians(pitch_deg)
-    forward = np.array([-math.sin(y) * math.cos(p), -math.sin(p), math.cos(y) * math.cos(p)])
-    right = np.array([-math.cos(y), 0.0, math.sin(y)])
-    up = np.cross(right, forward)
-    return forward, right, up
-
-
-def project(points, eye, yaw_deg, pitch_deg, width, height):
-    forward, right, up = camera_basis(yaw_deg, pitch_deg)
-    tan_v = math.tan(math.radians(FOV / 2.0))
-    tan_h = tan_v * width / float(height)
-    out = []
-    for p in points:
-        d = np.asarray(p, float) - np.asarray(eye, float)
-        depth = float(d @ forward)
-        if depth <= 1e-6:
-            return None
-        out.append((width * 0.5 * (1.0 + float(d @ right) / depth / tan_h),
-                    height * 0.5 * (1.0 - float(d @ up) / depth / tan_v)))
-    return out
-
-
-def glass_box(eye, yaw_deg, pitch_deg, width, height):
-    matrix = panel_matrix()
-    corners = [point(matrix, GLASS[0], GLASS[2], GLASS[4]), point(matrix, GLASS[0], GLASS[3], GLASS[4]),
-               point(matrix, GLASS[1], GLASS[2], GLASS[4]), point(matrix, GLASS[1], GLASS[3], GLASS[4])]
-    projected = project(corners, eye, yaw_deg, pitch_deg, width, height)
-    if projected is None:
-        return None
-    xs = [p[0] for p in projected]
-    ys = [p[1] for p in projected]
-    return (int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys)))
-
-
-def mask(image, predicate, box=None):
-    r, g, b = image[:, :, 0], image[:, :, 1], image[:, :, 2]
-    selected = predicate(r, g, b)
-    if box is not None:
-        keep = np.zeros_like(selected)
-        keep[max(0, box[1]):box[3], max(0, box[0]):box[2]] = True
-        selected &= keep
-    return selected
-
-
-def hot(r, g, b):
-    return (r > 90) & (g < 80) & (b < 80) & (r - g > 45)
-
-
-def cold(r, g, b):
-    return (b > 80) & (r < 90) & (g < 100) & (b - r > 25)
-
-
-def gold(r, g, b):
-    return (r > 120) & (g > 90) & (b < 90) & (r - b > 70) & (abs(r - g) < 80)
-
-
-def centroid_x(selected):
-    xs = np.nonzero(selected)[1]
-    return float(xs.mean()) if xs.size else None
-
-
-def region_variance(image, box):
-    x0, y0, x1, y1 = box
-    patch = image[y0:y1, x0:x1]
-    return float(patch.reshape(-1, 3).std(axis=0).mean())
+scene = _helper("mirror_scene")
+view = _helper("mirror_view")
+ANCHOR = view.ANCHOR
+EYE = scene.EYE
+PLAYER = scene.PLAYER
+BUILD = scene.BUILD
+COST_FLAG = scene.COST_FLAG
+TRACE_FLAG = scene.TRACE_FLAG
+LOG = scene.LOG
+script = scene.script
+refresh_share = scene.refresh_share
+shot = scene.shot
+teleport = scene.teleport
+settle = scene.settle
+glass_box = view.glass_box
+mask = view.mask
+hot = view.hot
+cold = view.cold
+gold = view.gold
+centroid_x = view.centroid_x
+region_variance = view.region_variance
 
 
 def main():
@@ -494,3 +293,4 @@ return 'ok';
 
 if __name__ == "__main__":
     sys.exit(main())
+
