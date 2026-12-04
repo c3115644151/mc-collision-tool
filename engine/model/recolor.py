@@ -30,7 +30,11 @@ from pathlib import Path
 from PIL import Image
 
 from engine.project import palette_shading, palettes  # noqa: E402
-from engine.model.recolor_math import (build_lut, complete_mask, hex_to_rgb, load_palettes, lum, ramp, uncovered)
+# The math helpers stay in recolor_math, but they are part of this module's public surface: callers
+# (project scripts, the shading test) import recolor and then call recolor.slot_pixels(...). Re-export
+# instead of leaving them to be discovered by AttributeError at run time.
+from engine.model.recolor_math import (WOOD_SLOT, build_lut, complete_mask, hex_to_rgb, load_palettes,
+                                       lum, ramp, resample, slot_pixels, source_ramp, uncovered)  # noqa: F401
 
 def recolor(image: Image.Image, lut: dict) -> Image.Image:
     out = image.convert("RGBA").copy()
