@@ -23,9 +23,9 @@ import json
 import sys
 from pathlib import Path
 
-import block_mesh
+from engine import mesh as block_mesh
 from engine import project as project_paths
-import variant_labels
+from engine import variant_labels
 
 
 def rows() -> list[dict]:

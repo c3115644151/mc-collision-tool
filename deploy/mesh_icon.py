@@ -16,7 +16,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import block_mesh  # noqa: E402
+from engine import mesh as block_mesh  # noqa: E402
 from item_icon_preview import _render_projected_depth_buffer, gui_screen_point  # noqa: E402
 
 GUI_SCALE = (0.625, 0.625, 0.625)

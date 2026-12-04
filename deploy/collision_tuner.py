@@ -69,15 +69,15 @@ from apply_collision import boxes_are_sane, load_overrides, resolve  # noqa: E40
 import re  # noqa: E402
 
 from apply_collision import diff_game, game_cells  # noqa: E402
-import block_mesh
-import geometry_plugin  # noqa: E402
+from engine import mesh as block_mesh
+from engine import geometry_plugin  # noqa: E402
 import uv_probe  # noqa: E402
 from block_index import shipped_shapes  # noqa: E402
 from game_shapes import normalise_state  # noqa: E402
-from block_mesh import (atlas_png, atlas_png_for_block, build_block_mesh, build_mesh,  # noqa: E402
+from engine.mesh import (atlas_png, atlas_png_for_block, build_block_mesh, build_mesh,  # noqa: E402
                         variant_props, variant_states)
 from generate import to_java  # noqa: E402
-import variant_labels  # noqa: E402
+from engine import variant_labels  # noqa: E402
 from parse_model import cube_aabb, load_cubes  # noqa: E402
 
 # 三个正交视图，按观察者在哪一侧定义屏幕轴，而不是按"哪个轴看起来顺眼"：

@@ -22,7 +22,7 @@ TOLERANCE = 1.0     # px; a shape may sit a sliver outside the bbox without mean
 
 
 def model_bbox(block: str, state: str | None) -> list[float] | None:
-    import block_mesh
+    from engine import mesh as block_mesh
     mesh = block_mesh.build_block_mesh(block, state) if state else block_mesh.build_block_mesh(block)
     quads = mesh.get("quads") or []
     if not quads:

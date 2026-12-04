@@ -29,8 +29,9 @@ from pathlib import Path
 
 from PIL import Image
 
-import block_mesh
+from engine import mesh as block_mesh
 from engine import project as project_paths
+from engine.project import resolve_texture
 
 POS_TOLERANCE = 0.01      # 块像素
 TEXEL_TOLERANCE = 1.0     # 纹素
@@ -48,7 +49,7 @@ def sprite_size(ref: str) -> tuple[float, float]:
     the frame). Comparing against the raw 64x576 strip scaled every uv by the frame count, which
     looked exactly like a renderer bug on every animated model.
     """
-    path = block_mesh.resolve_texture(block_mesh.ROOT, ref)
+    path = resolve_texture(project_paths.ROOT, ref)
     if path is None or not Path(path).is_file():
         return (0.0, 0.0)
     image = block_mesh.texture_image(Path(path))
