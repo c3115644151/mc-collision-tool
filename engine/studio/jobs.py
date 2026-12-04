@@ -1,19 +1,19 @@
 """Background solves: one job per block, the studio polls the list."""
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 import threading
 import time
-
-from engine import project as project_paths
+import uuid
 from pathlib import Path
+
+from engine.collision.solve import MODES as SOLVE_FLAGS, solve_command, solver_env
 from engine.studio.artifacts import artifact_path
-from engine.studio.payload import index_blocks
+from engine.studio.payload import index_blocks, solvable_model
 from engine.studio import paths
-from engine import project as project_paths
-from engine.studio import artifacts
+
+TOOLS = Path(__file__).resolve().parents[2]
 
 JOBS: dict[str, dict] = {}
 
@@ -33,17 +33,12 @@ def _drain(job: dict, proc: subprocess.Popen) -> None:
 SOLVE_MODES = {
     # 实测（41 element 的挂架件）：fast 3.8 s / 39 盒，exact 162.3 s / 89 盒。
     # 慢的那个买的是"空气暴露 0%"，不是"能跑"；默认给人快的那条，慢的显式选。
-    "fast": ("贴合轮廓（秒级，允许斜体下方透气）", ["--allow-exposure"]),
-    "exact": ("零空气暴露（分钟级，盒子更多）", []),
+    # 参数由 engine.collision.solve.MODES 定义，这里只给两者起人能读的名字。
+    "fast": ("贴合轮廓（秒级，允许斜体下方透气）", SOLVE_FLAGS["fast"]),
+    "exact": ("零空气暴露（分钟级，盒子更多）", SOLVE_FLAGS["exact"]),
 }
 
 DEFAULT_MODE = "fast"
-
-def solve_command(model: Path, out: Path, res: int, mode: str) -> list[str]:
-    if mode not in SOLVE_MODES:
-        raise ValueError(f"mode must be one of {sorted(SOLVE_MODES)}, got {mode!r}")
-    return [sys.executable, "run.py", str(model), "--res", str(res), "--json", str(out),
-            "--no-validate", *SOLVE_MODES[mode][1]]
 
 def start_solve(source: str, name: str, res: int, mode: str = DEFAULT_MODE) -> dict:
     model = (paths.SOURCES / source).resolve()
@@ -76,7 +71,7 @@ def _launch(model: Path, name: str, res: int, mode: str) -> dict:
                "started": time.time(), "done": False, "code": None, "status": "running", "log": ""}
         JOBS[job["id"]] = job
     cmd = solve_command(model, out, res, mode)
-    proc = subprocess.Popen(cmd, cwd=str(TOOLS / "collision"), stdout=subprocess.PIPE,
+    proc = subprocess.Popen(cmd, cwd=str(TOOLS), env=solver_env(), stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     job["pid"] = proc.pid
     threading.Thread(target=_drain, args=(job, proc), daemon=True).start()

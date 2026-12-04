@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -28,7 +29,28 @@ from engine.project import ROOT as PROJECT_ROOT, model_sources  # noqa: E402
 
 SOURCES = model_sources()
 OUT = PROJECT_ROOT / "build" / "collision"
-COLLISION = TOOLS / "collision"
+# The solver itself is a module, not a script in a sibling directory: after the layered move there
+# is no tools/collision/ to chdir into, and the flat "run.py" name no longer resolves from anywhere.
+TOOLS = Path(__file__).resolve().parents[2]
+
+#: Mode name -> the solver flags that buy it. Both the batch loop and the studio job share this table;
+#: a second copy of the flag list is how the two once drifted apart.
+MODES: dict[str, tuple[str, ...]] = {"fast": ("--allow-exposure",), "exact": ()}
+
+
+def solver_env() -> dict[str, str]:
+    """Environment for a solver subprocess: the toolkit root must be importable."""
+    env = dict(os.environ)
+    parts = [str(TOOLS)] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
+    env["PYTHONPATH"] = os.pathsep.join(parts)
+    return env
+
+
+def solve_command(model: Path, out: Path, res: int, mode: str = "fast") -> list[str]:
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {sorted(MODES)}, got {mode!r}")
+    return [sys.executable, "-m", "engine.collision.run", str(model), "--res", str(res),
+            "--json", str(out), "--no-validate", *MODES[mode]]
 
 
 def main() -> int:
@@ -54,13 +76,10 @@ def main() -> int:
     rows = []
     for source in sources:
         target = args.out / (source.stem + ".json")
-        command = [sys.executable, "run.py", str(source), "--res", str(args.res),
-                   "--json", str(target), "--no-validate"]
-        if args.mode == "fast":
-            command.append("--allow-exposure")
+        command = solve_command(source, target, args.res, args.mode)
         clock = time.perf_counter()
-        result = subprocess.run(command, cwd=str(COLLISION), capture_output=True, text=True,
-                                encoding="utf-8", errors="replace")
+        result = subprocess.run(command, cwd=str(TOOLS), env=solver_env(), capture_output=True,
+                                text=True, encoding="utf-8", errors="replace")
         elapsed = time.perf_counter() - clock
         cells = boxes = 0
         if target.is_file():

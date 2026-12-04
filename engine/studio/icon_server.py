@@ -7,6 +7,7 @@ import json
 import re
 import sys
 from http.server import BaseHTTPRequestHandler
+from typing import Any
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 

@@ -285,4 +285,6 @@ def resolve_gui_sources(model_tree: dict, assets_root: Path, mod_id: str,
 
 
 if __name__ == "__main__":
+    from engine.icons.normalize_run import main   # lazy: normalize_run imports this module
+
     raise SystemExit(main())

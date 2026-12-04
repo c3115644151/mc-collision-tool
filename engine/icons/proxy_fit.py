@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import math
+from typing import Any
 
 from engine.icons.proxy_constants import (GUI_FLOOR_Y, GUI_ICON_TARGET_PX, MAX_PROJECTED_ICON_PIXELS,
                                        TARGET_BLOCK_SIZE, VANILLA_BLOCK_GUI)

@@ -179,11 +179,12 @@ IO、图标拟合变成别的项目可以直接 import 的库。反过来做，�
 所以交互式调参不重跑求解，而是先把结果落成工件，人再改工件：
 
 ```bash
-cd tools/collision
-python run.py sources/table.bbmodel --json build/table_boxes.json --no-validate   # 求解一次
-cd ../..
-python -m mcmodel run collision-apply --artifact build/table_boxes.json --block-id table   # 出 Java
+python -m mcmodel run collision-solve-all --only table                      # 求解，落 build/collision/table.json
+python -m mcmodel run collision-apply --artifact build/collision/table.json --block-id table   # 出 Java
 ```
+
+求解器本身是模块（`engine.collision.run`），不再有一个能 chdir 进去的 `tools/collision/`：
+单次求解用 `python -m engine.collision.run <src.bbmodel> --json <out> --no-validate`，PYTHONPATH 指工具仓根。
 
 `artwork/overrides/collision_overrides.json` 里按 `block_id → cells → 盒列表` **整格替换**：替换而不是打补丁，
 因为半应用的状态没人能读回来；文件即答案，`--check` 负责把它和工件对齐（格子必须存在、盒必须在 0..16、min < max）。

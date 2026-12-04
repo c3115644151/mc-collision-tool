@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from engine.project import ROOT
+
 from engine.icons.crop import SLOT_SIZE, slot_grid
 
 
