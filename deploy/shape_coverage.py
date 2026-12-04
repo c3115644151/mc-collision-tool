@@ -5,6 +5,9 @@ the studio can show: a hitbox the game reported, a state the dump marked dynamic
 looking at. The hole list is the work list, not a pass/fail.
 """
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from engine import mesh as block_mesh
 import collision_tuner

@@ -15,9 +15,10 @@ import unittest
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "collision"))
 
-from optimize import calc_air  # noqa: E402
+from engine.collision.optimize import calc_air  # noqa: E402
 
 RES = 16
 
@@ -111,7 +112,7 @@ class PlaneThicknessTest(unittest.TestCase):
 
     def setUp(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "collision"))
-        import optimize
+        from engine.collision import optimize
         self.optimize = optimize
 
     def test_a_plane_on_the_far_edge_grows_inwards(self):

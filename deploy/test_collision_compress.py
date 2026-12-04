@@ -14,9 +14,10 @@ import unittest
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "collision"))
 
-from generate import compress_voxels  # noqa: E402
+from engine.collision.generate import compress_voxels  # noqa: E402
 
 
 def reference_compress(grid, origin, w, h, d, res):

@@ -6,7 +6,7 @@ BlockBench 中 cube 面常"只画了部分纹理/局部透明", 而 from/to AABB
 按面 UV 区域的透明像素占比判定面的真实状态。
 
 用法:
-    from face_coverage import load_texture, face_solid_ratio
+    from engine.collision.face_coverage import load_texture, face_solid_ratio
 """
 from PIL import Image
 import io, base64, os
@@ -64,7 +64,7 @@ def cube_solid_faces(cube, img=None, W=0, H=0, thresh=0.5):
     """返回该 cube 实心面集合 (覆盖率 >= thresh). 依赖图形时读纹理."""
     if img is None:
         # 无纹理图(外部json)时退回 tex 引用判断
-        from parse_model import textured_faces
+        from engine.collision.parse_model import textured_faces
         return set(textured_faces(cube))
     solid = set()
     for f in ('north', 'east', 'south', 'west', 'up', 'down'):
@@ -118,7 +118,7 @@ def rebuild_voxels_from_texture(cube, img, W, H, grid, ox, oy, oz, w, h, d, res)
 
     直接把体素标记进 grid (in-place).
     """
-    from parse_model import cube_aabb
+    from engine.collision.parse_model import cube_aabb
     a = cube_aabb(cube)
     x0, y0, z0, x1, y1, z1 = a
 
@@ -172,7 +172,7 @@ def face_pair_boxes(cube, img, W, H):
     """用户算法: 6面3对相对面, 每对生成1个box(法线轴=完整, 另两轴=两面实心区交集).
     返回 3 个候选 box (模型坐标), 供去重.
     """
-    from parse_model import cube_aabb
+    from engine.collision.parse_model import cube_aabb
     a = cube_aabb(cube); x0,y0,z0,x1,y1,z1 = a
 
     def solid_px(face):

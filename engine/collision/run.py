@@ -16,11 +16,11 @@ import os
 
 import numpy as np
 from pathlib import Path
-from generate import (load_cubes, VoxelGrid, compress_voxels, compress_adaptive,
+from engine.collision.generate import (load_cubes, VoxelGrid, compress_voxels, compress_adaptive,
                       dedupe_boxes, merge_exact_union_boxes, to_java, format_boxlist)
-from optimize import solve_zero_exposure
-from parse_model import all_bounds, cube_aabb, filter_collision_cubes
-from visualize import render_plane, print_plane
+from engine.collision.optimize import solve_zero_exposure
+from engine.collision.parse_model import all_bounds, cube_aabb, filter_collision_cubes
+from engine.collision.visualize import render_plane, print_plane
 
 
 def _write_artifact(path, model, res, cells):
@@ -293,7 +293,7 @@ def main():
     # 模型实装验证(默认开启, 检测 UV 越界/粒子乱码/图标错位等常见坑)
     if not args.no_validate:
         try:
-            from validate_model import load_model, detect_issues, apply_fixes
+            from engine.collision.validate_model import load_model, detect_issues, apply_fixes
             vm = load_model(args.model)
             issues = detect_issues(vm, args.model)
             errors = [i for i in issues if i[0] == 'ERROR']
@@ -327,14 +327,14 @@ def main():
         cubes = kept
 
     # 合并几何重合的面壳 cube(如毛毯外翻/内翻)
-    from parse_model import merge_overlapping_hollow_cubes
+    from engine.collision.parse_model import merge_overlapping_hollow_cubes
     merged = merge_overlapping_hollow_cubes(cubes)
     if len(merged) < len(cubes):
         print(f"[合并] 重合面壳合并: {len(cubes)} -> {len(merged)} 个 cube")
         cubes = merged
 
     # 自动检测多格
-    from multiblock import auto_detect_grid, parse_grid
+    from engine.collision.multiblock import auto_detect_grid, parse_grid
     grid = None
     if args.grid:
         grid = parse_grid(args.grid)
@@ -347,7 +347,7 @@ def main():
             print("[网格] 单格模型")
 
     # 自适应合并: 支持需求模式(max-boxes/max-air) 或 指定分段数
-    from generate import compress_adaptive
+    from engine.collision.generate import compress_adaptive
     rotated_boxes = []
     if args.allow_exposure:
         # 可选: 允许暴露 (斜体不碰/分离, box 少贴轮廓, 但有暴露)
@@ -358,13 +358,13 @@ def main():
             print(f"  ⚠️ 分离 {len(rotated_boxes)} 个斜角碰撞箱 (外接空气大):")
     else:
         # 默认: 基于纹理覆盖检测, 对实际渲染结构体素化 (消除空气暴露)
-        from optimize import solve_zero_exposure
+        from engine.collision.optimize import solve_zero_exposure
         boxes, air, nb = solve_zero_exposure(cubes, res=args.res, seg_count=args.seg_count, source=args.model)
         print(f"[默认 0暴露] 纹理覆盖检测 → {nb} box, 空气暴露率 {air:.2f}%")
 
     if grid:
         # 多格: 切割输出
-        from multiblock import (split_all_boxes, to_local, compute_cell_origins,
+        from engine.collision.multiblock import (split_all_boxes, to_local, compute_cell_origins,
                                 cell_property_map, emit_state_map)
         bx = all_bounds(cubes)
         model_min = {'x': bx[0], 'y': bx[1], 'z': bx[2]}
@@ -376,7 +376,7 @@ def main():
             cell_boxes = cells[key]
             # 切格后边界面会被平移压成"低=高"（格子原点正好落在 16 上），平面没有体积，
             # apply_collision 会拒收；这里按一格厚度撑开，保持"贴边就贴边"。
-            from optimize import give_planes_thickness
+            from engine.collision.optimize import give_planes_thickness
             local = give_planes_thickness([to_local(b, origins, grid) for b in cell_boxes], args.res)
             local_by_cell[key] = local
             print(f"\n格子 {key}: {len(cell_boxes)} box (局部坐标)")
@@ -394,7 +394,7 @@ def main():
         print(emit_state_map(local_by_cell, property_map))
     else:
         # 单格: 直接输出
-        from optimize import give_planes_thickness
+        from engine.collision.optimize import give_planes_thickness
         boxes = give_planes_thickness(boxes, args.res)
         print(f"\n=== 碰撞箱生成结果 (共 {len(cubes)} cube -> {len(boxes)} box) ===")
         print(format_boxlist(boxes))

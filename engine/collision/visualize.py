@@ -9,7 +9,7 @@
 """
 import sys
 import argparse
-from parse_model import load_cubes, cube_aabb
+from engine.collision.parse_model import load_cubes, cube_aabb
 
 
 def aabb(c):
