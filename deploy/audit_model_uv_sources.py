@@ -27,7 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import model_uv_audit
+from engine.model import uv_audit as model_uv_audit
 from engine.project import model_sources
 
 # The authoring sources are the project's, wherever its artwork_dir points; the audit works both

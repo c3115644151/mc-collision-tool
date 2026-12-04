@@ -1,4 +1,3 @@
-#!/usr/bin/env python
 """Where a placed block's model actually lands on a screenshot.
 
 A block coordinate is not the subject: a hanging part is a quarter-block inside the cell, and
@@ -6,12 +5,6 @@ the variant that is placed can rotate it against any of six faces. Both facts ar
 the blockstate names the model, the model carries the element boxes and rotations -- so the pixel
 box is derived instead of guessed, and a crop never depends on somebody eyeballing a screenshot.
 """
-import sys as _sys
-from pathlib import Path as _Path
-
-_TOOLS_ROOT = _Path(__file__).resolve().parents[1]
-if str(_TOOLS_ROOT) not in _sys.path:
-    _sys.path.insert(0, str(_TOOLS_ROOT))
 
 import json
 import math

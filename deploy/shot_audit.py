@@ -13,9 +13,9 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import frame_box  # noqa: E402
+from engine.studio import frame_box  # noqa: E402
 
 SKY = "sky"
 
