@@ -26,3 +26,13 @@ def shipped_shapes() -> dict[str, dict]:
         return {}
     _SHAPES_CACHE = (stamp, blocks)
     return blocks
+
+
+def normalise_state(key: str | None) -> str:
+    """Prop pairs sorted, so "pose=open,facing=north" matches "facing=north,pose=open".
+
+    Java dumps the key in the block's property order, the studio's override keys come from the
+    blockstate json: same pairs, not always the same order.
+    """
+    parts = [part.strip() for part in (key or "").split(",") if part.strip()]
+    return ",".join(sorted(parts))

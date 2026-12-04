@@ -167,14 +167,6 @@ def shape_for(block_class: str) -> dict | None:
             "approx": False, "default": False, "unresolved": False}
 
 
-def normalise_state(key: str | None) -> str:
-    """Prop pairs sorted, so "pose=open,facing=north" matches "facing=north,pose=open".
-
-    Java dumps the key in the block's property order, the studio's override keys come from the
-    blockstate json: same pairs, not always the same order.
-    """
-    parts = [part.strip() for part in (key or "").split(",") if part.strip()]
-    return ",".join(sorted(parts))
 
 
 def _variants(entry: dict) -> dict[str, list]:
