@@ -90,7 +90,7 @@ def main() -> int:
             continue
         definition = json.loads(item_path.read_text(encoding="utf-8"))
         existing_tree = definition.get("model", {})
-        original_tree = unwrap_generated_gui_select(existing_tree, mod_id)
+        original_tree = unwrap_generated_gui_select(existing_tree, mod_id, assets_root)
         if (isinstance(original_tree, dict) and original_tree.get("type") == "minecraft:select"
                 and original_tree.get("property") == "minecraft:display_context"):
             gui_tree = next((case.get("model", {}) for case in original_tree.get("cases", [])

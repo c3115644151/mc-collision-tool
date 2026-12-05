@@ -47,7 +47,8 @@ def replace_model_ids(model_node: Any, replacements: dict[str, str]) -> Any:
     return result
 
 
-def unwrap_generated_gui_select(model_node: Any, mod_id: str) -> Any:
+def unwrap_generated_gui_select(model_node: Any, mod_id: str,
+                                assets_root: Path | None = None) -> Any:
     """Restore only prior GUI proxy references to their source models.
 
     The GUI model may intentionally differ from the held/world fallback (for
@@ -67,7 +68,14 @@ def unwrap_generated_gui_select(model_node: Any, mod_id: str) -> Any:
     if not gui_ids or not any(model_id.startswith(f"{mod_id}:item_icons/") for model_id in gui_ids):
         return model_node
 
-    assets_root = Path.cwd() / "src/main/resources/assets" / mod_id
+    # Callers that already resolved the project pass its assets root. Falling back to cwd is
+    # wrong for every runner-invoked script (mcmodel runs engine scripts from the toolkit), where
+    # cwd has no src/ and the lookup used to fail silently: the GUI case was read as absent, so a
+    # later normalization rebuilt the proxy from the world fallback and threw the authored GUI
+    # source away. That is how the ripe basket and the lidded barrel reverted after a routine
+    # regenerate.
+    if assets_root is None:
+        assets_root = Path.cwd() / "src/main/resources/assets" / mod_id
     replacements = {}
     for proxy_id in gui_ids:
         if not proxy_id.startswith(f"{mod_id}:item_icons/"):
