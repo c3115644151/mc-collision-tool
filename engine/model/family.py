@@ -16,6 +16,11 @@ Two texture modes, because the families name their atlas differently:
 
 Blockstates come in the two shapes Minecraft offers: variants for a piece that only turns (one
 entry per facing), multipart for a piece whose parts must be selected as well.
+
+Scope: a family here is "one colour -> one blockstate plus one item". Canopy and rug stay bespoke
+on purpose -- the canopy skips a dye and deletes artifacts it used to write, and the rug is indexed
+by connection mask rather than by facing; folding either in would turn this module into a switch
+board.
 """
 from __future__ import annotations
 
