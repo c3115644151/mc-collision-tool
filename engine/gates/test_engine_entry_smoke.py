@@ -18,6 +18,7 @@ from engine.collision import boxes, solve  # noqa: E402
 from engine.collision.metrics import measure_collision  # noqa: E402
 from engine.icons import gui_measure, item_icon_proxy  # noqa: E402
 from engine.icons import panel as icon_panel  # noqa: E402
+from engine.model import family  # noqa: E402
 from engine.studio import artifacts, cells, icon_server, index, java_payload, jobs, pieces, server  # noqa: E402
 
 
@@ -146,6 +147,34 @@ class CollisionEntriesTest(unittest.TestCase):
     def test_studio_solve_flags_are_the_solver_flags(self):
         self.assertEqual(jobs.SOLVE_MODES["fast"][1], solve.MODES["fast"])
         self.assertEqual(jobs.SOLVE_MODES["exact"][1], solve.MODES["exact"])
+
+
+class FamilyEntriesTest(unittest.TestCase):
+    """Colour families differ only in data; a wrong default silently rewrites every dye."""
+
+    def test_single_prefers_the_named_part(self):
+        parts = {"single": "cabinet_3", "double_start": "cabinet_1"}
+        self.assertEqual(family.Family(base="cabinet", parts=parts).single, "cabinet_3")
+
+    def test_single_falls_back_to_the_geometry(self):
+        self.assertEqual(family.Family(base="tent", geometry="tent_geometry").single, "tent_geometry")
+
+    def test_variants_keep_the_facing_and_omit_an_unrotated_pose(self):
+        spec = family.Family(base="sleeping_bag")
+        state = family.blockstate_for(spec, [("north", "single", "sleeping_bag_white", None),
+                                            ("east", "single", "sleeping_bag_white", 90)])
+        self.assertEqual(state["variants"]["facing=north"],
+                         {"model": "dwelling_craft:block/sleeping_bag_white"})
+        self.assertEqual(state["variants"]["facing=east"]["y"], 90)
+
+    def test_multipart_names_the_part_only_when_there_are_several(self):
+        packed = family.Family(base="tent", geometry="tent_geometry", blockstate="multipart")
+        self.assertEqual(family.blockstate_for(packed, [("north", "single", "white_tent", 0)])
+                         ["multipart"][0]["when"], {"facing": "north"})
+        assembled = family.Family(base="cabinet", parts={"single": "cabinet_3"},
+                                  blockstate="multipart")
+        self.assertEqual(family.blockstate_for(assembled, [("north", "single", "cabinet_3_oak", None)])
+                         ["multipart"][0]["when"], {"facing": "north", "part": "single"})
 
 
 if __name__ == "__main__":
